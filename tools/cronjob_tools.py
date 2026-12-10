@@ -737,45 +737,33 @@ def cronjob(
 
 CRONJOB_SCHEMA = {
     "name": "cronjob",
-    "description": """Manage scheduled cron jobs with a single compressed tool.
+    "description": """Manage scheduled cron jobs with one tool.
 
-Use action='create' to schedule a new job from a prompt or one or more skills.
-Use action='list' to inspect jobs.
-Use action='update', 'pause', 'resume', 'remove', or 'run' to manage an existing job.
+action='create' schedules a job from a prompt and/or skills; 'list' inspects jobs; 'update', 'pause', 'resume', 'remove', 'run' manage an existing one. To stop a job the user no longer wants: action='list' to find the job_id, then action='remove'. Never guess job IDs.
 
-To stop a job the user no longer wants: first action='list' to find the job_id, then action='remove' with that job_id. Never guess job IDs — always list first.
-
-Jobs run in a fresh session with no current-chat context, so prompts must be self-contained.
-If skills are provided on create, the future cron run loads those skills in order, then follows the prompt as the task instruction.
-On update, passing skills=[] clears attached skills.
-
-NOTE: The agent's final response is auto-delivered to the target. Put the primary
-user-facing content in the final response. Cron jobs run autonomously with no user
-present — they cannot ask questions or request clarification.
-
-Important safety rule: cron-run sessions should not recursively schedule more cron jobs.""",
+Jobs run in a fresh session with no chat context, so prompts must be self-contained. Attached skills are loaded in order, then the prompt is the task. The final response is auto-delivered to the target, so put the user-facing content there. Cron runs are autonomous (no user to ask) and must not schedule more cron jobs.""",
     "parameters": {
         "type": "object",
         "properties": {
             "action": {
                 "type": "string",
-                "description": "One of: create, list, update, pause, resume, remove, run. When action=create, the 'schedule' and 'prompt' fields are REQUIRED."
+                "description": "One of: create, list, update, pause, resume, remove, run. When action=create, 'schedule' and 'prompt' are REQUIRED."
             },
             "job_id": {
                 "type": "string",
-                "description": "Required for update/pause/resume/remove/run"
+                "description": "Required for update/pause/resume/remove/run."
             },
             "prompt": {
                 "type": "string",
-                "description": "For create: the full self-contained prompt. If skills are also provided, this becomes the task instruction paired with those skills."
+                "description": "For create: the full self-contained prompt (the task instruction when skills are also given)."
             },
             "schedule": {
                 "type": "string",
-                "description": "REQUIRED for action=create. For create/update: '30m', 'every 2h', '0 9 * * *', or ISO timestamp. Examples: '30m' (every 30 minutes), 'every 2h' (every 2 hours), '0 9 * * *' (daily at 9am), '2026-06-01T09:00:00' (one-shot). You MUST include this field when action=create."
+                "description": "REQUIRED for action=create. '30m', 'every 2h', a cron expression ('0 9 * * *'), or an ISO timestamp for a one-shot ('2026-06-01T09:00:00')."
             },
             "name": {
                 "type": "string",
-                "description": "Optional human-friendly name"
+                "description": "Optional human-friendly name."
             },
             "repeat": {
                 "type": "integer",
@@ -783,71 +771,62 @@ Important safety rule: cron-run sessions should not recursively schedule more cr
             },
             "deliver": {
                 "type": "string",
-                "description": "Omit this parameter to auto-deliver back to the current chat and topic (recommended). Auto-detection preserves thread/topic context. Only set explicitly when the user asks to deliver somewhere OTHER than the current conversation. Values: 'origin' (same as omitting), 'local' (no delivery, save only), 'all' (fan out to every connected home channel), or platform:chat_id:thread_id for a specific destination. Combine with comma: 'origin,all' delivers to the origin plus every other connected channel. Examples: 'telegram:-1001234567890:17585', 'discord:#engineering', 'sms:+15551234567', 'all'. WARNING: 'platform:chat_id' without :thread_id loses topic targeting. 'all' resolves at fire time, so a job created before a channel was wired up will pick it up automatically once connected."
+                "description": "Omit to deliver back to the current chat/topic (recommended). Set only when the user wants delivery elsewhere: 'local' (save only, no delivery), 'all' (every connected home channel), or platform:chat_id[:thread_id] (e.g. 'telegram:-1001234567890:17585', 'discord:#engineering'); 'origin' = the default. Comma-combine ('origin,all'). Omitting :thread_id loses topic targeting."
             },
             "skills": {
                 "type": "array",
                 "items": {"type": "string"},
-                "description": "Optional ordered list of skill names to load before executing the cron prompt. On update, pass an empty array to clear attached skills."
+                "description": "Optional ordered skill names to load before the prompt. On update, [] clears them."
             },
             "model": {
                 "type": "object",
-                "description": "Optional per-job model override. If provider is omitted, the current main provider is pinned at creation time so the job stays stable.",
+                "description": "Optional per-job model override. If provider is omitted, the current provider is pinned at creation.",
                 "properties": {
                     "provider": {
                         "type": "string",
-                        "description": "Provider name (e.g. 'openrouter', 'anthropic', or 'custom:<name>' for a provider defined in custom_providers config — always include the ':<name>' suffix, never pass the bare 'custom'). Omit to use and pin the current provider."
+                        "description": "Provider name ('openrouter', 'anthropic', or 'custom:<name>' — always include the ':<name>' suffix). Omit to pin the current provider."
                     },
                     "model": {
                         "type": "string",
-                        "description": "Model name (e.g. 'anthropic/claude-sonnet-4', 'claude-sonnet-4')"
+                        "description": "Model name (e.g. 'claude-sonnet-4')."
                     }
                 },
                 "required": ["model"]
             },
             "script": {
                 "type": "string",
-                "description": f"Optional path to a script that runs each tick. In the default mode its stdout is injected into the agent's prompt as context (data-collection / change-detection pattern). With no_agent=True, the script IS the job and its stdout is delivered verbatim (classic watchdog pattern). Relative paths resolve under {display_hermes_home()}/scripts/. ``.sh``/``.bash`` extensions run via bash, everything else via Python. On update, pass empty string to clear."
+                "description": f"Optional script run each tick. Default mode: its stdout is injected into the prompt as context. With no_agent=True the script IS the job and its stdout is delivered verbatim. Relative paths resolve under {display_hermes_home()}/scripts/; .sh/.bash run via bash, anything else via Python. On update, '' clears it."
             },
             "no_agent": {
                 "type": "boolean",
                 "default": False,
                 "description": (
-                    "Default: False (LLM-driven job — the agent runs the prompt each tick). "
-                    "Set True to skip the LLM entirely: the scheduler just runs ``script`` on schedule and delivers its stdout verbatim. No tokens, no agent loop, no model override honoured. "
-                    "\n\n"
-                    "REQUIREMENTS when True: ``script`` MUST be set (``prompt`` and ``skills`` are ignored). "
-                    "\n\n"
-                    "DELIVERY SEMANTICS when True: "
-                    "(a) non-empty stdout is sent verbatim as the message; "
-                    "(b) EMPTY stdout means SILENT — nothing is sent to the user and they won't see anything happened, so design your script to stay quiet when there's nothing to report (the watchdog pattern); "
-                    "(c) non-zero exit / timeout sends an error alert so a broken watchdog can't fail silently. "
-                    "\n\n"
-                    "WHEN TO USE True: recurring script-only pings where the script itself produces the exact message text (memory/disk/GPU watchdogs, threshold alerts, heartbeats, CI notifications, API pollers with a fixed output shape). "
-                    "WHEN TO USE False (default): anything that needs reasoning — summarize a feed, draft a daily briefing, pick interesting items, rephrase data for a human, follow conditional logic based on content."
+                    "True skips the LLM: the scheduler just runs `script` and delivers "
+                    "its stdout verbatim (no tokens; `script` required, `prompt`/`skills` "
+                    "ignored). Non-empty stdout is sent; EMPTY stdout is SILENT, so make "
+                    "the script quiet when there is nothing to report; a non-zero exit or "
+                    "timeout sends an error alert. Use for fixed-output pings (watchdogs, "
+                    "threshold alerts, heartbeats, pollers). Default False: anything that "
+                    "needs reasoning (summaries, briefings, conditional logic)."
                 ),
             },
             "context_from": {
                 "type": "array",
                 "items": {"type": "string"},
                 "description": (
-                    "Optional job ID or list of job IDs whose most recent completed output is "
-                    "injected into the prompt as context before each run. "
-                    "Use this to chain cron jobs: job A collects data, job B processes it. "
-                    "Each entry must be a valid job ID (from cronjob action='list'). "
-                    "Note: injects the most recent completed output — does not wait for "
-                    "upstream jobs running in the same tick. "
-                    "On update, pass an empty array to clear."
+                    "Job ID(s) (from action='list') whose most recent completed output "
+                    "is injected as context before each run, to chain jobs. Does not wait "
+                    "for upstream jobs in the same tick. On update, [] clears."
                 ),
             },
             "enabled_toolsets": {
                 "type": "array",
                 "items": {"type": "string"},
-                "description": "Optional list of toolset names to restrict the job's agent to (e.g. [\"web\", \"terminal\", \"file\", \"delegation\"]). When set, only tools from these toolsets are loaded, significantly reducing input token overhead. When omitted, all default tools are loaded. Infer from the job's prompt — e.g. use \"web\" if it calls web_search, \"terminal\" if it runs scripts, \"file\" if it reads files, \"delegation\" if it calls delegate_task. On update, pass an empty array to clear."
+                "description": "Optional toolsets to restrict the job to (e.g. [\"web\", \"terminal\", \"file\", \"delegation\"]); fewer toolsets means fewer input tokens. Infer from the prompt. Omit for all defaults; on update, [] clears."
             },
             "workdir": {
                 "type": "string",
-                "description": "Optional absolute path to run the job from. When set, AGENTS.md / CLAUDE.md / .cursorrules from that directory are injected into the system prompt, and the terminal/file/code_exec tools use it as their working directory — useful for running a job inside a specific project repo. Must be an absolute path that exists. When unset (default), preserves the original behaviour: no project context files, tools use the scheduler's cwd. On update, pass an empty string to clear. Jobs with workdir run sequentially (not parallel) to keep per-job directories isolated."
+                "description": "Optional absolute path (must exist) to run the job from: its AGENTS.md / CLAUDE.md / .cursorrules are injected and terminal/file/code tools use it as cwd. Unset = no project context, scheduler cwd. On update, '' clears. Jobs with a workdir run sequentially, not in parallel."
             },
         },
         "required": ["action"]

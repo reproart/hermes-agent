@@ -1714,26 +1714,19 @@ def _resolve_child_cwd(mode: str, staging_dir: str) -> str:
 # Ordered to match the canonical display order.
 _TOOL_DOC_LINES = [
     ("web_search",
-     "  web_search(query: str, limit: int = 5) -> dict\n"
-     "    Returns {\"data\": {\"web\": [{\"url\", \"title\", \"description\"}, ...]}}"),
+     "  web_search(query, limit=5) -> {\"data\": {\"web\": [{\"url\", \"title\", \"description\"}, ...]}}"),
     ("web_extract",
-     "  web_extract(urls: list[str]) -> dict\n"
-     "    Returns {\"results\": [{\"url\", \"title\", \"content\", \"error\"}, ...]} where content is markdown"),
+     "  web_extract(urls: list) -> {\"results\": [{\"url\", \"title\", \"content\", \"error\"}, ...]}  (content is markdown)"),
     ("read_file",
-     "  read_file(path: str, offset: int = 1, limit: int = 500) -> dict\n"
-     "    Lines are 1-indexed. Returns {\"content\": \"...\", \"total_lines\": N}"),
+     "  read_file(path, offset=1, limit=500) -> {\"content\", \"total_lines\"}  (1-indexed lines)"),
     ("write_file",
-     "  write_file(path: str, content: str) -> dict\n"
-     "    Always overwrites the entire file."),
+     "  write_file(path, content) -> dict  (overwrites the whole file)"),
     ("search_files",
-     "  search_files(pattern: str, target=\"content\", path=\".\", file_glob=None, limit=50) -> dict\n"
-     "    target: \"content\" (search inside files) or \"files\" (find files by name). Returns {\"matches\": [...]}"),
+     "  search_files(pattern, target=\"content\"|\"files\", path=\".\", file_glob=None, limit=50) -> {\"matches\": [...]}"),
     ("patch",
-     "  patch(path: str, old_string: str, new_string: str, replace_all: bool = False) -> dict\n"
-     "    Replaces old_string with new_string in the file."),
+     "  patch(path, old_string, new_string, replace_all=False) -> dict"),
     ("terminal",
-     "  terminal(command: str, timeout=None, workdir=None) -> dict\n"
-     "    Foreground only (no background/pty). Returns {\"output\": \"...\", \"exit_code\": N}"),
+     "  terminal(command, timeout=None, workdir=None) -> {\"output\", \"exit_code\"}  (foreground only)"),
 ]
 
 
@@ -1775,35 +1768,29 @@ def build_execute_code_schema(enabled_sandbox_tools: set = None,
     # temp-dir staging and hermes-agent's own python.
     if mode == "strict":
         cwd_note = (
-            "Scripts run in their own temp dir, not the session's CWD — use absolute paths "
-            "(os.path.expanduser('~/.hermes/.env')) or terminal()/read_file() for user files."
+            "Scripts run in their own temp dir, not the session's CWD — use "
+            "absolute paths or terminal()/read_file() for user files."
         )
     else:
         cwd_note = (
-            "Scripts run in the session's working directory with the active venv's python, "
-            "so project deps (pandas, etc.) and relative paths work like in terminal()."
+            "Scripts run in the session's working directory with the active "
+            "venv's python, like terminal()."
         )
 
     description = (
-        "Run a Python script that can call Hermes tools programmatically. "
-        "Use this when you need 3+ tool calls with processing logic between them, "
-        "need to filter/reduce large tool outputs before they enter your context, "
-        "need conditional branching (if X then Y else Z), or need to loop "
-        "(fetch N pages, process N files, retry on failure).\n\n"
-        "Use normal tool calls instead when: single tool call with no processing, "
-        "you need to see the full result and apply complex reasoning, "
-        "or the task requires interactive user input.\n\n"
-        f"Available via `from hermes_tools import ...`:\n\n"
-        f"{tool_lines}\n\n"
-        "Limits: 5-minute timeout, 50KB stdout cap, max 50 tool calls per script. "
-        "terminal() is foreground-only (no background or pty).\n\n"
-        f"{cwd_note}\n\n"
-        "Print your final result to stdout. Use Python stdlib (json, re, math, csv, "
-        "datetime, collections, etc.) for processing between tool calls.\n\n"
-        "Also available (no import needed — built into hermes_tools):\n"
-        "  json_parse(text: str) — json.loads with strict=False; use for terminal() output with control chars\n"
-        "  shell_quote(s: str) — shlex.quote(); use when interpolating dynamic strings into shell commands\n"
-        "  retry(fn, max_attempts=3, delay=2) — retry with exponential backoff for transient failures"
+        "Run a Python script that calls Hermes tools programmatically "
+        "(`from hermes_tools import ...`). Use it for 3+ tool calls with "
+        "logic between them, filtering/reducing large outputs before they "
+        "reach your context, branching, or loops (N pages, N files, retries). "
+        "Use normal tool calls for a single call, when you need the full "
+        "result for reasoning, or for interactive input.\n\n"
+        f"Available tools:\n{tool_lines}\n\n"
+        "Built in, no import: json_parse(text) (json.loads strict=False, for "
+        "terminal output), shell_quote(s) (shlex.quote), retry(fn, "
+        "max_attempts=3, delay=2) (exponential backoff).\n"
+        "Limits: 5-minute timeout, 50KB stdout cap, max 50 tool calls per "
+        f"script; terminal() has no background/pty. {cwd_note}\n"
+        "Print the final result to stdout; use the stdlib for processing."
     )
 
     return {

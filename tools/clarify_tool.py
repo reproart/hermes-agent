@@ -126,47 +126,33 @@ CLARIFY_SCHEMA = {
     "name": "clarify",
     "description": (
         "Ask the user a question when you need clarification, feedback, or a "
-        "decision before proceeding. Supports two modes:\n\n"
-        "1. **Multiple choice** — provide up to 4 choices. The user picks one "
-        "or types their own answer via a 5th 'Other' option.\n"
-        "2. **Open-ended** — omit choices entirely. The user types a free-form "
-        "response.\n\n"
-        "CRITICAL: when you are offering options, put each option ONLY in the "
-        "`choices` array — NEVER enumerate the options inside the `question` "
-        "text. The UI renders `choices` as selectable rows; options written "
-        "into the question string render as dead prose the user can't pick. "
-        "Right: question='Which deployment target?', choices=['staging', "
-        "'prod']. Wrong: question='Which target? 1) staging 2) prod', choices=[].\n\n"
-        "Use this tool when:\n"
-        "- The task is ambiguous and you need the user to choose an approach\n"
-        "- You want post-task feedback ('How did that work out?')\n"
-        "- You want to offer to save a skill or update memory\n"
-        "- A decision has meaningful trade-offs the user should weigh in on\n\n"
-        "Do NOT use this tool for simple yes/no confirmation of dangerous "
-        "commands (the terminal tool handles that). Prefer making a reasonable "
-        "default choice yourself when the decision is low-stakes."
+        "decision before proceeding. Two modes: multiple choice (up to 4 "
+        "`choices`; the user picks one or types their own via an auto-added "
+        "'Other') and open-ended (omit choices).\n\n"
+        "Put options ONLY in `choices`, never inside `question`: the UI renders "
+        "`choices` as selectable rows, while options written into the question "
+        "are dead prose. Right: question='Which deployment target?', "
+        "choices=['staging', 'prod'].\n\n"
+        "Use when the task is ambiguous, a decision has real trade-offs, or you "
+        "want post-task feedback or to offer saving a skill/memory. Don't use "
+        "for yes/no confirmation of dangerous commands (the terminal tool "
+        "handles that); make a reasonable default choice yourself when the "
+        "stakes are low."
     ),
     "parameters": {
         "type": "object",
         "properties": {
             "question": {
                 "type": "string",
-                "description": (
-                    "The question itself, and ONLY the question (e.g. 'Which "
-                    "deployment target?'). Do NOT embed the answer options here "
-                    "— pass them as separate elements in `choices`."
-                ),
+                "description": "The question only; answer options go in `choices`.",
             },
             "choices": {
                 "type": "array",
                 "items": {"type": "string"},
                 "maxItems": MAX_CHOICES,
                 "description": (
-                    "REQUIRED whenever you are presenting selectable options: "
-                    "each distinct option is its own array element (up to 4). "
-                    "The UI renders these as pickable rows and auto-appends an "
-                    "'Other (type your answer)' option. Omit this parameter "
-                    "entirely ONLY for a genuinely open-ended free-text question."
+                    "Selectable options, one per element (up to 4). Omit only "
+                    "for a genuinely open-ended question."
                 ),
             },
         },

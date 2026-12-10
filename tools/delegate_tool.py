@@ -2816,77 +2816,52 @@ def _build_top_level_description() -> str:
 
     if max_depth >= 2 and orchestrator_on:
         nesting_clause = (
-            f"Nested delegation IS enabled for this user "
-            f"(max_spawn_depth={max_depth}): pass role='orchestrator' on a "
-            f"child to let it spawn its own workers, up to {max_depth - 1} "
-            f"additional level(s) deep."
+            f"Nested delegation is ENABLED (max_spawn_depth={max_depth}): "
+            f"role='orchestrator' lets a child spawn its own workers, "
+            f"{max_depth - 1} more level(s) deep."
         )
     elif max_depth >= 2 and not orchestrator_on:
         nesting_clause = (
-            f"Nested delegation is DISABLED on this install "
-            f"(delegation.orchestrator_enabled=false), even though "
-            f"max_spawn_depth={max_depth}. role='orchestrator' is silently "
+            f"Nested delegation is DISABLED (delegation.orchestrator_enabled="
+            f"false, max_spawn_depth={max_depth}): role='orchestrator' is "
             f"forced to 'leaf'."
         )
     else:
         nesting_clause = (
-            f"Nested delegation is OFF for this user "
-            f"(max_spawn_depth={max_depth}): every child is a leaf and "
-            f"cannot delegate further. Raise delegation.max_spawn_depth in "
-            f"config.yaml to enable nesting."
+            f"Nested delegation is OFF (max_spawn_depth={max_depth}): every "
+            f"child is a leaf."
         )
 
     return (
-        "Spawn one or more subagents to work on tasks in isolated contexts. "
-        "Each subagent gets its own conversation, terminal session, and toolset. "
-        "Only the final summary is returned -- intermediate tool results "
-        "never enter your context window.\n\n"
-        "TWO MODES (one of 'goal' or 'tasks' is required):\n"
-        "1. Single task: provide 'goal' (+ optional context, toolsets)\n"
-        f"2. Batch (parallel): provide 'tasks' array with up to {max_children} "
-        f"items concurrently for this user (configured via "
-        f"delegation.max_concurrent_children in config.yaml). "
-        f"All run in parallel and results are returned together. {nesting_clause}\n\n"
-        "WHEN TO USE delegate_task:\n"
-        "- Reasoning-heavy subtasks (debugging, code review, research synthesis)\n"
-        "- Tasks that would flood your context with intermediate data\n"
-        "- Parallel independent workstreams (research A and B simultaneously)\n\n"
-        "WHEN NOT TO USE (use these instead):\n"
-        "- Mechanical multi-step work with no reasoning needed -> use execute_code\n"
-        "- Single tool call -> just call the tool directly\n"
-        "- Tasks needing user interaction -> subagents cannot use clarify\n"
-        "- Durable long-running work that must outlive the current turn -> "
-        "use cronjob (action='create') or terminal(background=True, "
-        "notify_on_complete=True) instead. delegate_task runs SYNCHRONOUSLY "
-        "inside the parent turn: if the parent is interrupted (user sends a "
-        "new message, /stop, /new) the child is cancelled with status="
-        "'interrupted' and its work is discarded. Children cannot continue "
-        "in the background.\n\n"
-        "IMPORTANT:\n"
-        "- Subagents have NO memory of your conversation. Pass all relevant "
-        "info (file paths, error messages, constraints) via the 'context' field.\n"
-        "- If the user is writing in a non-English language, or asked for "
-        "output in a specific language / tone / style, say so in 'context' "
-        "(e.g. \"respond in Chinese\", \"return output in Japanese\"). "
-        "Otherwise subagents default to English and their summaries will "
-        "contaminate your final reply with the wrong language.\n"
-        "- Subagent summaries are SELF-REPORTS, not verified facts. A subagent "
-        "that claims \"uploaded successfully\" or \"file written\" may be wrong. "
-        "For operations with external side-effects (HTTP POST/PUT, remote "
-        "writes, file creation at shared paths, publishing), require the "
-        "subagent to return a verifiable handle (URL, ID, absolute path, HTTP "
-        "status) and verify it yourself — fetch the URL, stat the file, read "
-        "back the content — before telling the user the operation succeeded.\n"
-        "- Leaf subagents (role='leaf', the default) CANNOT call: "
-        "delegate_task, clarify, memory, send_message, execute_code.\n"
-        "- Orchestrator subagents (role='orchestrator') retain "
-        "delegate_task so they can spawn their own workers, but still "
-        "cannot use clarify, memory, send_message, or execute_code. "
-        f"Orchestrators are bounded by max_spawn_depth={max_depth} for this "
-        f"user and can be disabled globally via "
-        "delegation.orchestrator_enabled=false.\n"
-        "- Each subagent gets its own terminal session (separate working directory and state).\n"
-        "- Results are always returned as an array, one entry per task."
+        "Spawn subagents with their own isolated context, terminal and "
+        "toolset; only their final summary returns to you.\n\n"
+        "Modes (one of 'goal' or 'tasks' required): a single 'goal' "
+        "(+ optional context, toolsets), or a batch 'tasks' array run in "
+        f"parallel — up to {max_children} for this user "
+        f"(delegation.max_concurrent_children). {nesting_clause}\n\n"
+        "Use for reasoning-heavy subtasks (debugging, review, research "
+        "synthesis), work that would flood your context with intermediate "
+        "data, and independent parallel workstreams. Don't use for mechanical "
+        "multi-step work (use execute_code), a single tool call (call it "
+        "directly), anything needing user interaction (subagents cannot "
+        "clarify), or durable work that must outlive the turn (use cronjob or "
+        "terminal background=true + notify_on_complete). Delegation is "
+        "SYNCHRONOUS: if the parent is interrupted (new message, /stop, /new) "
+        "the child is cancelled and its work discarded.\n\n"
+        "Rules:\n"
+        "- Subagents know nothing of this conversation. Put file paths, "
+        "errors, constraints — and any language/tone the user asked for "
+        "(e.g. \"respond in Chinese\") — in 'context'; otherwise they reply in "
+        "English and contaminate your answer.\n"
+        "- Summaries are SELF-REPORTS, not verified facts. For external side "
+        "effects (uploads, remote writes, shared files, publishing) require a "
+        "verifiable handle (URL, ID, absolute path, HTTP status) and verify it "
+        "yourself before telling the user it worked.\n"
+        "- Leaf children (default) cannot call delegate_task, clarify, memory, "
+        "send_message, execute_code. Orchestrators keep delegate_task "
+        f"(bounded by max_spawn_depth={max_depth}) but not the others.\n"
+        "- Each subagent has its own terminal session; results come back as an "
+        "array, one entry per task."
     )
 
 
@@ -2897,10 +2872,9 @@ def _build_tasks_param_description() -> str:
     except Exception:
         max_children = _DEFAULT_MAX_CONCURRENT_CHILDREN
     return (
-        f"Batch mode: tasks to run in parallel (up to {max_children} for this "
-        f"user, set via delegation.max_concurrent_children). Each gets "
-        "its own subagent with isolated context and terminal session. "
-        "When provided, top-level goal/context/toolsets are ignored."
+        f"Batch mode: up to {max_children} tasks run in parallel, each in its "
+        "own subagent (delegation.max_concurrent_children). Top-level "
+        "goal/context/toolsets are ignored when provided."
     )
 
 
@@ -2916,28 +2890,21 @@ def _build_role_param_description() -> str:
         orchestrator_on = True
 
     if max_depth >= 2 and orchestrator_on:
-        nesting_note = (
-            f"Nesting IS enabled for this user (max_spawn_depth={max_depth}): "
-            f"orchestrator children can themselves delegate up to {max_depth - 1} "
-            "more level(s) deep."
-        )
+        nesting_note = f"Nesting is ENABLED (max_spawn_depth={max_depth})."
     elif max_depth >= 2 and not orchestrator_on:
         nesting_note = (
-            "Nesting is currently disabled "
-            "(delegation.orchestrator_enabled=false); 'orchestrator' is "
-            "silently forced to 'leaf'."
+            "Nesting is disabled (delegation.orchestrator_enabled=false): "
+            "'orchestrator' is forced to 'leaf'."
         )
     else:
         nesting_note = (
-            f"Nesting is OFF for this user (max_spawn_depth={max_depth}); "
-            "'orchestrator' is silently forced to 'leaf'. Raise "
-            "delegation.max_spawn_depth in config.yaml to enable."
+            f"Nesting is OFF (max_spawn_depth={max_depth}): 'orchestrator' is "
+            "forced to 'leaf'."
         )
 
     return (
-        "Role of the child agent. 'leaf' (default) = focused "
-        "worker, cannot delegate further. 'orchestrator' = can "
-        f"use delegate_task to spawn its own workers. {nesting_note}"
+        "'leaf' (default) = focused worker that cannot delegate; "
+        f"'orchestrator' = may call delegate_task. {nesting_note}"
     )
 
 
@@ -2983,31 +2950,16 @@ DELEGATE_TASK_SCHEMA = {
         "properties": {
             "goal": {
                 "type": "string",
-                "description": (
-                    "What the subagent should accomplish. Be specific and "
-                    "self-contained -- the subagent knows nothing about your "
-                    "conversation history."
-                ),
+                "description": "What the subagent should accomplish; specific and self-contained.",
             },
             "context": {
                 "type": "string",
-                "description": (
-                    "Background information the subagent needs: file paths, "
-                    "error messages, project structure, constraints. The more "
-                    "specific you are, the better the subagent performs."
-                ),
+                "description": "Background it needs: file paths, errors, constraints, language/tone.",
             },
             "toolsets": {
                 "type": "array",
                 "items": {"type": "string"},
-                "description": (
-                    "Toolsets to enable for this subagent. "
-                    "Default: inherits your enabled toolsets. "
-                    f"Available toolsets: {_TOOLSET_LIST_STR}. "
-                    "Common patterns: ['terminal', 'file'] for code work, "
-                    "['web'] for research, ['browser'] for web interaction, "
-                    "['terminal', 'file', 'web'] for full-stack tasks."
-                ),
+                "description": f"Toolsets for the subagent (default: inherit yours). Available: {_TOOLSET_LIST_STR}.",
             },
             "tasks": {
                 "type": "array",
@@ -3022,25 +2974,24 @@ DELEGATE_TASK_SCHEMA = {
                         "toolsets": {
                             "type": "array",
                             "items": {"type": "string"},
-                            "description": f"Toolsets for this specific task. Available: {_TOOLSET_LIST_STR}. Use 'web' for network access, 'terminal' for shell, 'browser' for web interaction.",
+                            "description": "Toolsets for this task (same options as the top-level 'toolsets').",
                         },
                         "acp_command": {
                             "type": "string",
                             "description": (
-                                "Per-task ACP command override (e.g. 'copilot'). "
-                                "Overrides the top-level acp_command for this task only. "
-                                "Do NOT set unless the user explicitly told you an ACP CLI is installed."
+                                "Per-task ACP command override. Do NOT set unless "
+                                "the user explicitly told you an ACP CLI is installed."
                             ),
                         },
                         "acp_args": {
                             "type": "array",
                             "items": {"type": "string"},
-                            "description": "Per-task ACP args override. Leave empty unless acp_command is set.",
+                            "description": "Per-task ACP args; only with acp_command.",
                         },
                         "role": {
                             "type": "string",
                             "enum": ["leaf", "orchestrator"],
-                            "description": "Per-task role override. See top-level 'role' for semantics.",
+                            "description": "Per-task role override (see top-level 'role').",
                         },
                     },
                     "required": ["goal"],
@@ -3058,42 +3009,26 @@ DELEGATE_TASK_SCHEMA = {
             "background": {
                 "type": "boolean",
                 "description": (
-                    "Run the subagent asynchronously in the BACKGROUND "
-                    "instead of blocking this turn. When true, delegate_task "
-                    "returns immediately with a delegation_id; you and the "
-                    "user keep working while the subagent runs, and its full "
-                    "result re-enters the conversation as a new message when "
-                    "it finishes (similar to terminal background=true + "
-                    "notify_on_complete). The re-injected message includes the "
-                    "original goal/context so you can act on it even after "
-                    "moving on. Single-task only — cannot be combined with the "
-                    "'tasks' batch array. Use for long-running independent work "
-                    "the user shouldn't have to wait on (research, builds, "
-                    "multi-step investigations). Do NOT poll or wait after "
-                    "dispatching — just continue; the result will come to you."
+                    "Run asynchronously: returns a delegation_id immediately and "
+                    "the full result re-enters the conversation as a new message "
+                    "(with the original goal/context) when done. Single-task only "
+                    "(not with 'tasks'). For long independent work; don't poll or "
+                    "wait after dispatching."
                 ),
             },
             "acp_command": {
                 "type": "string",
                 "description": (
-                    "Override ACP command for child agents (e.g. 'copilot'). "
-                    "When set, children use ACP subprocess transport instead of inheriting "
-                    "the parent's transport. Requires an ACP-compatible CLI "
-                    "(currently GitHub Copilot CLI via 'copilot --acp --stdio'). "
-                    "See agent/copilot_acp_client.py for the implementation. "
-                    "IMPORTANT: Do NOT set this unless the user has explicitly told you "
-                    "a specific ACP-compatible CLI is installed and configured. "
-                    "Leave empty to use the parent's default transport (Hermes subagents)."
+                    "Override the ACP command for child agents (e.g. 'copilot'), "
+                    "using ACP subprocess transport instead of the parent's. "
+                    "Do NOT set unless the user explicitly told you a specific "
+                    "ACP-compatible CLI is installed; leave empty otherwise."
                 ),
             },
             "acp_args": {
                 "type": "array",
                 "items": {"type": "string"},
-                "description": (
-                    "Arguments for the ACP command (default: ['--acp', '--stdio']). "
-                    "Only used when acp_command is set. "
-                    "Leave empty unless acp_command is explicitly provided."
-                ),
+                "description": "Args for acp_command (default ['--acp', '--stdio']); leave empty unless it is set.",
             },
         },
         "required": [],

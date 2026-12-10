@@ -14,6 +14,12 @@ import pytest
 import hermes_cli.gui_uninstall as gu
 
 
+@pytest.fixture(autouse=True)
+def _no_real_library_state(monkeypatch):
+    """Never let a test on a macOS dev box touch the real ~/Library."""
+    monkeypatch.setattr(gu, "desktop_extra_state_paths", lambda: [])
+
+
 def _make_agent(hermes_home: Path) -> Path:
     """Create a fake agent install: source package + venv."""
     agent_root = hermes_home / "hermes-agent"
@@ -346,3 +352,62 @@ def test_uninstall_args_namespace_mode_mapping():
     full = uninstall._UninstallArgs(mode="full")
     assert full.gui is False and full.full is True and full.yes is True
 
+
+
+def test_extra_state_paths_are_macos_only(monkeypatch):
+    home = Path("/home/tester")
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+    # The autouse fixture stubs the function; restore the real one.
+    monkeypatch.undo()
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+
+    monkeypatch.setattr(gu.sys, "platform", "linux")
+    assert gu.desktop_extra_state_paths() == []
+    monkeypatch.setattr(gu.sys, "platform", "win32")
+    assert gu.desktop_extra_state_paths() == []
+
+    monkeypatch.setattr(gu.sys, "platform", "darwin")
+    paths = gu.desktop_extra_state_paths()
+    assert paths, "macOS keeps per-app state under ~/Library"
+    # Contract: everything is under ~/Library and never inside HERMES_HOME.
+    assert all(home / "Library" in p.parents for p in paths)
+    assert not any(".hermes" in p.parts for p in paths)
+
+
+def test_uninstall_gui_removes_extra_state_with_userdata(tmp_path, monkeypatch):
+    hermes_home = tmp_path / ".hermes"
+    _make_agent(hermes_home)
+    _make_user_data(hermes_home)
+    cache = tmp_path / "Caches" / "com.nousresearch.hermes"
+    cache.mkdir(parents=True)
+    plist = tmp_path / "Preferences" / "com.nousresearch.hermes.plist"
+    plist.parent.mkdir()
+    plist.write_text("x")
+
+    monkeypatch.setattr(gu, "packaged_gui_app_paths", lambda: [])
+    monkeypatch.setattr(gu, "desktop_userdata_dir", lambda: tmp_path / "none")
+    monkeypatch.setattr(gu, "desktop_extra_state_paths", lambda: [cache, plist])
+
+    summary = gu.gui_install_summary(hermes_home)
+    assert set(summary["extra_state_paths"]) == {str(cache), str(plist)}
+
+    removed = gu.uninstall_gui(hermes_home)
+    assert not cache.exists() and not plist.exists()
+    assert {cache, plist} <= set(removed)
+    # Agent config/data stays.
+    assert (hermes_home / "config.yaml").exists()
+    assert (hermes_home / ".env").exists()
+
+
+def test_uninstall_gui_keeps_extra_state_when_userdata_kept(tmp_path, monkeypatch):
+    hermes_home = tmp_path / ".hermes"
+    _make_agent(hermes_home)
+    cache = tmp_path / "Caches" / "com.nousresearch.hermes"
+    cache.mkdir(parents=True)
+
+    monkeypatch.setattr(gu, "packaged_gui_app_paths", lambda: [])
+    monkeypatch.setattr(gu, "desktop_userdata_dir", lambda: tmp_path / "none")
+    monkeypatch.setattr(gu, "desktop_extra_state_paths", lambda: [cache])
+
+    gu.uninstall_gui(hermes_home, remove_userdata=False)
+    assert cache.exists()

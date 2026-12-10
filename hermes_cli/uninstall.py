@@ -530,6 +530,8 @@ def run_gui_uninstall(args):
         print(f"  • {p}")
     if summary["userdata_exists"]:
         print(f"  • {summary['userdata_dir']}  (desktop app data)")
+    for p in summary.get("extra_state_paths", []):
+        print(f"  • {p}  (desktop app caches / settings)")
     print()
     if agent_is_installed(hermes_home):
         print(color("Kept intact:", Colors.GREEN, Colors.BOLD))

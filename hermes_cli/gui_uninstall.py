@@ -30,6 +30,11 @@ the app name ("Hermes"), separate from ``$HERMES_HOME``:
 This holds the desktop's own ``connection.json`` / ``updates.json`` and
 Chromium cache — pure GUI state, safe to remove on a GUI uninstall.
 
+On macOS the OS and Electron also keep per-app state OUTSIDE ``userData``,
+keyed on the bundle id (``com.nousresearch.hermes``): caches, logs, the
+preferences plist, saved window state. ``desktop_extra_state_paths()`` lists
+those so an uninstall leaves nothing behind that a reinstall would pick up.
+
 The functions here are deliberately import-light and side-effect-free at
 import time so the Electron main process can shell out to
 ``hermes uninstall --gui`` (and friends) without paying for the full CLI.
@@ -85,6 +90,35 @@ def desktop_userdata_dir() -> Path:
     xdg = os.environ.get("XDG_CONFIG_HOME")
     base = Path(xdg) if xdg else (home / ".config")
     return base / "Hermes"
+
+
+# Bundle id from apps/desktop/package.json (electron-builder ``appId``). The
+# macOS per-app state locations below are all keyed on it.
+_MAC_BUNDLE_ID = "com.nousresearch.hermes"
+
+
+def desktop_extra_state_paths() -> "list[Path]":
+    """Per-app state the desktop leaves OUTSIDE its Electron ``userData`` dir.
+
+    macOS only: caches, logs, the preferences plist, saved window state and
+    HTTP storage, all under ``~/Library`` and keyed on the bundle id (or the
+    "Hermes" product name for logs). Pure GUI state — never agent config.
+    Other platforms keep everything inside ``userData``, so this is empty
+    there. Returns every candidate; callers filter to those that exist.
+    """
+    if sys.platform != "darwin":
+        return []
+    lib = Path.home() / "Library"
+    return [
+        lib / "Caches" / _MAC_BUNDLE_ID,
+        # Squirrel/ShipIt updater cache.
+        lib / "Caches" / f"{_MAC_BUNDLE_ID}.ShipIt",
+        lib / "Logs" / "Hermes",
+        lib / "Preferences" / f"{_MAC_BUNDLE_ID}.plist",
+        lib / "Saved Application State" / f"{_MAC_BUNDLE_ID}.savedState",
+        lib / "HTTPStorages" / _MAC_BUNDLE_ID,
+        lib / "HTTPStorages" / f"{_MAC_BUNDLE_ID}.binarycookies",
+    ]
 
 
 def source_built_gui_artifacts(hermes_home: Path) -> "list[Path]":
@@ -202,6 +236,7 @@ def gui_install_summary(hermes_home: "Path | None" = None) -> dict:
         "packaged_app_paths": [str(p) for p in packaged],
         "userdata_dir": str(userdata),
         "userdata_exists": userdata.exists(),
+        "extra_state_paths": [str(p) for p in desktop_extra_state_paths() if p.exists()],
         "platform": sys.platform,
     }
 
@@ -232,7 +267,9 @@ def uninstall_gui(hermes_home: "Path | None" = None, *, remove_userdata: bool = 
       - source-built GUI artifacts (dist/release/node_modules/build-stamp)
       - the packaged app bundle / install dir (best-effort; deb/rpm need the
         system package manager and are reported, not force-removed)
-      - the Electron ``userData`` directory (unless ``remove_userdata=False``)
+      - the Electron ``userData`` directory and, on macOS, the per-app state
+        under ``~/Library`` (caches, logs, preferences, saved window state)
+        (both skipped when ``remove_userdata=False``)
 
     Never touches ``hermes-agent/hermes_cli`` (agent source), ``venv/``, or any
     config / sessions / .env under ``$HERMES_HOME``.
@@ -267,6 +304,11 @@ def uninstall_gui(hermes_home: "Path | None" = None, *, remove_userdata: bool = 
             if _remove_path(userdata):
                 log_success(f"Removed {userdata}")
                 removed.append(userdata)
+
+        for path in desktop_extra_state_paths():
+            if path.exists() and _remove_path(path):
+                log_success(f"Removed {path}")
+                removed.append(path)
 
     if not removed:
         log_info("No desktop GUI artifacts found to remove")

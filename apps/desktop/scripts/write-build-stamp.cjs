@@ -11,6 +11,7 @@
  *     "schemaVersion": 1,
  *     "commit":        "<40-char SHA>",
  *     "branch":        "<branch name>",
+ *     "repo":          "<owner/name the runtime is installed from>",
  *     "builtAt":       "<ISO 8601 UTC timestamp>",
  *     "dirty":         true|false,
  *     "source":        "ci" | "local"
@@ -45,6 +46,26 @@ function tryExec(cmd, opts) {
   }
 }
 
+// The repository the first-launch bootstrap must fetch the runtime from.
+// Without this the packaged app always installed from upstream, so a build of
+// any other repo asked upstream for a commit it does not have. Same source
+// preference as commit/branch: CI env first, then the local `origin`.
+const DEFAULT_REPO = "NousResearch/hermes-agent"
+const REPO_SLUG_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
+
+// Accepts "owner/name" or a github.com remote URL; returns a validated
+// "owner/name" or null. The value ends up in a URL and in installer argv, so
+// anything that is not a plain slug is rejected rather than escaped.
+function normalizeRepoSlug(value) {
+  if (!value) return null
+  let v = String(value).trim()
+  const m = v.match(/github\.com[:/]+([^/]+\/[^/]+?)(?:\.git)?\/?$/i)
+  if (m) v = m[1]
+  if (!REPO_SLUG_RE.test(v)) return null
+  // "." / ".." segments would make the raw-content URL path-traverse.
+  return v.split("/").some(seg => /^\.+$/.test(seg)) ? null : v
+}
+
 function fromCI() {
   const sha = process.env.GITHUB_SHA
   if (!sha) return null
@@ -52,6 +73,7 @@ function fromCI() {
   return {
     commit: sha,
     branch: branch,
+    repo: normalizeRepoSlug(process.env.GITHUB_REPOSITORY),
     dirty: false, // CI builds from a checkout-of-ref by definition
     source: "ci"
   }
@@ -72,6 +94,7 @@ function fromLocalGit() {
   return {
     commit: sha,
     branch: branch === "HEAD" ? null : branch, // detached HEAD -> null
+    repo: normalizeRepoSlug(tryExec("git remote get-url origin", { cwd: REPO_ROOT })),
     dirty: dirty,
     source: "local"
   }
@@ -106,6 +129,7 @@ function main() {
     schemaVersion: STAMP_SCHEMA_VERSION,
     commit: stamp.commit,
     branch: stamp.branch,
+    repo: stamp.repo || DEFAULT_REPO,
     builtAt: new Date().toISOString(),
     dirty: stamp.dirty,
     source: stamp.source
@@ -119,6 +143,8 @@ function main() {
       " -> " +
       stamp.commit.slice(0, 12) +
       (stamp.branch ? " (" + stamp.branch + ")" : "") +
+      " from " +
+      (stamp.repo || DEFAULT_REPO) +
       (stamp.dirty ? " [DIRTY]" : "")
   )
 }

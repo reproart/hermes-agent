@@ -1,0 +1,204 @@
+name: Desktop release
+
+# Builds the Electron desktop app (apps/desktop) for macOS (Apple Silicon) and
+# Windows (x64) and attaches the installers to a DRAFT GitHub Release.
+#
+# Tags are `desktop-vMAJOR.MINOR.PATCH` (e.g. desktop-v0.15.1). The `v20*`
+# namespace is reserved for the CalVer PyPI release (upload_to_pypi.yml), and
+# MSI needs a purely numeric version, so the desktop line gets its own prefix.
+# The version in the tag overrides apps/desktop/package.json for the build.
+#
+# Builds are UNSIGNED unless signing secrets are configured (all optional):
+#   macOS:   CSC_LINK, CSC_KEY_PASSWORD  (+ APPLE_API_KEY, APPLE_API_KEY_ID,
+#            APPLE_API_ISSUER for notarization)
+#   Windows: WIN_CSC_LINK, WIN_CSC_KEY_PASSWORD
+#
+# The installers only ship the shell; on first launch the app downloads the
+# Hermes runtime from the repository and commit recorded in its build stamp
+# (this repo, at the tagged commit).
+
+on:
+  push:
+    tags:
+      - 'desktop-v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'App version to build (MAJOR.MINOR.PATCH). Empty = apps/desktop/package.json.'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (arm64)
+            os: macos-latest
+            script: dist:mac
+          - name: Windows (x64)
+            os: windows-latest
+            script: dist:win
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Resolve version
+        id: version
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then
+            version="${REF_NAME#desktop-v}"
+          elif [ -n "$INPUT_VERSION" ]; then
+            version="$INPUT_VERSION"
+          else
+            version="$(node -p "require('./apps/desktop/package.json').version")"
+          fi
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Version '$version' is not MAJOR.MINOR.PATCH (tag must look like desktop-v1.2.3)"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Building desktop $version"
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # apps/desktop is an npm workspace and refuses to build without the
+      # root-level install (assert-root-install.cjs).
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      # Signing material is exported only when the secret exists. An empty
+      # CSC_LINK is not "unset" for electron-builder, so never pass blanks.
+      - name: Configure signing
+        env:
+          MAC_CSC_LINK: ${{ secrets.CSC_LINK }}
+          MAC_CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY_SECRET: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID_SECRET: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_SECRET: ${{ secrets.APPLE_API_ISSUER }}
+          WIN_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          RUNNER_PLATFORM: ${{ runner.os }}
+        run: |
+          export_if_set() { # name value
+            if [ -n "$2" ]; then
+              {
+                echo "$1<<__HERMES_EOF__"
+                printf '%s\n' "$2"
+                echo "__HERMES_EOF__"
+              } >> "$GITHUB_ENV"
+            fi
+          }
+          if [ "$RUNNER_PLATFORM" = "macOS" ]; then
+            if [ -n "$MAC_CSC_LINK" ]; then
+              export_if_set CSC_LINK "$MAC_CSC_LINK"
+              export_if_set CSC_KEY_PASSWORD "$MAC_CSC_KEY_PASSWORD"
+              export_if_set APPLE_API_KEY "$APPLE_API_KEY_SECRET"
+              export_if_set APPLE_API_KEY_ID "$APPLE_API_KEY_ID_SECRET"
+              export_if_set APPLE_API_ISSUER "$APPLE_API_ISSUER_SECRET"
+              echo "macOS signing: enabled"
+            else
+              echo "CSC_IDENTITY_AUTO_DISCOVERY=false" >> "$GITHUB_ENV"
+              echo "::notice::macOS build is unsigned (no CSC_LINK secret)"
+            fi
+          else
+            if [ -n "$WIN_LINK" ]; then
+              export_if_set WIN_CSC_LINK "$WIN_LINK"
+              export_if_set WIN_CSC_KEY_PASSWORD "$WIN_PASSWORD"
+              echo "Windows signing: enabled"
+            else
+              echo "::notice::Windows build is unsigned (no WIN_CSC_LINK secret)"
+            fi
+          fi
+
+      - name: Build installers
+        working-directory: apps/desktop
+        env:
+          APP_VERSION: ${{ steps.version.outputs.version }}
+        run: npm run "${{ matrix.script }}" -- "-c.extraMetadata.version=$APP_VERSION"
+
+      - name: List artifacts
+        working-directory: apps/desktop/release
+        run: ls -la
+
+      - name: Upload installers
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: desktop-${{ runner.os }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            apps/desktop/release/Hermes-*.dmg
+            apps/desktop/release/Hermes-*.zip
+            apps/desktop/release/Hermes-*.exe
+            apps/desktop/release/Hermes-*.msi
+
+  release:
+    name: Draft GitHub release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download installers
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: desktop-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: |
+          ls -la
+          sha256sum Hermes-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          cat > notes.md <<'EOF'
+          Desktop installers for macOS (Apple Silicon) and Windows (x64).
+
+          These builds are **unsigned** unless the repository has signing secrets configured:
+          - macOS: right-click the app and choose Open the first time, or run `xattr -cr /Applications/Hermes.app`.
+          - Windows: SmartScreen may warn; choose More info, then Run anyway.
+
+          On first launch the app downloads the Hermes runtime from this repository at the tagged commit.
+          EOF
+          gh release create "$TAG" dist/* \
+            --repo "$REPO" \
+            --target "$SHA" \
+            --title "Hermes Desktop ${TAG#desktop-v}" \
+            --notes-file notes.md \
+            --draft

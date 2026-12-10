@@ -8,7 +8,12 @@ const {
   runBootstrap,
   resolveInstallScript,
   installedAgentInstallScript,
-  cachedScriptPath
+  cachedScriptPath,
+  stampRepo,
+  installScriptUrl,
+  buildPinArgs,
+  buildPosixPinArgs,
+  OFFICIAL_REPO
 } = require('./bootstrap-runner.cjs')
 
 const SCRIPT_NAME = process.platform === 'win32' ? 'install.ps1' : 'install.sh'
@@ -135,4 +140,40 @@ test('resolveInstallScript rethrows when the 404 fallback is unavailable', async
   } finally {
     fs.rmSync(home, { recursive: true, force: true })
   }
+})
+
+test('stampRepo accepts a fork slug and falls back to upstream for anything else', () => {
+  assert.equal(stampRepo({ repo: 'someone/hermes-fork' }), 'someone/hermes-fork')
+  assert.equal(stampRepo({ repo: '  someone/hermes-fork ' }), 'someone/hermes-fork')
+  for (const bad of [undefined, null, '', 'noslash', '../x', 'a/..', 'a/b/c', 'a/b;rm -rf /', 'a b/c', 42]) {
+    assert.equal(stampRepo({ repo: bad }), OFFICIAL_REPO, `rejects ${JSON.stringify(bad)}`)
+  }
+  assert.equal(stampRepo(null), OFFICIAL_REPO)
+})
+
+test('the installer is fetched from the repo named in the stamp', () => {
+  const commit = 'b'.repeat(40)
+  assert.equal(
+    installScriptUrl(commit, 'install.sh', 'someone/hermes-fork'),
+    `https://raw.githubusercontent.com/someone/hermes-fork/${commit}/scripts/install.sh`
+  )
+  assert.ok(installScriptUrl(commit, 'install.sh').includes(`/${OFFICIAL_REPO}/`))
+})
+
+test('pin args only carry the repo for non-upstream builds', () => {
+  const commit = 'c'.repeat(40)
+  const upstream = { commit, branch: 'main' }
+  const fork = { commit, branch: 'main', repo: 'someone/hermes-fork' }
+
+  assert.ok(!buildPinArgs(upstream).includes('-Repo'))
+  assert.ok(!buildPosixPinArgs({ installStamp: upstream, activeRoot: '/a', hermesHome: '/h' }).includes('--repo'))
+
+  const ps = buildPinArgs(fork)
+  assert.equal(ps[ps.indexOf('-Repo') + 1], 'someone/hermes-fork')
+  const sh = buildPosixPinArgs({ installStamp: fork, activeRoot: '/a', hermesHome: '/h' })
+  assert.equal(sh[sh.indexOf('--repo') + 1], 'someone/hermes-fork')
+
+  // A tampered stamp never reaches the installer's argv.
+  const bad = buildPinArgs({ commit, repo: 'x/y;calc' })
+  assert.ok(!bad.includes('-Repo'))
 })

@@ -104,12 +104,30 @@ function cachedScriptPath(hermesHome, commit) {
   return path.join(bootstrapCacheDir(hermesHome), `install-${commit}.${process.platform === 'win32' ? 'ps1' : 'sh'}`)
 }
 
-function downloadInstallScript(commit, destPath) {
+// Repository the runtime is installed from. The build stamp records the repo
+// the app was built in so a fork's build fetches its own commit instead of
+// asking upstream for a SHA it has never seen. Anything that is not a plain
+// owner/name slug falls back to upstream: the value reaches a URL and the
+// installer's argv.
+const OFFICIAL_REPO = 'NousResearch/hermes-agent'
+const REPO_SLUG_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/
+
+function stampRepo(installStamp) {
+  const repo = installStamp && typeof installStamp.repo === 'string' ? installStamp.repo.trim() : ''
+  if (!REPO_SLUG_RE.test(repo) || repo.split('/').some(seg => /^\.+$/.test(seg))) return OFFICIAL_REPO
+  return repo
+}
+
+function installScriptUrl(commit, scriptName, repo = OFFICIAL_REPO) {
+  return `https://raw.githubusercontent.com/${repo}/${commit}/scripts/${scriptName}`
+}
+
+function downloadInstallScript(commit, destPath, repo = OFFICIAL_REPO) {
   // Fetch from GitHub raw at the pinned commit. The raw URL with a SHA
   // is immutable (unlike a branch ref), so we don't need integrity
   // verification beyond "did the file we wrote pass a syntax probe."
   const scriptName = installScriptName()
-  const url = `https://raw.githubusercontent.com/NousResearch/hermes-agent/${commit}/scripts/${scriptName}`
+  const url = installScriptUrl(commit, scriptName, repo)
   return new Promise((resolve, reject) => {
     fs.mkdirSync(path.dirname(destPath), { recursive: true })
     const tmpPath = destPath + '.tmp'
@@ -214,7 +232,7 @@ async function resolveInstallScript({ installStamp, sourceRepoRoot, hermesHome, 
     line: `[bootstrap] fetching ${installScriptName()} for ${installStamp.commit.slice(0, 12)} from GitHub`
   })
   try {
-    await _download(installStamp.commit, cached)
+    await _download(installStamp.commit, cached, stampRepo(installStamp))
     emit({ type: 'log', line: `[bootstrap] saved to ${cached}` })
     return { path: cached, source: 'download', commit: installStamp.commit, kind: installScriptKind() }
   } catch (err) {
@@ -452,6 +470,11 @@ function buildPinArgs(installStamp) {
   if (installStamp && installStamp.branch) {
     args.push('-Branch', installStamp.branch)
   }
+  // Only for non-upstream builds: a script pinned to an older upstream
+  // commit predates -Repo and would reject the unknown parameter.
+  if (stampRepo(installStamp) !== OFFICIAL_REPO) {
+    args.push('-Repo', stampRepo(installStamp))
+  }
   return args
 }
 
@@ -462,6 +485,9 @@ function buildPosixPinArgs({ installStamp, activeRoot, hermesHome }) {
   }
   if (installStamp && installStamp.commit) {
     args.push('--commit', installStamp.commit)
+  }
+  if (stampRepo(installStamp) !== OFFICIAL_REPO) {
+    args.push('--repo', stampRepo(installStamp))
   }
   return args
 }
@@ -725,5 +751,10 @@ module.exports = {
   resolveLocalInstallScript,
   resolveInstallScript,
   installedAgentInstallScript,
-  cachedScriptPath
+  cachedScriptPath,
+  stampRepo,
+  installScriptUrl,
+  buildPinArgs,
+  buildPosixPinArgs,
+  OFFICIAL_REPO
 }

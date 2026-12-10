@@ -43,8 +43,11 @@ NC='\033[0m' # No Color
 BOLD='\033[1m'
 
 # Configuration
-REPO_URL_SSH="git@github.com:NousResearch/hermes-agent.git"
-REPO_URL_HTTPS="https://github.com/NousResearch/hermes-agent.git"
+# GitHub owner/name to install from; override with --repo (resolved into the
+# two URLs below once arguments are parsed).
+REPO_SLUG="NousResearch/hermes-agent"
+REPO_URL_SSH="git@github.com:${REPO_SLUG}.git"
+REPO_URL_HTTPS="https://github.com/${REPO_SLUG}.git"
 HERMES_HOME="${HERMES_HOME:-$HOME/.hermes}"
 # INSTALL_DIR is resolved AFTER arg parsing and OS detection so we can pick an
 # FHS-style layout for root installs.  Track whether the user gave us an
@@ -117,6 +120,19 @@ while [[ $# -gt 0 ]]; do
             INSTALL_COMMIT="$2"
             shift 2
             ;;
+        --repo|-Repo)
+            # Plain owner/name only (no dot-only segments): it is spliced into
+            # clone URLs.
+            if ! printf '%s' "$2" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' \
+               || printf '%s' "$2" | grep -Eq '(^|/)\.+(/|$)'; then
+                echo "Invalid --repo '$2' (expected owner/name)" >&2
+                exit 1
+            fi
+            REPO_SLUG="$2"
+            REPO_URL_SSH="git@github.com:${REPO_SLUG}.git"
+            REPO_URL_HTTPS="https://github.com/${REPO_SLUG}.git"
+            shift 2
+            ;;
         --manifest|-Manifest)
             MANIFEST_MODE=true
             shift
@@ -168,6 +184,7 @@ while [[ $# -gt 0 ]]; do
             echo "                   'hermes update' runs never inject bundled skills either"
             echo "  --branch NAME  Git branch to install (default: main)"
             echo "  --commit SHA   Pin checkout to a specific commit after clone/update"
+            echo "  --repo OWNER/NAME  GitHub repo to install from (default: NousResearch/hermes-agent)"
             echo "  --manifest     Print desktop bootstrap stage manifest as JSON"
             echo "  --stage NAME   Run one desktop bootstrap stage"
             echo "  --json         Print a JSON result frame for --stage"

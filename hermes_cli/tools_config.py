@@ -3824,12 +3824,16 @@ def _print_tools_list(enabled_toolsets: set, mcp_servers: dict, platform: str = 
     builtin_keys = {ts_key for ts_key, _, _ in CONFIGURABLE_TOOLSETS}
 
     print(f"Built-in toolsets ({platform}):")
-    for ts_key, label, _ in effective:
+    for ts_key, label, desc in effective:
         if ts_key not in builtin_keys:
             continue
         status = (color("✓ enabled", Colors.GREEN) if ts_key in enabled_toolsets
                   else color("✗ disabled", Colors.RED))
-        print(f"  {status}  {ts_key}  {color(label, Colors.DIM)}")
+        # The description names the tools and any credential the toolset
+        # needs — what a reader (or the agent) must know to decide whether to
+        # enable it.
+        detail = f" — {desc}" if desc else ""
+        print(f"  {status}  {ts_key}  {color(label + detail, Colors.DIM)}")
 
     # Plugin toolsets
     plugin_entries = [(k, l) for k, l, _ in effective if k not in builtin_keys]
@@ -3840,6 +3844,13 @@ def _print_tools_list(enabled_toolsets: set, mcp_servers: dict, platform: str = 
             status = (color("✓ enabled", Colors.GREEN) if ts_key in enabled_toolsets
                       else color("✗ disabled", Colors.RED))
             print(f"  {status}  {ts_key}  {color(label, Colors.DIM)}")
+
+    print()
+    print(
+        "Enable/disable: hermes tools enable|disable <name>  "
+        "(applies to new sessions; in a running CLI, /tools enable <name> "
+        "starts a new session)"
+    )
 
     if mcp_servers:
         print()

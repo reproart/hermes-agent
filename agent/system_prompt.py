@@ -110,6 +110,77 @@ def _resolve_platform_hint(agent: Any, platform_key: str, default_hint: str) -> 
     return base
 
 
+# Toolsets that are runtime plumbing rather than something a user would ask to
+# turn on; never worth the bytes in the hint below.
+_HINT_IGNORED_TOOLSETS = frozenset({"context_engine"})
+
+# Platforms with no human to ask or that ingest untrusted third-party content
+# (webhooks): nobody there to approve enabling a toolset, and prompting the
+# model toward it would only widen an injection's reach.
+_HINT_HEADLESS_PLATFORMS = frozenset({"cron", "webhook", "api_server"})
+
+
+def build_disabled_toolsets_hint(agent: Any) -> str:
+    """One-line pointer to toolsets that exist but are switched off.
+
+    Only enabled toolsets ship their (large) schemas to the model, so a
+    disabled toolset is invisible to it. This names them in a few dozen bytes
+    and says how to inspect and enable one, so "can you play Spotify?" gets
+    "that toolset is off — enable it with ..." rather than "I can't".
+
+    Returns ``""`` (zero prompt cost) when nothing is disabled, when the agent
+    cannot run the command (no ``terminal``), or when the toolset list was
+    deliberately narrowed (subagents, cron, kanban workers, ``--toolsets``) —
+    telling those to enable more would contradict the restriction. Computed
+    from config at prompt-build time, so it is byte-stable for the session.
+    """
+    try:
+        if "terminal" not in agent.valid_tool_names:
+            return ""
+        if getattr(agent, "_delegate_depth", 0):
+            return ""
+        import os
+
+        if os.environ.get("HERMES_KANBAN_TASK"):
+            return ""
+        platform = (agent.platform or "cli").lower()
+
+        from hermes_cli.config import load_config
+        from hermes_cli.tools_config import (
+            PLATFORMS,
+            _get_effective_configurable_toolsets,
+            _get_platform_tools,
+            _toolset_allowed_for_platform,
+        )
+
+        if platform not in PLATFORMS or platform in _HINT_HEADLESS_PLATFORMS:
+            return ""
+        configured = _get_platform_tools(load_config(), platform)
+        loaded = (
+            set(agent.enabled_toolsets)
+            if agent.enabled_toolsets is not None
+            else configured
+        )
+        if configured - loaded:
+            return ""  # narrowed on purpose; don't invite widening it
+        disabled = [
+            key
+            for key, _label, _desc in _get_effective_configurable_toolsets()
+            if key not in loaded
+            and key not in _HINT_IGNORED_TOOLSETS
+            and _toolset_allowed_for_platform(key, platform)
+        ]
+    except Exception:
+        return ""
+    if not disabled:
+        return ""
+    return (
+        f"Disabled toolsets (not loaded this session): {', '.join(disabled)}. "
+        "If the user needs one, `hermes tools list` shows what each does and "
+        "needs; `hermes tools enable <name>` turns it on for the next session."
+    )
+
+
 def build_system_prompt_parts(agent: Any, system_message: Optional[str] = None) -> Dict[str, str]:
     """Assemble the system prompt as three ordered parts.
 
@@ -163,6 +234,7 @@ def build_system_prompt_parts(agent: Any, system_message: Optional[str] = None) 
 
     # Pointer to the hermes-agent skill + docs for user questions about Hermes itself.
     stable_parts.append(HERMES_AGENT_HELP_GUIDANCE)
+    stable_parts.append(build_disabled_toolsets_hint(agent))
 
     # Universal task-completion / no-fabrication guidance.  Applied to ALL
     # models regardless of tool_use_enforcement gating — the failure modes

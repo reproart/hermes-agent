@@ -391,9 +391,23 @@ class TestPromptBuilderImports:
 
 class TestBuildSkillsSystemPrompt:
     @pytest.fixture(autouse=True)
-    def _clear_skills_cache(self):
-        """Ensure the in-process skills prompt cache doesn't leak between tests."""
+    def _clear_skills_cache(self, monkeypatch):
+        """Ensure the in-process skills prompt cache doesn't leak between tests.
+
+        This class exercises the full (described) index format, so pin
+        ``skills.prompt_index`` to "full"; the other modes are covered by
+        ``TestSkillsIndexModes`` below.
+        """
         from agent.prompt_builder import clear_skills_system_prompt_cache
+        # Patch through the function's own globals rather than a dotted path:
+        # TestPromptBuilderImports re-imports the module, after which
+        # ``agent.prompt_builder`` may resolve to a different module object
+        # than the one ``build_skills_system_prompt`` was imported from.
+        monkeypatch.setitem(
+            build_skills_system_prompt.__globals__,
+            "get_skills_index_mode",
+            lambda: "full",
+        )
         clear_skills_system_prompt_cache(clear_snapshot=True)
         yield
         clear_skills_system_prompt_cache(clear_snapshot=True)
@@ -1313,6 +1327,92 @@ class TestSkillShouldShow:
         conditions = {"fallback_for_toolsets": [], "requires_toolsets": [],
                       "fallback_for_tools": [], "requires_tools": ["terminal"]}
         assert _skill_should_show(conditions, {"terminal"}, set()) is True
+
+
+class TestSkillsIndexModes:
+    """``skills.prompt_index`` (full | names | pointer) — a behaviour contract:
+    every mode keeps skills reachable, and only trims what the model is told
+    up front."""
+
+    @pytest.fixture(autouse=True)
+    def _env(self, monkeypatch, tmp_path):
+        from agent.prompt_builder import clear_skills_system_prompt_cache
+        monkeypatch.setenv("HERMES_HOME", str(tmp_path))
+        for cat, name, desc in (
+            ("github", "pr-review", "Review pull requests carefully"),
+            ("research", "arxiv", "Search arXiv papers"),
+        ):
+            d = tmp_path / "skills" / cat / name
+            d.mkdir(parents=True)
+            (d / "SKILL.md").write_text(
+                f"---\nname: {name}\ndescription: {desc}\n---\n"
+            )
+        self.home = tmp_path
+        clear_skills_system_prompt_cache(clear_snapshot=True)
+        yield
+        clear_skills_system_prompt_cache(clear_snapshot=True)
+
+    def _set_mode(self, mode):
+        (self.home / "config.yaml").write_text(f"skills:\n  prompt_index: {mode}\n")
+
+    def test_default_is_names_and_drops_descriptions(self):
+        result = build_skills_system_prompt()
+        assert "pr-review" in result and "arxiv" in result
+        assert "Review pull requests carefully" not in result
+        assert "<available_skills>" in result
+        assert "skills_list" in result  # tells the model how to get descriptions
+
+    def test_full_mode_keeps_descriptions(self):
+        self._set_mode("full")
+        result = build_skills_system_prompt()
+        assert "Review pull requests carefully" in result
+        assert "Search arXiv papers" in result
+
+    def test_pointer_mode_lists_no_skill_names_but_names_the_tools(self):
+        self._set_mode("pointer")
+        result = build_skills_system_prompt()
+        assert "pr-review" not in result and "arxiv" not in result
+        assert "<available_skills>" not in result
+        assert "skills_list" in result and "skill_view" in result
+
+    def test_unknown_mode_falls_back_to_default(self):
+        self._set_mode("bogus")
+        assert "Review pull requests carefully" not in build_skills_system_prompt()
+        assert "pr-review" in build_skills_system_prompt()
+
+    def test_modes_are_monotonic_in_size(self):
+        from agent.prompt_builder import clear_skills_system_prompt_cache
+        # Realistic catalogue: the names-only note is a fixed cost, so the
+        # ordering only holds once there is something to drop.
+        for i in range(12):
+            d = self.home / "skills" / "bulk" / f"bulk-skill-{i}"
+            d.mkdir(parents=True)
+            (d / "SKILL.md").write_text(
+                f"---\nname: bulk-skill-{i}\n"
+                "description: Does one specific thing in a particular workflow.\n---\n"
+            )
+        sizes = {}
+        for mode in ("pointer", "names", "full"):
+            self._set_mode(mode)
+            clear_skills_system_prompt_cache()
+            sizes[mode] = len(build_skills_system_prompt())
+        assert sizes["pointer"] < sizes["names"] < sizes["full"]
+
+    def test_mode_change_is_not_masked_by_cache(self):
+        """The in-process LRU is keyed on the mode, so flipping it can't
+        serve a stale index from another mode."""
+        self._set_mode("full")
+        full = build_skills_system_prompt()
+        self._set_mode("pointer")
+        assert build_skills_system_prompt() != full
+
+    def test_no_skills_means_empty_in_every_mode(self, tmp_path, monkeypatch):
+        empty = tmp_path / "empty-home"
+        empty.mkdir()
+        monkeypatch.setenv("HERMES_HOME", str(empty))
+        for mode in ("full", "names", "pointer"):
+            (empty / "config.yaml").write_text(f"skills:\n  prompt_index: {mode}\n")
+            assert build_skills_system_prompt() == ""
 
 
 class TestBuildSkillsSystemPromptConditional:

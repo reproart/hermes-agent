@@ -83,6 +83,23 @@ Level 2: skill_view(name, path)  → Specific reference file       (varies)
 
 The agent only loads the full skill content when it actually needs it.
 
+### How much of the catalogue goes into the system prompt
+
+The system prompt is built once per session and cached, so whatever it says about skills is paid for on every turn. `skills.prompt_index` controls how much of the catalogue it carries:
+
+```yaml
+skills:
+  prompt_index: names   # names (default) | full | pointer
+```
+
+| Mode | What the model sees up front | Approx. size (~70 skills) |
+|------|------------------------------|---------------------------|
+| `names` (default) | Every skill name, grouped by category | ~1.5 KB |
+| `full` | Names + one-line descriptions + category blurbs | ~7 KB |
+| `pointer` | No catalogue — only how to call `skills_list()` / `skill_view()` | ~0.4 KB |
+
+Skills are fully usable in every mode; only the up-front catalogue changes. `names` keeps every skill discoverable by name; pick `full` if you rely on the model matching skills from their descriptions alone, or `pointer` for the leanest prompt. Changes apply to new sessions.
+
 ## SKILL.md Format
 
 ```markdown

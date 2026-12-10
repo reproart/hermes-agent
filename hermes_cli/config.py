@@ -1960,6 +1960,16 @@ DEFAULT_CONFIG = {
     # always goes to ~/.hermes/skills/.
     "skills": {
         "external_dirs": [],   # e.g. ["~/.agents/skills", "/shared/team-skills"]
+        # How much of the skill catalogue goes into the cached system prompt:
+        #   "names"   (default) — every skill name per category, no descriptions
+        #                         (~1.5 KB for ~70 skills). Descriptions are one
+        #                         skills_list() call away.
+        #   "full"              — names + descriptions + category blurbs (~7 KB).
+        #   "pointer"           — no index, only a pointer to skills_list /
+        #                         skill_view (~0.4 KB).
+        # Skills themselves are unaffected in every mode; this only changes what
+        # the model is told up front. Takes effect for new sessions.
+        "prompt_index": "names",
         # Substitute ${HERMES_SKILL_DIR} and ${HERMES_SESSION_ID} in SKILL.md
         # content with the absolute skill directory and the active session id
         # before the agent sees it.  Lets skill authors reference bundled

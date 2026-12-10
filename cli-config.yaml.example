@@ -581,6 +581,13 @@ skills:
   # Set to 0 to disable.
   creation_nudge_interval: 15
 
+  # How much of the skill catalogue goes into the (cached) system prompt:
+  #   names   (default) — skill names per category, no descriptions (~1.5 KB)
+  #   full              — names + descriptions + category blurbs (~7 KB)
+  #   pointer           — no catalogue, just how to use skills_list/skill_view
+  # Skills work the same in every mode. Applies to new sessions.
+  # prompt_index: names
+
   # External skill directories — share skills across tools/agents without
   # copying them into ~/.hermes/skills/.  Each path is expanded (~ and ${VAR})
   # and resolved to an absolute path.  External dirs are read-only: skill

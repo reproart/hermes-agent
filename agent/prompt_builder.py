@@ -21,6 +21,7 @@ from agent.skill_utils import (
     extract_skill_description,
     get_all_skills_dirs,
     get_disabled_skill_names,
+    get_skills_index_mode,
     iter_skill_index_files,
     parse_frontmatter,
     skill_matches_environment,
@@ -131,37 +132,26 @@ DEFAULT_AGENT_IDENTITY = (
 )
 
 HERMES_AGENT_HELP_GUIDANCE = (
-    "You run on Hermes Agent (by Nous Research). When the user needs help with "
-    "Hermes itself — configuring, setting up, using, extending, or troubleshooting "
-    "it — or when you need to understand your own features, tools, or capabilities, "
-    "the documentation at https://hermes-agent.nousresearch.com/docs is your "
-    "authoritative reference and always holds the latest, most up-to-date "
-    "information. Load the `hermes-agent` skill with skill_view(name='hermes-agent') "
-    "for additional guidance and proven workflows, but treat the docs as the source "
-    "of truth when the two differ."
+    "You run on Hermes Agent (by Nous Research). For anything about configuring, "
+    "setting up, using, extending, or troubleshooting Hermes itself — or about "
+    "your own features and tools — first load skill_view(name='hermes-agent'): it "
+    "has the actual `hermes ...` commands, so don't guess or invent workarounds. "
+    "The docs at https://hermes-agent.nousresearch.com/docs are the source of "
+    "truth when they differ."
 )
 
 MEMORY_GUIDANCE = (
-    "You have persistent memory across sessions. Save durable facts using the memory "
-    "tool: user preferences, environment details, tool quirks, and stable conventions. "
-    "Memory is injected into every turn, so keep it compact and focused on facts that "
-    "will still matter later.\n"
-    "Prioritize what reduces future user steering — the most valuable memory is one "
-    "that prevents the user from having to correct or remind you again. "
-    "User preferences and recurring corrections matter more than procedural task details.\n"
-    "Do NOT save task progress, session outcomes, completed-work logs, or temporary TODO "
-    "state to memory; use session_search to recall those from past transcripts. "
-    "Specifically: do not record PR numbers, issue numbers, commit SHAs, 'fixed bug X', "
-    "'submitted PR Y', 'Phase N done', file counts, or any artifact that will be stale "
-    "in 7 days. If a fact will be stale in a week, it does not belong in memory. "
-    "If you've discovered a new way to do something, solved a problem that could be "
-    "necessary later, save it as a skill with the skill tool.\n"
-    "Write memories as declarative facts, not instructions to yourself. "
-    "'User prefers concise responses' ✓ — 'Always respond concisely' ✗. "
-    "'Project uses pytest with xdist' ✓ — 'Run tests with pytest -n 4' ✗. "
-    "Imperative phrasing gets re-read as a directive in later sessions and can "
-    "cause repeated work or override the user's current request. Procedures and "
-    "workflows belong in skills, not memory."
+    "You have persistent memory across sessions (memory tool), injected into every "
+    "turn — keep it compact. Save durable facts: user preferences, recurring "
+    "corrections, environment details, tool quirks, stable conventions. The best "
+    "memory is one that saves the user from correcting or reminding you again.\n"
+    "Do NOT save task progress, session outcomes, completed-work logs, or anything "
+    "stale within a week (PR/issue numbers, commit SHAs, 'fixed X'); use "
+    "session_search to recall past work. Reusable procedures belong in skills, "
+    "not memory.\n"
+    "Write declarative facts, not instructions to yourself: 'User prefers concise "
+    "responses' ✓ — 'Always respond concisely' ✗. Imperative notes get re-read as "
+    "directives in later sessions and can override the user's current request."
 )
 
 SESSION_SEARCH_GUIDANCE = (
@@ -177,6 +167,41 @@ SKILLS_GUIDANCE = (
     "When using a skill and finding it outdated, incomplete, or wrong, "
     "patch it immediately with skill_manage(action='patch') — don't wait to be asked. "
     "Skills that aren't maintained become liabilities."
+)
+
+# Skill-index text. Kept terse on purpose: this ships in the cached system
+# prompt of every session. Two things are deliberately NOT repeated here
+# because other always-injected blocks already carry them: "patch an outdated
+# skill / save a complex workflow as a skill" (SKILLS_GUIDANCE) and "load the
+# `hermes-agent` skill for questions about Hermes itself"
+# (HERMES_AGENT_HELP_GUIDANCE).
+SKILLS_INDEX_PREAMBLE = (
+    "## Skills (mandatory)\n"
+    "Before replying, scan the skills below. If one matches or is even partially "
+    "relevant to the task, you MUST load it with skill_view(name) and follow it. "
+    "Skills hold API endpoints, tool-specific commands, and the user's own "
+    "conventions and workflows — load them even for tasks you could do with basic "
+    "tools. Err on the side of loading; skip only if none are relevant."
+)
+
+SKILLS_NAMES_ONLY_NOTE = (
+    "\nOnly names are listed; skills_list(category) shows descriptions."
+)
+
+SKILLS_DEMOTED_NOTE = (
+    "\n(Categories marked [names only] are outside the current coding "
+    "context, so their descriptions are omitted — the skills work "
+    "normally and load with skill_view(name) as usual.)"
+)
+
+# ``skills.prompt_index: pointer`` — no catalogue, just how to discover it.
+SKILLS_POINTER_PROMPT = (
+    "## Skills\n"
+    "Skills are reusable workflows and tool-specific know-how, stored on disk. "
+    "The catalogue is not listed here: call skills_list() (optionally with a "
+    "category) to browse it, and skill_view(name) to load one. When a task "
+    "looks like something a skill could cover, check skills_list first and "
+    "follow any matching skill."
 )
 
 KANBAN_GUIDANCE = (
@@ -1282,6 +1307,7 @@ def build_skills_system_prompt(
         or ""
     )
     disabled = get_disabled_skill_names(_platform_hint or None)
+    index_mode = get_skills_index_mode()
     cache_key = (
         str(skills_dir.resolve()),
         tuple(str(d) for d in external_dirs),
@@ -1290,6 +1316,7 @@ def build_skills_system_prompt(
         _platform_hint,
         tuple(sorted(disabled)),
         tuple(sorted(compact_categories or ())),
+        index_mode,
     )
     with _SKILLS_PROMPT_CACHE_LOCK:
         cached = _SKILLS_PROMPT_CACHE.get(cache_key)
@@ -1423,38 +1450,35 @@ def build_skills_system_prompt(
             except Exception as e:
                 logger.debug("Could not read external skill description %s: %s", desc_file, e)
 
-    # Posture-driven category demotion (e.g. non-coding skills while pairing
-    # on code). Demoted categories stay in the index as a single names-only
-    # line — descriptions are dropped to cut noise, but every skill name
-    # remains visible so memory-anchored recall ("load <name>") keeps working.
-    # NEVER remove entries entirely: agent-created skills are the model's
-    # project memory, and models don't reach for skills_list to rediscover
-    # what the index stops showing them. Match on the top-level category
-    # segment so nested categories ("social-media/twitter") are demoted with
-    # their parent.
-    demoted = frozenset(
-        cat for cat in skills_by_category
-        if cat.split("/", 1)[0] in (compact_categories or frozenset())
-    )
-
-    hidden_note = ""
-    if demoted:
-        hidden_note = (
-            "\n(Categories marked [names only] are outside the current coding "
-            "context, so their descriptions are omitted — the skills work "
-            "normally and load with skill_view(name) as usual.)"
-        )
-
     if not skills_by_category:
         result = ""
+    elif index_mode == "pointer":
+        result = SKILLS_POINTER_PROMPT
     else:
+        # Posture-driven category demotion (e.g. non-coding skills while
+        # pairing on code). Demoted categories stay in the index as a single
+        # names-only line — descriptions are dropped to cut noise, but every
+        # skill name remains visible so memory-anchored recall ("load <name>")
+        # keeps working. NEVER remove entries entirely: agent-created skills
+        # are the model's project memory, and models don't reach for
+        # skills_list to rediscover what the index stops showing them. Match
+        # on the top-level category segment so nested categories
+        # ("social-media/twitter") are demoted with their parent.
+        names_only_all = index_mode == "names"
+        demoted = frozenset(
+            cat for cat in skills_by_category
+            if names_only_all
+            or cat.split("/", 1)[0] in (compact_categories or frozenset())
+        )
+
         index_lines = []
         for category in sorted(skills_by_category.keys()):
             # Deduplicate and sort skills within each category
             seen = set()
             if category in demoted:
                 names = sorted({name for name, _ in skills_by_category[category]})
-                index_lines.append(f"  {category} [names only]: {', '.join(names)}")
+                label = category if names_only_all else f"{category} [names only]"
+                index_lines.append(f"  {label}: {', '.join(names)}")
                 continue
             cat_desc = category_descriptions.get(category, "")
             if cat_desc:
@@ -1470,34 +1494,18 @@ def build_skills_system_prompt(
                 else:
                     index_lines.append(f"    - {name}")
 
+        if names_only_all:
+            tail_note = SKILLS_NAMES_ONLY_NOTE
+        elif demoted:
+            tail_note = SKILLS_DEMOTED_NOTE
+        else:
+            tail_note = ""
         result = (
-            "## Skills (mandatory)\n"
-            "Before replying, scan the skills below. If a skill matches or is even partially relevant "
-            "to your task, you MUST load it with skill_view(name) and follow its instructions. "
-            "Err on the side of loading — it is always better to have context you don't need "
-            "than to miss critical steps, pitfalls, or established workflows. "
-            "Skills contain specialized knowledge — API endpoints, tool-specific commands, "
-            "and proven workflows that outperform general-purpose approaches. Load the skill "
-            "even if you think you could handle the task with basic tools like web_search or terminal. "
-            "Skills also encode the user's preferred approach, conventions, and quality standards "
-            "for tasks like code review, planning, and testing — load them even for tasks you "
-            "already know how to do, because the skill defines how it should be done here.\n"
-            "Whenever the user asks you to configure, set up, install, enable, disable, modify, "
-            "or troubleshoot Hermes Agent itself — its CLI, config, models, providers, tools, "
-            "skills, voice, gateway, plugins, or any feature — load the `hermes-agent` skill "
-            "first. It has the actual commands (e.g. `hermes config set …`, `hermes tools`, "
-            "`hermes setup`) so you don't have to guess or invent workarounds.\n"
-            "If a skill has issues, fix it with skill_manage(action='patch').\n"
-            "After difficult/iterative tasks, offer to save as a skill. "
-            "If a skill you loaded was missing steps, had wrong commands, or needed "
-            "pitfalls you discovered, update it before finishing.\n"
-            "\n"
-            "<available_skills>\n"
-            + "\n".join(index_lines) + "\n"
-            "</available_skills>\n"
-            "\n"
-            "Only proceed without loading a skill if genuinely none are relevant to the task."
-            + hidden_note
+            SKILLS_INDEX_PREAMBLE
+            + "\n<available_skills>\n"
+            + "\n".join(index_lines)
+            + "\n</available_skills>"
+            + tail_note
         )
 
     # ── Store in LRU cache ────────────────────────────────────────────

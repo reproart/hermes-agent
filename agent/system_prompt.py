@@ -359,24 +359,19 @@ def build_system_prompt_parts(agent: Any, system_message: Optional[str] = None) 
         active_profile = "default"
     if active_profile == "default":
         stable_parts.append(
-            "Active Hermes profile: default. Other profiles (if any) live "
-            "under ~/.hermes/profiles/<name>/. Each profile has its own "
-            "skills/, plugins/, cron/, and memories/ that affect a different "
-            "session than this one. Do not modify another profile's "
-            "skills/plugins/cron/memories unless the user explicitly directs "
-            "you to."
+            "Active Hermes profile: default. Other profiles live under "
+            "~/.hermes/profiles/<name>/ with their own skills/, plugins/, cron/ "
+            "and memories/; don't modify them unless the user explicitly says so."
         )
     else:
         stable_parts.append(
-            f"Active Hermes profile: {active_profile}. This session reads "
-            f"and writes ~/.hermes/profiles/{active_profile}/. The default "
-            f"profile's data lives at ~/.hermes/skills/, ~/.hermes/plugins/, "
-            f"~/.hermes/cron/, ~/.hermes/memories/ — those belong to a "
-            f"different session run from a different shell. Do NOT modify "
-            f"another profile's skills/plugins/cron/memories unless the user "
-            f"explicitly directs you to. The cross-profile write guard will "
-            f"refuse such writes by default; pass cross_profile=True only "
-            f"after explicit direction."
+            f"Active Hermes profile: {active_profile} "
+            f"(~/.hermes/profiles/{active_profile}/). The default profile "
+            f"(~/.hermes/skills/, plugins/, cron/, memories/) and any other "
+            f"profile belong to different sessions; don't modify them unless the "
+            f"user explicitly says so — the cross-profile write guard refuses "
+            f"such writes unless you pass cross_profile=True after explicit "
+            f"direction."
         )
 
     platform_key = (agent.platform or "").lower().strip()

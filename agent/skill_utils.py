@@ -388,6 +388,33 @@ def get_disabled_skill_names(platform: str | None = None) -> Set[str]:
     return global_disabled
 
 
+SKILLS_INDEX_MODES = ("full", "names", "pointer")
+DEFAULT_SKILLS_INDEX_MODE = "names"
+
+
+def get_skills_index_mode() -> str:
+    """Return ``skills.prompt_index`` from config.yaml, normalised.
+
+    Controls how much of the skill catalogue is rendered into the cached
+    system prompt (see ``build_skills_system_prompt``):
+
+    * ``full``    — every skill with its description, grouped by category.
+    * ``names``   — every skill *name*, grouped by category, no descriptions.
+    * ``pointer`` — no index at all, just a pointer to ``skills_list`` /
+      ``skill_view``.
+
+    Unknown or malformed values fall back to the default rather than raising,
+    so a typo in config can never break prompt assembly.
+    """
+    parsed = _load_raw_config()
+    skills_cfg = parsed.get("skills") if isinstance(parsed, dict) else None
+    if isinstance(skills_cfg, dict):
+        value = skills_cfg.get("prompt_index")
+        if isinstance(value, str) and value.strip().lower() in SKILLS_INDEX_MODES:
+            return value.strip().lower()
+    return DEFAULT_SKILLS_INDEX_MODE
+
+
 def _normalize_string_set(values) -> Set[str]:
     if values is None:
         return set()

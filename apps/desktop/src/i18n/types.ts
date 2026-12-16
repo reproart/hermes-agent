@@ -1531,6 +1531,20 @@ export interface Translations {
     }
   }
 
+  direction: {
+    add: string
+    agent: string
+    empty: string
+    loadFailed: string
+    markDone: string
+    me: string
+    openChat: string
+    ownerAgent: string
+    ownerMe: string
+    placeholder: string
+    retry: string
+    startChat: string
+  }
   errors: {
     genericFailure: string
     boundaryTitle: string

@@ -69,9 +69,10 @@ import { TooltipIconButton } from '@/components/assistant-ui/tooltip-icon-button
 import { UserMessageText } from '@/components/assistant-ui/user-message-text'
 import { useElapsedSeconds } from '@/components/chat/activity-timer'
 import { ActivityTimerText } from '@/components/chat/activity-timer-text'
+import { DirectionBoard } from '@/components/chat/direction-board'
 import { DisclosureRow } from '@/components/chat/disclosure-row'
 import { GeneratedImage } from '@/components/chat/generated-image-result'
-import { Intro, type IntroProps } from '@/components/chat/intro'
+import { type IntroProps } from '@/components/chat/intro'
 import { PreviewAttachment } from '@/components/chat/preview-attachment'
 import { Codicon } from '@/components/ui/codicon'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -198,7 +199,7 @@ export const Thread: FC<{
 
   const emptyPlaceholder = intro ? (
     <div className="flex min-h-0 w-full flex-col items-center justify-center pt-[var(--composer-measured-height)]">
-      <Intro {...intro} />
+      <DirectionBoard intro={intro} />
     </div>
   ) : undefined
 

@@ -2071,6 +2071,20 @@ export const zh: Translations = {
     }
   },
 
+  direction: {
+    add: '添加',
+    agent: '智能体',
+    empty: '这里还没有内容。添加这个方向的第一项吧。',
+    loadFailed: '无法加载该方向的看板。',
+    markDone: '标记为完成',
+    me: '我',
+    openChat: '打开对话',
+    ownerAgent: '交给智能体 — 点击收回',
+    ownerMe: '我来做 — 点击交给智能体',
+    placeholder: '添加一项…',
+    retry: '重试',
+    startChat: '开始对话'
+  },
   errors: {
     genericFailure: '发生错误',
     boundaryTitle: '界面出错了',

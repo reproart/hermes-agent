@@ -1,0 +1,64 @@
+/**
+ * Pure helpers for the "direction board": the list of cards shown on the new-
+ * chat start screen. A direction is a Hermes profile; its cards live on the
+ * kanban board whose slug is the profile name.
+ *
+ * Who a card is for is encoded by the existing kanban `assignee` field, no new
+ * schema: a card with an assignee is the agent's (the dispatcher picks it up
+ * once it is `ready`); a card without one is the user's and is never
+ * dispatched.
+ */
+
+export type CardOwner = 'agent' | 'me'
+
+export interface DirectionCard {
+  assignee: null | string
+  body: null | string
+  /** The one chat that belongs to this card; null until it is first opened. */
+  chat_session_id: null | string
+  comment_count?: number
+  id: string
+  priority: number
+  status: string
+  title: string
+}
+
+export interface BoardColumn {
+  name: string
+  tasks: DirectionCard[]
+}
+
+// Most "alive" first, so what is running or waiting on the user floats up.
+const STATUS_ORDER = ['running', 'review', 'blocked', 'ready', 'todo', 'triage', 'scheduled'] as const
+
+const HIDDEN_STATUSES = new Set(['archived', 'done'])
+
+export const cardOwner = (card: Pick<DirectionCard, 'assignee'>): CardOwner => (card.assignee?.trim() ? 'agent' : 'me')
+
+/** The board slug for a direction. Profile names already satisfy the kanban slug rules. */
+export const directionBoardSlug = (profile: null | string | undefined): string =>
+  (profile ?? '').trim().toLowerCase() || 'default'
+
+/** Open (not done / archived) cards across all columns, most active first. */
+export function openCards(columns: readonly BoardColumn[]): DirectionCard[] {
+  const rank = (status: string) => {
+    const i = (STATUS_ORDER as readonly string[]).indexOf(status)
+
+    return i === -1 ? STATUS_ORDER.length : i
+  }
+
+  return columns
+    .flatMap(column => column.tasks)
+    .filter(card => !HIDDEN_STATUSES.has(card.status))
+    .map((card, index) => ({ card, index }))
+    .sort((a, b) => rank(a.card.status) - rank(b.card.status) || a.index - b.index)
+    .map(({ card }) => card)
+}
+
+/** First message of a card's chat: the card itself, nothing added to the system prompt. */
+export function cardChatPrompt(card: Pick<DirectionCard, 'body' | 'title'>): string {
+  const title = card.title.trim()
+  const body = card.body?.trim()
+
+  return body ? `${title}\n\n${body}` : title
+}

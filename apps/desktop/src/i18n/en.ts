@@ -1893,6 +1893,20 @@ export const en: Translations = {
     }
   },
 
+  direction: {
+    add: 'Add',
+    agent: 'Agent',
+    empty: 'Nothing here yet. Add the first item for this direction.',
+    loadFailed: 'Could not load this direction’s board.',
+    markDone: 'Mark done',
+    me: 'Me',
+    openChat: 'Open chat',
+    ownerAgent: 'For the agent — click to take it back',
+    ownerMe: 'For me — click to hand it to the agent',
+    placeholder: 'Add an item…',
+    retry: 'Retry',
+    startChat: 'Start chat'
+  },
   errors: {
     genericFailure: 'Something went wrong',
     boundaryTitle: 'Something broke in the interface',

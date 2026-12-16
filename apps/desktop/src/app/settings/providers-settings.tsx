@@ -22,6 +22,7 @@ import { $desktopOnboarding, startManualProviderOAuth } from '@/store/onboarding
 import type { EnvVarInfo, OAuthProvider } from '@/types/hermes'
 
 import { isKeyVar, ProviderKeyRows } from './credential-key-ui'
+import { CustomProvidersSection } from './custom-providers'
 import { SettingsCategoryHeading, useEnvCredentials } from './env-credentials'
 import { providerGroup, providerMeta, providerPriority } from './helpers'
 import { LoadingState, SettingsContent } from './primitives'
@@ -406,6 +407,9 @@ export function ProvidersSettings({ onClose, onViewChange, view }: ProvidersSett
 
     return (
       <SettingsContent>
+        <div className="mb-6">
+          <CustomProvidersSection />
+        </div>
         {keyGroups.length > 0 ? (
           <div className="grid gap-3">
             <SearchField

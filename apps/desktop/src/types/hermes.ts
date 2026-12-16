@@ -98,6 +98,19 @@ export interface OAuthPollResponse {
   status: 'approved' | 'denied' | 'error' | 'expired' | 'pending'
 }
 
+/** A named OpenAI-compatible endpoint from `custom_providers` (the key itself is never sent to the UI). */
+export interface CustomProvider {
+  api_mode: string
+  base_url: string
+  has_key: boolean
+  key_env: string
+  key_source: 'env' | 'inline' | 'none'
+  models: string[]
+  name: string
+  redacted_key: null | string
+  slug: string
+}
+
 export interface EnvVarInfo {
   advanced: boolean
   category: string

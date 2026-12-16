@@ -12,8 +12,12 @@ const onboarding = atom({ manual: false })
 
 vi.mock('@/hermes', () => ({
   disconnectOAuthProvider: (providerId: string) => disconnectOAuthProvider(providerId),
+  deleteCustomProvider: vi.fn(),
   getEnvVars: () => getEnvVars(),
-  listOAuthProviders: () => listOAuthProviders()
+  listCustomProviders: () => Promise.resolve({ providers: [] }),
+  listOAuthProviders: () => listOAuthProviders(),
+  saveCustomProvider: vi.fn(),
+  validateProviderCredential: vi.fn()
 }))
 
 vi.mock('@/store/onboarding', () => ({

@@ -12,6 +12,7 @@ import type {
   CronJob,
   CronJobCreatePayload,
   CronJobUpdates,
+  CustomProvider,
   ElevenLabsVoicesResponse,
   EnvVarInfo,
   HermesConfig,
@@ -65,6 +66,7 @@ export type {
   CronJobCreatePayload,
   CronJobSchedule,
   CronJobUpdates,
+  CustomProvider,
   ElevenLabsVoice,
   ElevenLabsVoicesResponse,
   EnvVarInfo,
@@ -371,6 +373,43 @@ export function setEnvVar(key: string, value: string): Promise<{ ok: boolean }> 
     path: '/api/env',
     method: 'PUT',
     body: { key, value }
+  })
+}
+
+export function listCustomProviders(): Promise<{ providers: CustomProvider[] }> {
+  return window.hermesDesktop.api<{ providers: CustomProvider[] }>({
+    ...profileScoped(),
+    path: '/api/custom-providers'
+  })
+}
+
+/** Add (`create: true`) or update a named OpenAI-compatible provider. `apiKey` undefined keeps the stored key. */
+export function saveCustomProvider(input: {
+  apiKey?: string
+  baseUrl: string
+  create?: boolean
+  models?: string[]
+  name: string
+}): Promise<{ ok: boolean; providers: CustomProvider[]; slug: string }> {
+  return window.hermesDesktop.api<{ ok: boolean; providers: CustomProvider[]; slug: string }>({
+    ...profileScoped(),
+    path: '/api/custom-providers',
+    method: 'PUT',
+    body: {
+      api_key: input.apiKey || undefined,
+      base_url: input.baseUrl,
+      create: input.create ?? false,
+      models: input.models,
+      name: input.name
+    }
+  })
+}
+
+export function deleteCustomProvider(name: string): Promise<{ ok: boolean; providers: CustomProvider[] }> {
+  return window.hermesDesktop.api<{ ok: boolean; providers: CustomProvider[] }>({
+    ...profileScoped(),
+    path: `/api/custom-providers/${encodeURIComponent(name)}`,
+    method: 'DELETE'
   })
 }
 

@@ -464,6 +464,35 @@ export interface Translations {
       noProviderKeys: string
       searchKeys: string
       noKeysMatch: string
+      custom: {
+        add: string
+        addFailed: string
+        apiKey: string
+        apiKeyKeep: string
+        apiKeyPlaceholder: string
+        baseUrl: string
+        cancel: string
+        delete: string
+        deleteConfirm: (name: string) => string
+        deleteFailed: string
+        detect: string
+        detectFailed: string
+        detectNone: string
+        edit: string
+        empty: string
+        hint: string
+        keyMissing: string
+        keySaved: string
+        models: string
+        modelsCount: (count: number) => string
+        modelsPlaceholder: string
+        name: string
+        namePlaceholder: string
+        save: string
+        saveFailed: string
+        saved: string
+        title: string
+      }
       loading: string
     }
     sessions: {

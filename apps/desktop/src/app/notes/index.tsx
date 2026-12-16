@@ -22,9 +22,6 @@ import { NotesTagFilter } from './tag-filter'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
-/** Folder path for display: home-relative when possible. */
-const shortPath = (dir: string) => dir.replace(/^\/(?:Users|home)\/[^/]+/, '~')
-
 interface NotesViewProps extends React.ComponentProps<'section'> {
   setStatusbarItemGroup?: SetStatusbarItemGroup
 }
@@ -98,15 +95,12 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
       searchValue={query}
       tabs={
         <div className="flex min-w-0 items-center gap-2">
-          <h1 className="text-sm font-semibold tracking-wide text-(--ui-text-secondary) uppercase">
+          <h1 className="text-sm font-semibold tracking-wide whitespace-nowrap text-(--ui-text-secondary) uppercase">
             {copy.title} · {profile}
           </h1>
           {dir && (
             <>
-              <span className="min-w-0 truncate text-[0.6875rem] text-(--ui-text-tertiary)" title={dir}>
-                {shortPath(dir)}
-              </span>
-              <Button onClick={choose} size="xs" variant="text">
+              <Button onClick={choose} size="xs" title={dir} variant="text">
                 {copy.changeFolder}
               </Button>
               <Button onClick={() => setDirectionNotesDir(profile, null)} size="xs" variant="text">

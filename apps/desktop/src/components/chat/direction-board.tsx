@@ -328,7 +328,7 @@ function CardRow({
           </span>
         )}
 
-        {!done && card.status !== 'todo' && (
+        {!done && card.status !== 'todo' && card.status !== 'ready' && (
           <span
             className={cn(
               'shrink-0 text-[0.6875rem]',

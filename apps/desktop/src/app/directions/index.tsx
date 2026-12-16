@@ -152,7 +152,7 @@ function Group({
               {card.direction}
             </span>
             <span className="min-w-0 flex-1 truncate text-sm">{card.title}</span>
-            {card.status !== 'todo' && (
+            {card.status !== 'todo' && card.status !== 'ready' && (
               <span className="shrink-0 text-[0.6875rem] text-(--ui-text-tertiary)">{card.status}</span>
             )}
             <span className="shrink-0 text-[0.6875rem] text-(--ui-text-tertiary)">

@@ -17,46 +17,92 @@ const { resolveDirectoryForIpc, resolveReadableFileForIpc } = require('./hardeni
 
 const NOTE_EXTENSIONS = new Set(['.md', '.markdown', '.mdx', '.txt', '.text'])
 const NOTES_STAT_CONCURRENCY = 16
-const NOTES_LIST_LIMIT = 300
+const NOTES_LIST_LIMIT = 500
+// A library can be large (and iCloud-backed): bound how deep and how much we walk.
+const NOTES_MAX_DEPTH = 6
+const NOTES_SCAN_LIMIT = 4000
+const SKIPPED_DIRS = new Set(['node_modules'])
 
 const isNoteName = name => !name.startsWith('.') && NOTE_EXTENSIONS.has(path.extname(name).toLowerCase())
 
+/**
+ * Note files under `dirPath`, subfolders included (iA Writer libraries are
+ * organised in folders), newest first. Each entry carries its `folder` relative
+ * to the root ('' for the root itself). Hidden folders, symlinked folders (no
+ * loops) and `node_modules` are not entered; the walk is bounded by depth and by
+ * the number of files looked at, and `truncated` says when either cap cut the list.
+ */
 async function listNotesForIpc(dirPath, options = {}) {
   const fsImpl = options.fs || fs
   const limit = Number.isInteger(options.limit) && options.limit > 0 ? options.limit : NOTES_LIST_LIMIT
-  let resolved
+  const maxDepth = Number.isInteger(options.maxDepth) ? options.maxDepth : NOTES_MAX_DEPTH
+  const scanLimit = Number.isInteger(options.scanLimit) && options.scanLimit > 0 ? options.scanLimit : NOTES_SCAN_LIMIT
+  let root
 
   try {
-    ;({ resolvedPath: resolved } = await resolveDirectoryForIpc(dirPath, { fs: fsImpl, purpose: 'Notes folder' }))
+    ;({ resolvedPath: root } = await resolveDirectoryForIpc(dirPath, { fs: fsImpl, purpose: 'Notes folder' }))
   } catch (error) {
     return { notes: [], truncated: false, error: error?.code || 'read-error' }
   }
 
   try {
-    const dirents = await fsImpl.promises.readdir(resolved, { withFileTypes: true })
-    const names = dirents.filter(d => d.isFile() && isNoteName(d.name)).map(d => d.name)
+    const found = []
+    let scanCapped = false
+    const queue = [{ dir: root, depth: 0 }]
+
+    while (queue.length && !scanCapped) {
+      const { dir, depth } = queue.shift()
+      let dirents
+
+      try {
+        dirents = await fsImpl.promises.readdir(dir, { withFileTypes: true })
+      } catch (error) {
+        if (dir === root) throw error
+
+        continue // an unreadable subfolder is skipped, not fatal
+      }
+
+      for (const d of dirents) {
+        if (d.isDirectory()) {
+          if (depth < maxDepth && !d.name.startsWith('.') && !SKIPPED_DIRS.has(d.name)) {
+            queue.push({ dir: path.join(dir, d.name), depth: depth + 1 })
+          }
+        } else if (d.isFile() && isNoteName(d.name)) {
+          if (found.length >= scanLimit) {
+            scanCapped = true
+            break
+          }
+
+          found.push({ name: d.name, full: path.join(dir, d.name) })
+        }
+      }
+    }
+
     const notes = []
     let next = 0
 
     const worker = async () => {
-      while (next < names.length) {
-        const name = names[next++]
-        const full = path.join(resolved, name)
+      while (next < found.length) {
+        const { name, full } = found[next++]
 
         try {
           const stat = await fsImpl.promises.stat(full)
 
-          if (stat.isFile()) notes.push({ name, path: full, size: stat.size, mtimeMs: stat.mtimeMs })
+          if (stat.isFile()) {
+            const folder = path.relative(root, path.dirname(full)).split(path.sep).join('/')
+
+            notes.push({ name, path: full, folder, size: stat.size, mtimeMs: stat.mtimeMs })
+          }
         } catch {
           // A file that vanished (or is mid-sync) is simply not listed.
         }
       }
     }
 
-    await Promise.all(Array.from({ length: Math.min(NOTES_STAT_CONCURRENCY, names.length) }, worker))
+    await Promise.all(Array.from({ length: Math.min(NOTES_STAT_CONCURRENCY, found.length) }, worker))
     notes.sort((a, b) => b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name))
 
-    return { notes: notes.slice(0, limit), truncated: notes.length > limit }
+    return { notes: notes.slice(0, limit), truncated: scanCapped || notes.length > limit }
   } catch (error) {
     return { notes: [], truncated: false, error: error?.code || 'read-error' }
   }

@@ -1,16 +1,16 @@
 import { useStore } from '@nanostores/react'
 import { useEffect, useMemo, useState } from 'react'
 
+import { CompactMarkdown } from '@/components/chat/compact-markdown'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import type { HermesNoteFile } from '@/global'
 import { useI18n } from '@/i18n'
 import { directionBoardSlug } from '@/lib/direction-cards'
 import { FileText } from '@/lib/icons'
-import { normalizeOrLocalPreviewTarget } from '@/lib/local-preview'
+import { cn } from '@/lib/utils'
 import { $notes, $notesDirs, chooseNotesFolder, loadNotes, setDirectionNotesDir } from '@/store/direction-notes'
 import { notifyError } from '@/store/notifications'
-import { setPreviewTarget } from '@/store/preview'
 import { $activeGatewayProfile, $newChatProfile, normalizeProfileKey } from '@/store/profile'
 
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
@@ -39,6 +39,7 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
   const dirs = useStore($notesDirs)
   const state = useStore($notes)
   const [query, setQuery] = useState('')
+  const [selected, setSelected] = useState<HermesNoteFile | null>(null)
   const profile = normalizeProfileKey(newChatProfile ?? gatewayProfile)
   const dir = dirs[directionBoardSlug(profile)] ?? null
 
@@ -51,19 +52,13 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
 
-    return needle ? state.notes.filter(file => file.name.toLowerCase().includes(needle)) : state.notes
+    return needle
+      ? state.notes.filter(file => `${file.folder}/${file.name}`.toLowerCase().includes(needle))
+      : state.notes
   }, [query, state.notes])
 
   const choose = () =>
     void chooseNotesFolder(profile, copy.chooseTitle).catch(err => notifyError(err, copy.chooseFailed))
-
-  const preview = async (file: HermesNoteFile) => {
-    const target = await normalizeOrLocalPreviewTarget(file.path).catch(() => null)
-
-    if (target) {
-      setPreviewTarget(target)
-    }
-  }
 
   const act = (run: () => Promise<{ error?: string; ok: boolean }>) =>
     void run().then(
@@ -116,70 +111,173 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
         </div>
       }
     >
-      <div className="h-full overflow-y-auto px-3 pb-6">
-        {!dir && (
-          <div className="mx-auto flex max-w-md flex-col items-start gap-2 pt-10">
-            <p className="text-sm text-(--ui-text-secondary)">{copy.hint}</p>
-            <Button onClick={choose} size="sm" variant="secondary">
-              {copy.chooseFolder}
-            </Button>
-          </div>
+      <div
+        className={cn(
+          'grid h-full min-h-0',
+          selected ? 'grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)]' : 'grid-cols-1'
         )}
+      >
+        <div className="min-h-0 overflow-y-auto px-3 pb-6">
+          {!dir && (
+            <div className="mx-auto flex max-w-md flex-col items-start gap-2 pt-10">
+              <p className="text-sm text-(--ui-text-secondary)">{copy.hint}</p>
+              <Button onClick={choose} size="sm" variant="secondary">
+                {copy.chooseFolder}
+              </Button>
+            </div>
+          )}
 
-        {dir && state.status === 'error' && (
-          <p className="pt-4 text-sm text-destructive">
-            {copy.loadFailed} {state.error}
-          </p>
-        )}
+          {dir && state.status === 'error' && (
+            <p className="pt-4 text-sm text-destructive">
+              {copy.loadFailed} {state.error}
+            </p>
+          )}
 
-        {dir && state.status === 'ready' && state.notes.length === 0 && (
-          <p className="pt-6 text-sm text-(--ui-text-tertiary)">{copy.empty}</p>
-        )}
+          {dir && state.status === 'ready' && state.notes.length === 0 && (
+            <p className="pt-6 text-sm text-(--ui-text-tertiary)">{copy.empty}</p>
+          )}
 
-        {dir && state.notes.length > 0 && visible.length === 0 && (
-          <p className="pt-6 text-sm text-(--ui-text-tertiary)">{copy.noMatches}</p>
-        )}
+          {dir && state.notes.length > 0 && visible.length === 0 && (
+            <p className="pt-6 text-sm text-(--ui-text-tertiary)">{copy.noMatches}</p>
+          )}
 
-        <ul className="flex flex-col pt-1">
-          {visible.map(file => (
-            <li
-              className="group/note flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-(--chrome-action-hover)"
-              key={file.path}
-            >
-              <FileText className="size-4 shrink-0 text-(--ui-text-tertiary)" />
-              <button
-                className="min-w-0 flex-1 truncate text-left text-sm"
-                onClick={() => void preview(file)}
-                title={file.path}
-                type="button"
+          <ul className="flex flex-col pt-1">
+            {visible.map(file => (
+              <li
+                className={cn(
+                  'group/note flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-(--chrome-action-hover)',
+                  selected?.path === file.path && 'bg-(--chrome-action-hover)'
+                )}
+                key={file.path}
               >
-                {file.name}
-              </button>
-              <span className="shrink-0 text-xs text-(--ui-text-tertiary)">
-                {dateFormat.format(new Date(file.mtimeMs))}
-              </span>
-              <span className="flex shrink-0 gap-1 opacity-0 group-hover/note:opacity-100">
-                <Button
-                  onClick={() => act(() => window.hermesDesktop.notes.open(file.path, 'ia-writer'))}
-                  size="xs"
-                  variant="ghost"
+                <FileText className="size-4 shrink-0 text-(--ui-text-tertiary)" />
+                <button
+                  className="min-w-0 flex-1 truncate text-left text-sm"
+                  onClick={() => setSelected(file)}
+                  title={file.path}
+                  type="button"
                 >
-                  {copy.openInWriter}
-                </Button>
-                <Button
-                  onClick={() => act(() => window.hermesDesktop.notes.reveal(file.path))}
-                  size="xs"
-                  variant="ghost"
-                >
-                  {copy.reveal}
-                </Button>
-              </span>
-            </li>
-          ))}
-        </ul>
+                  {file.folder && <span className="text-(--ui-text-tertiary)">{file.folder}/</span>}
+                  {file.name}
+                </button>
+                {!selected && (
+                  <span className="shrink-0 text-xs text-(--ui-text-tertiary)">
+                    {dateFormat.format(new Date(file.mtimeMs))}
+                  </span>
+                )}
+                {!selected && (
+                  <span className="flex shrink-0 gap-1 opacity-0 group-hover/note:opacity-100">
+                    <Button
+                      onClick={() => act(() => window.hermesDesktop.notes.open(file.path, 'ia-writer'))}
+                      size="xs"
+                      variant="ghost"
+                    >
+                      {copy.openInWriter}
+                    </Button>
+                    <Button
+                      onClick={() => act(() => window.hermesDesktop.notes.reveal(file.path))}
+                      size="xs"
+                      variant="ghost"
+                    >
+                      {copy.reveal}
+                    </Button>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
 
-        {state.truncated && <p className="pt-2 text-xs text-(--ui-text-tertiary)">{copy.truncated}</p>}
+          {state.truncated && <p className="pt-2 text-xs text-(--ui-text-tertiary)">{copy.truncated}</p>}
+        </div>
+
+        {selected && <NotePreview act={act} file={selected} onClose={() => setSelected(null)} />}
       </div>
     </PageSearchShell>
+  )
+}
+
+const isMarkdown = (name: string) => /\.(md|markdown|mdx)$/i.test(name)
+
+/** Inline preview of one note: markdown rendered, plain text kept as written. */
+function NotePreview({
+  act,
+  file,
+  onClose
+}: {
+  act: (run: () => Promise<{ error?: string; ok: boolean }>) => void
+  file: HermesNoteFile
+  onClose: () => void
+}) {
+  const copy = useI18n().t.directionNotes
+  const [state, setState] = useState<{ error?: string; text?: string; truncated?: boolean }>({})
+
+  useEffect(() => {
+    let live = true
+
+    setState({})
+    window.hermesDesktop.readFileText(file.path).then(
+      result => live && setState({ text: result.text, truncated: result.truncated }),
+      (err: unknown) => live && setState({ error: err instanceof Error ? err.message : String(err) })
+    )
+
+    return () => {
+      live = false
+    }
+  }, [file.path])
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
+
+    window.addEventListener('keydown', onKey)
+
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return (
+    <aside className="flex min-h-0 min-w-0 flex-col border-l border-(--ui-stroke-tertiary)">
+      <header className="flex shrink-0 items-center gap-2 px-4 py-2">
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-sm font-semibold">{file.name}</h2>
+          {file.folder && <p className="truncate text-[0.6875rem] text-(--ui-text-tertiary)">{file.folder}</p>}
+        </div>
+        <Button
+          onClick={() => act(() => window.hermesDesktop.notes.open(file.path, 'ia-writer'))}
+          size="xs"
+          variant="secondary"
+        >
+          {copy.openInWriter}
+        </Button>
+        <Button onClick={() => act(() => window.hermesDesktop.notes.reveal(file.path))} size="xs" variant="ghost">
+          {copy.reveal}
+        </Button>
+        <Button
+          aria-label={copy.closePreview}
+          onClick={onClose}
+          size="icon-xs"
+          title={copy.closePreview}
+          variant="ghost"
+        >
+          <Codicon name="close" size="0.875rem" />
+        </Button>
+      </header>
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+        {state.error && (
+          <p className="text-sm text-destructive">
+            {copy.previewFailed} {state.error}
+          </p>
+        )}
+        {!state.error && state.text === undefined && (
+          <p className="text-sm text-(--ui-text-tertiary)">{copy.previewLoading}</p>
+        )}
+        {state.text !== undefined &&
+          (isMarkdown(file.name) ? (
+            <CompactMarkdown className="text-sm text-foreground" text={state.text} />
+          ) : (
+            <pre className="font-sans text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere">{state.text}</pre>
+          ))}
+        {state.truncated && <p className="pt-3 text-xs text-(--ui-text-tertiary)">{copy.previewTruncated}</p>}
+      </div>
+    </aside>
   )
 }

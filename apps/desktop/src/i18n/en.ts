@@ -1906,6 +1906,10 @@ export const en: Translations = {
   },
   directionNotes: {
     changeFolder: 'Change',
+    closePreview: 'Close preview',
+    previewFailed: 'Could not read the note.',
+    previewLoading: 'Loading…',
+    previewTruncated: 'Showing the first part of a long note.',
     chooseFailed: 'Could not set the notes folder',
     chooseFolder: 'Choose notes folder…',
     chooseTitle: 'Choose this direction’s notes folder',

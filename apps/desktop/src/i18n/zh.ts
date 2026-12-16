@@ -2084,6 +2084,10 @@ export const zh: Translations = {
   },
   directionNotes: {
     changeFolder: '更改',
+    closePreview: '关闭预览',
+    previewFailed: '无法读取该笔记。',
+    previewLoading: '加载中…',
+    previewTruncated: '仅显示长笔记的开头部分。',
     chooseFailed: '无法设置笔记文件夹',
     chooseFolder: '选择笔记文件夹…',
     chooseTitle: '选择此方向的笔记文件夹',

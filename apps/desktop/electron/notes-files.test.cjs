@@ -43,6 +43,61 @@ test('listNotes returns regular note files newest first, ignoring everything els
     assert.deepEqual(notes.map(n => n.name), ['new.txt', 'old.md'])
     assert.equal(notes[0].size, 2)
     assert.equal(notes[0].path, path.join(fs.realpathSync(t.dir), 'new.txt'))
+    assert.equal(notes[0].folder, '')
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('listNotes walks subfolders, reports each note\'s folder, and skips what it must not enter', async () => {
+  const t = notesDir()
+
+  try {
+    const mk = (rel, mtime) => {
+      const p = path.join(t.dir, rel)
+      fs.mkdirSync(path.dirname(p), { recursive: true })
+      fs.writeFileSync(p, 'x')
+      fs.utimesSync(p, mtime, mtime)
+    }
+
+    mk('root.md', new Date('2026-01-01'))
+    mk('Projects/plan.md', new Date('2026-03-01'))
+    mk('Projects/2026/deep.txt', new Date('2026-02-01'))
+    mk('.hidden/secret.md', new Date('2026-04-01'))
+    mk('node_modules/pkg/readme.md', new Date('2026-04-01'))
+    // A symlink back to the root must not be followed (no loops, no duplicates).
+    fs.symlinkSync(t.dir, path.join(t.dir, 'loop'))
+
+    const { notes, truncated } = await listNotesForIpc(t.dir)
+
+    assert.equal(truncated, false)
+    assert.deepEqual(
+      notes.map(n => [n.folder, n.name]),
+      [['Projects', 'plan.md'], ['Projects/2026', 'deep.txt'], ['', 'root.md']]
+    )
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('listNotes bounds the walk by depth and by files scanned, and says so', async () => {
+  const t = notesDir()
+
+  try {
+    for (const rel of ['a.md', 'one/b.md', 'one/two/c.md', 'one/two/three/d.md']) {
+      const p = path.join(t.dir, rel)
+      fs.mkdirSync(path.dirname(p), { recursive: true })
+      fs.writeFileSync(p, 'x')
+    }
+
+    const shallow = await listNotesForIpc(t.dir, { maxDepth: 1 })
+
+    assert.deepEqual(shallow.notes.map(n => n.name).sort(), ['a.md', 'b.md'])
+
+    const capped = await listNotesForIpc(t.dir, { scanLimit: 2 })
+
+    assert.equal(capped.notes.length, 2)
+    assert.equal(capped.truncated, true)
   } finally {
     t.cleanup()
   }

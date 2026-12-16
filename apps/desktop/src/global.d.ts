@@ -487,6 +487,8 @@ export interface HermesPreviewFileChanged {
 }
 
 export interface HermesNoteFile {
+  /** Folder relative to the notes root ('' for the root itself), '/'-separated. */
+  folder: string
   mtimeMs: number
   name: string
   path: string

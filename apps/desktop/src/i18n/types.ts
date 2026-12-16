@@ -1543,6 +1543,10 @@ export interface Translations {
   }
   directionNotes: {
     changeFolder: string
+    closePreview: string
+    previewFailed: string
+    previewLoading: string
+    previewTruncated: string
     chooseFailed: string
     chooseFolder: string
     chooseTitle: string

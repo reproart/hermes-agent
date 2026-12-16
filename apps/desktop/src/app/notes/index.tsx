@@ -8,6 +8,7 @@ import type { HermesNoteFile } from '@/global'
 import { useI18n } from '@/i18n'
 import { directionBoardSlug } from '@/lib/direction-cards'
 import { FileText } from '@/lib/icons'
+import { filterNotes, tagCounts } from '@/lib/notes-filter'
 import { cn } from '@/lib/utils'
 import { $notes, $notesDirs, chooseNotesFolder, loadNotes, setDirectionNotesDir } from '@/store/direction-notes'
 import { notifyError } from '@/store/notifications'
@@ -39,6 +40,7 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
   const dirs = useStore($notesDirs)
   const state = useStore($notes)
   const [query, setQuery] = useState('')
+  const [chipTags, setChipTags] = useState<string[]>([])
   const [selected, setSelected] = useState<HermesNoteFile | null>(null)
   const profile = normalizeProfileKey(newChatProfile ?? gatewayProfile)
   const dir = dirs[directionBoardSlug(profile)] ?? null
@@ -49,13 +51,19 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
 
   useRefreshHotkey(() => void loadNotes(profile))
 
-  const visible = useMemo(() => {
-    const needle = query.trim().toLowerCase()
+  const visible = useMemo(() => filterNotes(state.notes, query, chipTags), [chipTags, query, state.notes])
 
-    return needle
-      ? state.notes.filter(file => `${file.folder}/${file.name}`.toLowerCase().includes(needle))
-      : state.notes
-  }, [query, state.notes])
+  // Chips offer the tags of the notes that match the text search, so picking one never
+  // leads to an empty list; selected chips stay listed even when their count drops to 0.
+  const tags = useMemo(() => {
+    const counts = tagCounts(filterNotes(state.notes, query))
+    const known = new Set(counts.map(entry => entry.tag))
+
+    return [...counts, ...chipTags.filter(tag => !known.has(tag)).map(tag => ({ count: 0, tag }))]
+  }, [chipTags, query, state.notes])
+
+  const toggleTag = (tag: string) =>
+    setChipTags(current => (current.includes(tag) ? current.filter(item => item !== tag) : [...current, tag]))
 
   const choose = () =>
     void chooseNotesFolder(profile, copy.chooseTitle).catch(err => notifyError(err, copy.chooseFailed))
@@ -139,6 +147,33 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
 
           {dir && state.notes.length > 0 && visible.length === 0 && (
             <p className="pt-6 text-sm text-(--ui-text-tertiary)">{copy.noMatches}</p>
+          )}
+
+          {dir && tags.length > 0 && (
+            <div className="flex max-h-24 flex-wrap items-center gap-1 overflow-y-auto px-1 pt-2 pb-1">
+              {tags.map(({ count, tag }) => (
+                <button
+                  aria-pressed={chipTags.includes(tag)}
+                  className={cn(
+                    'rounded-full px-2 py-0.5 text-[0.6875rem] transition-colors',
+                    chipTags.includes(tag)
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-(--ui-bg-quaternary) text-(--ui-text-secondary) hover:text-foreground'
+                  )}
+                  key={tag}
+                  onClick={() => toggleTag(tag)}
+                  type="button"
+                >
+                  #{tag}
+                  <span className="ml-1 opacity-60">{count}</span>
+                </button>
+              ))}
+              {chipTags.length > 0 && (
+                <Button onClick={() => setChipTags([])} size="xs" variant="text">
+                  {copy.clearTags}
+                </Button>
+              )}
+            </div>
           )}
 
           <ul className="flex flex-col pt-1">

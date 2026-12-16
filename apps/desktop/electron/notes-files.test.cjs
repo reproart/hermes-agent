@@ -4,7 +4,7 @@ const os = require('node:os')
 const path = require('node:path')
 const test = require('node:test')
 
-const { isNoteName, listNotesForIpc, openNoteForIpc, revealNoteForIpc } = require('./notes-files.cjs')
+const { extractTags, isNoteName, listNotesForIpc, openNoteForIpc, revealNoteForIpc } = require('./notes-files.cjs')
 
 function notesDir() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-notes-test-'))
@@ -167,6 +167,49 @@ test('open reports the OS error instead of claiming success', async () => {
     const shell = { openPath: async () => 'No application knows how to open it' }
 
     assert.deepEqual(await openNoteForIpc(note, { shell }), { ok: false, error: 'No application knows how to open it' })
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('extractTags finds #tags in text, not headings, code, URLs or numbers', () => {
+  const text = [
+    '# Heading',
+    'claw esp32 #AI #embs',
+    'See (#Идея) and https://example.com/#anchor, C# and a#b.',
+    'issue #123 and #2026 are numbers; #v2 is a tag; #deep/nested- ok.',
+    'inline `#notatag` code',
+    '```',
+    '#fenced',
+    '```',
+    '~~~',
+    '#tilde',
+    '~~~',
+    '#ai again'
+  ].join('\n')
+
+  assert.deepEqual(extractTags(text), ['ai', 'embs', 'идея', 'v2', 'deep/nested'])
+})
+
+test('listNotes attaches tags, and re-reads a note only after it changed', async () => {
+  const t = notesDir()
+
+  try {
+    const p = t.write('a.txt', 'first #one', new Date('2026-01-01'))
+
+    t.write('big.md', `#huge ${'x'.repeat(600 * 1024)}`, new Date('2025-01-01'))
+
+    let first = await listNotesForIpc(t.dir)
+
+    assert.deepEqual(first.notes.find(n => n.name === 'a.txt').tags, ['one'])
+    assert.deepEqual(first.notes.find(n => n.name === 'big.md').tags, []) // too big to scan
+
+    fs.writeFileSync(p, 'now #two #three')
+    fs.utimesSync(p, new Date('2026-02-01'), new Date('2026-02-01'))
+
+    first = await listNotesForIpc(t.dir)
+
+    assert.deepEqual(first.notes.find(n => n.name === 'a.txt').tags, ['two', 'three'])
   } finally {
     t.cleanup()
   }

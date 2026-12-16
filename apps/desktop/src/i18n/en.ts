@@ -1906,6 +1906,7 @@ export const en: Translations = {
   },
   directionNotes: {
     changeFolder: 'Change',
+    clearTags: 'Clear',
     closePreview: 'Close preview',
     previewFailed: 'Could not read the note.',
     previewLoading: 'Loading…',
@@ -1922,7 +1923,7 @@ export const en: Translations = {
     removeFolder: 'Remove',
     reveal: 'Reveal',
     noMatches: 'No notes match your search.',
-    search: 'Search notes…',
+    search: 'Search notes or #tags…',
     title: 'Notes',
     truncated: 'Showing the newest notes only.'
   },

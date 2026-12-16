@@ -22,8 +22,85 @@ const NOTES_LIST_LIMIT = 500
 const NOTES_MAX_DEPTH = 6
 const NOTES_SCAN_LIMIT = 4000
 const SKIPPED_DIRS = new Set(['node_modules'])
+// #tags are read from the text itself; a note bigger than this is listed without tags.
+const TAGS_MAX_BYTES = 512 * 1024
+const TAGS_MAX_PER_NOTE = 40
 
 const isNoteName = name => !name.startsWith('.') && NOTE_EXTENSIONS.has(path.extname(name).toLowerCase())
+
+const FENCE = /^[ \t]*(```|~~~)/
+const INLINE_CODE = /`[^`\n]*`/g
+// A tag starts at a word boundary: `#ai`, `(#ai)`, not `C#`, not a URL fragment (`a.com/#x`)
+// and not a markdown heading (`# Title` has a space after the hash).
+const TAG = /(?:^|[\s([{"'«„—-])#([\p{L}\p{N}_][\p{L}\p{N}_\-/]*)/gu
+
+/**
+ * `#tags` written in a note's text, lowercased, unique, in order of appearance.
+ * Code (fenced blocks and `inline`) is ignored, and so are all-digit tags
+ * (`#12` is an issue number, not a topic).
+ */
+function extractTags(text) {
+  const found = new Set()
+  let fenced = false
+
+  for (const rawLine of String(text).split(/\r?\n/)) {
+    if (FENCE.test(rawLine)) {
+      fenced = !fenced
+
+      continue
+    }
+
+    if (fenced) continue
+
+    for (const match of rawLine.replace(INLINE_CODE, ' ').matchAll(TAG)) {
+      const tag = match[1].replace(/[-/]+$/, '').toLowerCase()
+
+      if (tag && !/^\d+$/.test(tag)) found.add(tag)
+      if (found.size >= TAGS_MAX_PER_NOTE) return [...found]
+    }
+  }
+
+  return [...found]
+}
+
+// Re-reading every note on each refresh would be slow on a big (iCloud) library: remember the
+// tags of a file until its mtime/size change.
+const tagCache = new Map()
+
+async function tagsOf(note, fsImpl) {
+  const hit = tagCache.get(note.path)
+
+  if (hit && hit.mtimeMs === note.mtimeMs && hit.size === note.size) return hit.tags
+
+  let tags = []
+
+  if (note.size <= TAGS_MAX_BYTES) {
+    try {
+      tags = extractTags(await fsImpl.promises.readFile(note.path, 'utf8'))
+    } catch {
+      // Unreadable right now (mid-sync): listed without tags, retried on the next refresh.
+      return []
+    }
+  }
+
+  tagCache.set(note.path, { mtimeMs: note.mtimeMs, size: note.size, tags })
+
+  return tags
+}
+
+async function attachTags(notes, fsImpl) {
+  let next = 0
+
+  const worker = async () => {
+    while (next < notes.length) {
+      const note = notes[next++]
+
+      note.tags = await tagsOf(note, fsImpl)
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(NOTES_STAT_CONCURRENCY, notes.length) }, worker))
+}
 
 /**
  * Note files under `dirPath`, subfolders included (iA Writer libraries are
@@ -102,7 +179,11 @@ async function listNotesForIpc(dirPath, options = {}) {
     await Promise.all(Array.from({ length: Math.min(NOTES_STAT_CONCURRENCY, found.length) }, worker))
     notes.sort((a, b) => b.mtimeMs - a.mtimeMs || a.name.localeCompare(b.name))
 
-    return { notes: notes.slice(0, limit), truncated: scanCapped || notes.length > limit }
+    const listed = notes.slice(0, limit)
+
+    await attachTags(listed, fsImpl)
+
+    return { notes: listed, truncated: scanCapped || notes.length > limit }
   } catch (error) {
     return { notes: [], truncated: false, error: error?.code || 'read-error' }
   }
@@ -152,4 +233,4 @@ async function revealNoteForIpc(filePath, options = {}) {
   return { ok: true }
 }
 
-module.exports = { NOTE_EXTENSIONS, isNoteName, listNotesForIpc, openNoteForIpc, revealNoteForIpc }
+module.exports = { NOTE_EXTENSIONS, extractTags, isNoteName, listNotesForIpc, openNoteForIpc, revealNoteForIpc }

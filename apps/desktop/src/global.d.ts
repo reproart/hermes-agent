@@ -493,6 +493,8 @@ export interface HermesNoteFile {
   name: string
   path: string
   size: number
+  /** Lowercased `#tags` found in the text (without the `#`). */
+  tags: string[]
 }
 
 export interface HermesNotesList {

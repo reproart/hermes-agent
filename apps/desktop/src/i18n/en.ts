@@ -1924,6 +1924,8 @@ export const en: Translations = {
   },
   direction: {
     add: 'Add',
+    moveToDirection: 'Move to direction…',
+    noOtherDirections: 'No other directions yet.',
     whyStuck: 'Why it is stuck',
     attachFile: 'Attach file',
     openFile: 'Open',

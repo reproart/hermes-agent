@@ -1561,6 +1561,8 @@ export interface Translations {
   }
   direction: {
     add: string
+    moveToDirection: string
+    noOtherDirections: string
     whyStuck: string
     attachFile: string
     openFile: string

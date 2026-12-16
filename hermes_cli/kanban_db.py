@@ -2501,6 +2501,137 @@ def set_task_reminder(
         return True
 
 
+class MoveBlocked(ValueError):
+    """The card can't be moved right now (running, or tied to other cards)."""
+
+
+def move_task_to_board(task_id: str, *, from_board: str, to_board: str) -> str:
+    """Move a card to another board (kanban has no cross-board move: this copies
+    it over completely and only then removes the original). Returns the new id.
+
+    Carried over: title/body/priority/status, workspace + limits, skills,
+    comments (with their authors and times), attachments (files are copied),
+    the creation time, and the reminder mirror. An assignee equal to the source
+    board's name (the "agent of this direction") follows the card to the new
+    board's name; any other assignee is kept. NOT carried: the card's own chat
+    (a session belongs to one profile's history — the link is cleared) and
+    dependency links (a card tied to other cards is refused instead of silently
+    losing them).
+
+    Refuses a running/claimed card. If anything fails while copying, the copy is
+    removed again and the original is left untouched.
+    """
+    import shutil
+
+    src_slug = _normalize_board_slug(from_board) or DEFAULT_BOARD
+    dst_slug = _normalize_board_slug(to_board) or DEFAULT_BOARD
+    if src_slug == dst_slug:
+        raise ValueError("the card is already on that board")
+
+    create_board(dst_slug)  # idempotent
+    src = connect(board=src_slug)
+    dst = connect(board=dst_slug)
+    new_id: Optional[str] = None
+    try:
+        task = get_task(src, task_id)
+        if task is None:
+            raise LookupError(f"task {task_id} not found")
+        if task.status == "running" or task.claim_lock:
+            raise MoveBlocked("a running card can't be moved; wait for it to finish")
+        if src.execute(
+            "SELECT 1 FROM task_links WHERE parent_id = ? OR child_id = ?", (task_id, task_id)
+        ).fetchone():
+            raise MoveBlocked("the card is linked to other cards; unlink it first")
+
+        assignee = dst_slug if task.assignee and task.assignee == src_slug else task.assignee
+        new_id = create_task(
+            dst,
+            title=task.title,
+            body=task.body,
+            assignee=assignee,
+            created_by=task.created_by,
+            workspace_kind=task.workspace_kind,
+            workspace_path=task.workspace_path,
+            branch_name=task.branch_name,
+            tenant=task.tenant,
+            priority=task.priority,
+            triage=task.status == "triage",
+            max_runtime_seconds=task.max_runtime_seconds,
+            skills=task.skills,
+            max_retries=task.max_retries,
+            goal_mode=task.goal_mode,
+            goal_max_turns=task.goal_max_turns,
+            session_id=task.session_id,
+            board=dst_slug,
+        )
+        with write_txn(dst):
+            dst.execute(
+                "UPDATE tasks SET status = ?, created_at = ?, started_at = ?, completed_at = ?, "
+                "result = ?, reminder_job_id = ?, reminder_at = ? WHERE id = ?",
+                (
+                    task.status,
+                    task.created_at,
+                    task.started_at,
+                    task.completed_at,
+                    task.result,
+                    task.reminder_job_id,
+                    task.reminder_at,
+                    new_id,
+                ),
+            )
+        for c in list_comments(src, task_id):
+            with write_txn(dst):
+                dst.execute(
+                    "INSERT INTO task_comments (task_id, author, body, created_at) VALUES (?, ?, ?, ?)",
+                    (new_id, c.author, c.body, c.created_at),
+                )
+        dst_dir = task_attachments_dir(new_id, board=dst_slug)
+        for a in list_attachments(src, task_id):
+            source_file = Path(a.stored_path)
+            if not source_file.is_file():
+                continue  # a row whose file is already gone carries nothing
+            dst_dir.mkdir(parents=True, exist_ok=True)
+            target = dst_dir / a.filename
+            n = 1
+            while target.exists():
+                stem, dot, ext = a.filename.partition(".")
+                target = dst_dir / f"{stem} ({n}){dot}{ext}"
+                n += 1
+            shutil.copy2(source_file, target)
+            att_id = add_attachment(
+                dst,
+                new_id,
+                filename=target.name,
+                stored_path=str(target.resolve()),
+                content_type=a.content_type,
+                size=a.size,
+                uploaded_by=a.uploaded_by,
+            )
+            with write_txn(dst):
+                dst.execute("UPDATE task_attachments SET created_at = ? WHERE id = ?", (a.created_at, att_id))
+        _append_event(dst, new_id, "moved", {"from_board": src_slug, "from_task": task_id})
+    except BaseException:
+        # Leave no half-copy behind; the original was never touched.
+        if new_id is not None:
+            try:
+                dst.execute("DELETE FROM task_attachments WHERE task_id = ?", (new_id,))
+                delete_task(dst, new_id)
+                shutil.rmtree(task_attachments_dir(new_id, board=dst_slug), ignore_errors=True)
+            except Exception:  # noqa: BLE001 — best-effort cleanup
+                pass
+        raise
+    else:
+        # Copy complete: now remove the original (and its files).
+        with write_txn(src):
+            src.execute("DELETE FROM task_attachments WHERE task_id = ?", (task_id,))
+        delete_task(src, task_id)
+        shutil.rmtree(task_attachments_dir(task_id, board=src_slug), ignore_errors=True)
+        return new_id
+    finally:
+        src.close()
+        dst.close()
+
+
 # ---------------------------------------------------------------------------
 # Links
 # ---------------------------------------------------------------------------

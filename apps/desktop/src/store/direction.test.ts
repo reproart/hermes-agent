@@ -20,6 +20,7 @@ import {
   loadCardDetails,
   loadDirection,
   moveCard,
+  moveCardToDirection,
   renameCard,
   retryCard,
   sessionExists,
@@ -499,5 +500,43 @@ describe('stuck cards and dead chats', () => {
     })
 
     expect((await loadCardDetails('acme', 't1')).failure).toBe('worker crashed: no model')
+  })
+})
+
+describe('moving a card to another direction', () => {
+  beforeEach(async () => {
+    api.mockImplementation(async ({ path }: { path: string }) =>
+      path.includes('/board?') ? { columns: [{ name: 'todo', tasks: [card({ id: 'a' }), card({ id: 'b' })] }] } : {}
+    )
+    await loadDirection('acme')
+  })
+
+  it('takes the card off this board at once and asks the server to move it by board slug', async () => {
+    const pending = moveCardToDirection('acme', card({ id: 'a' }), 'Home')
+
+    expect($direction.get().cards.map(c => c.id)).toEqual(['b'])
+    await pending
+
+    const move = api.mock.calls.map(([req]) => req).find(req => req.method === 'POST')
+
+    expect(move.path).toBe('/api/plugins/kanban/tasks/a/move?board=acme')
+    expect(move.body).toEqual({ to_board: 'home' })
+  })
+
+  it('a refused move (e.g. running card) brings the card back and shows why', async () => {
+    api.mockImplementation(async ({ method, path }: { method?: string; path: string }) => {
+      if (method === 'POST') {
+        throw new Error('409: {"detail":"a running card can\'t be moved"}')
+      }
+
+      return path.includes('/board?')
+        ? { columns: [{ name: 'todo', tasks: [card({ id: 'a' }), card({ id: 'b' })] }] }
+        : {}
+    })
+
+    await moveCardToDirection('acme', card({ id: 'a' }), 'home')
+
+    expect($direction.get().cards.map(c => c.id)).toEqual(['a', 'b'])
+    expect($direction.get().error).toContain('running card')
   })
 })

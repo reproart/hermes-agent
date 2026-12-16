@@ -474,3 +474,14 @@ export function retryCard(profile: string, card: DirectionCard) {
     () => api(taskPath(profile, card.id), 'PATCH', { status: 'ready' })
   )
 }
+
+/** Move a card to another direction (board). The server copies it over whole, then removes the original. */
+export function moveCardToDirection(profile: string, card: DirectionCard, target: string) {
+  return mutate(
+    () => setCards(cards => cards.filter(c => c.id !== card.id)),
+    () =>
+      api(`${KANBAN}/tasks/${encodeURIComponent(card.id)}/move?${boardQuery(profile)}`, 'POST', {
+        to_board: directionBoardSlug(target)
+      })
+  )
+}

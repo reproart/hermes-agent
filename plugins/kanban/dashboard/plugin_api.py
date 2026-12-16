@@ -1021,6 +1021,37 @@ def update_task(task_id: str, payload: UpdateTaskBody, board: Optional[str] = Qu
 # DELETE /tasks/:id
 # ---------------------------------------------------------------------------
 
+class MoveTaskBody(BaseModel):
+    to_board: str
+
+
+@router.post("/tasks/{task_id}/move")
+def move_task(task_id: str, payload: MoveTaskBody, board: Optional[str] = Query(None)):
+    """Move a card to another board (a direction). See
+    ``kanban_db.move_task_to_board`` for what carries over and what is refused."""
+    src = _resolve_board(board) or kanban_db.get_current_board()
+    try:
+        dst = kanban_db._normalize_board_slug(payload.to_board)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    if not dst:
+        raise HTTPException(status_code=400, detail="to_board is required")
+    try:
+        new_id = kanban_db.move_task_to_board(task_id, from_board=src, to_board=dst)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except kanban_db.MoveBlocked as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    conn = _conn(board=dst)
+    try:
+        task = kanban_db.get_task(conn, new_id)
+        return {"task": _task_dict(task) if task else None}
+    finally:
+        conn.close()
+
+
 @router.delete("/tasks/{task_id}")
 def delete_task(task_id: str, board: Optional[str] = Query(None)):
     board = _resolve_board(board)

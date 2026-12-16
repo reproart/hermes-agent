@@ -2102,6 +2102,8 @@ export const zh: Translations = {
   },
   direction: {
     add: '添加',
+    moveToDirection: '移动到其他方向…',
+    noOtherDirections: '还没有其他方向。',
     whyStuck: '卡住的原因',
     attachFile: '附加文件',
     openFile: '打开',

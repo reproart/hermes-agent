@@ -472,6 +472,27 @@ def test_patch_sets_and_clears_card_reminder(client):
     assert (got["reminder_job_id"], got["reminder_at"]) == (None, None)
 
 
+def test_move_card_to_another_board_endpoint(client):
+    client.post("/api/plugins/kanban/boards", json={"slug": "acme", "name": "acme"})
+    t = client.post("/api/plugins/kanban/tasks?board=acme", json={"title": "x", "assignee": "acme"}).json()["task"]
+
+    r = client.post(f"/api/plugins/kanban/tasks/{t['id']}/move?board=acme", json={"to_board": "home"})
+    assert r.status_code == 200, r.text
+    moved = r.json()["task"]
+    assert moved["title"] == "x" and moved["assignee"] == "home" and moved["id"] != t["id"]
+
+    # Gone from the source, present on the target.
+    assert client.get(f"/api/plugins/kanban/tasks/{t['id']}?board=acme").status_code == 404
+    board = client.get("/api/plugins/kanban/board?board=home").json()
+    assert [c["title"] for col in board["columns"] for c in col["tasks"]] == ["x"]
+
+    # Unknown card, same board, bad slug.
+    assert client.post("/api/plugins/kanban/tasks/t_nope/move?board=acme", json={"to_board": "home"}).status_code == 404
+    again = client.post(f"/api/plugins/kanban/tasks/{moved['id']}/move?board=home", json={"to_board": "home"})
+    assert again.status_code == 400
+    assert client.post(f"/api/plugins/kanban/tasks/{moved['id']}/move?board=home", json={"to_board": "Bad Slug!"}).status_code == 400
+
+
 def test_patch_unassign_makes_card_mine(client):
     """An empty assignee clears it: the card stays on the board but no
     worker will be dispatched for it ("for me" cards)."""

@@ -4,12 +4,20 @@ import { useLocation, useNavigate } from 'react-router-dom'
 
 import { DIRECTIONS_ROUTE } from '@/app/routes'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
 import { useI18n } from '@/i18n'
 import {
   cardIsDone,
   type CardOwner,
   cardOwner,
   defaultReminderLocal,
+  directionBoardSlug,
   type DirectionCard,
   formatBytes,
   parseReminderLocal,
@@ -17,6 +25,7 @@ import {
 } from '@/lib/direction-cards'
 import {
   Archive,
+  ArrowUpRight,
   Bell,
   CheckCircle2,
   ChevronDown,
@@ -51,6 +60,7 @@ import {
   loadDeliveryTargets,
   loadDirection,
   moveCard,
+  moveCardToDirection,
   renameCard,
   retryCard,
   setCardBody,
@@ -60,7 +70,13 @@ import {
   setShowCompleted
 } from '@/store/direction'
 import { setPreviewTarget } from '@/store/preview'
-import { $activeGatewayProfile, $newChatProfile, normalizeProfileKey } from '@/store/profile'
+import {
+  $activeGatewayProfile,
+  $newChatProfile,
+  $profiles,
+  normalizeProfileKey,
+  refreshActiveProfile
+} from '@/store/profile'
 
 import { Intro, type IntroProps } from './intro'
 import { openCardChat } from './open-card-chat'
@@ -383,6 +399,8 @@ function CardRow({
             <Archive className="size-3.5" />
           </button>
         )}
+
+        {card.status !== 'running' && <MoveMenu card={card} profile={profile} />}
 
         {!done && (
           <button
@@ -772,5 +790,42 @@ function CommentItem({ entry, onChanged, profile }: { entry: CardComment; onChan
         <span className="text-sm whitespace-pre-wrap">{entry.body}</span>
       )}
     </li>
+  )
+}
+
+/** "Move to direction…": pick another profile; the card goes to its board. */
+function MoveMenu({ card, profile }: { card: DirectionCard; profile: string }) {
+  const copy = useI18n().t.direction
+  const profiles = useStore($profiles)
+  const others = profiles.map(p => p.name).filter(name => directionBoardSlug(name) !== directionBoardSlug(profile))
+
+  return (
+    <DropdownMenu onOpenChange={open => open && void refreshActiveProfile()}>
+      <DropdownMenuTrigger asChild>
+        <button
+          aria-label={copy.moveToDirection}
+          className="shrink-0 text-(--ui-text-tertiary) opacity-0 transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100 data-[state=open]:opacity-100"
+          title={copy.moveToDirection}
+          type="button"
+        >
+          <ArrowUpRight className="size-3.5" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-40">
+        <DropdownMenuLabel className="text-xs">{copy.moveToDirection}</DropdownMenuLabel>
+        {others.length === 0 && (
+          <div className="px-2.5 py-1 text-xs text-(--ui-text-tertiary)">{copy.noOtherDirections}</div>
+        )}
+        {others.map(name => (
+          <DropdownMenuItem
+            className="text-xs"
+            key={name}
+            onSelect={() => void moveCardToDirection(profile, card, name)}
+          >
+            {name}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

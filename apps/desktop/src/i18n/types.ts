@@ -1579,6 +1579,14 @@ export interface Translations {
     previewFailed: string
     previewLoading: string
     previewTruncated: string
+    semantic: string
+    semanticFailed: string
+    semanticInstall: (mb: number) => string
+    semanticInstalling: (percent: null | number) => string
+    semanticNone: string
+    semanticPlaceholder: string
+    semanticSearching: string
+    semanticSetup: string
     chooseFailed: string
     chooseFolder: string
     chooseTitle: string

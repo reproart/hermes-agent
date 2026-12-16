@@ -35,6 +35,8 @@ import type {
   ProfileSetupCommand,
   ProfileSoul,
   ProfilesResponse,
+  SemanticSearchResponse,
+  SemanticStatus,
   SessionInfo,
   SessionMessagesResponse,
   SessionSearchResponse,
@@ -93,6 +95,9 @@ export type {
   ProfileSoul,
   ProfilesResponse,
   RpcEvent,
+  SemanticResult,
+  SemanticSearchResponse,
+  SemanticStatus,
   SessionCreateResponse,
   SessionInfo,
   SessionMessage,
@@ -373,6 +378,30 @@ export function setEnvVar(key: string, value: string): Promise<{ ok: boolean }> 
     path: '/api/env',
     method: 'PUT',
     body: { key, value }
+  })
+}
+
+export function getSemanticStatus(): Promise<SemanticStatus> {
+  return window.hermesDesktop.api<SemanticStatus>({ ...profileScoped(), path: '/api/semantic-search/status' })
+}
+
+/** Starts the model download in the backend (returns at once; poll getSemanticStatus for progress). */
+export function installSemanticModel(): Promise<SemanticStatus> {
+  return window.hermesDesktop.api<SemanticStatus>({
+    ...profileScoped(),
+    path: '/api/semantic-search/install',
+    method: 'POST'
+  })
+}
+
+export function searchNotesByMeaning(path: string, query: string, limit = 20): Promise<SemanticSearchResponse> {
+  return window.hermesDesktop.api<SemanticSearchResponse>({
+    ...profileScoped(),
+    path: '/api/semantic-search/search',
+    method: 'POST',
+    body: { limit, path, query },
+    // The first search of a folder builds its index.
+    timeoutMs: 120_000
   })
 }
 

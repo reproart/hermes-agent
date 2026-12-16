@@ -4288,6 +4288,98 @@ async def delete_custom_provider_entry(name: str, profile: Optional[str] = None)
         raise HTTPException(status_code=500, detail="Internal server error")
 
 
+# -- semantic search over notes (plugins/semantic_search) ---------------------------------------
+
+_SEMANTIC_INSTALL: Dict[str, Any] = {"running": False, "file": "", "done": 0, "total": 0, "error": None}
+_SEMANTIC_LOCK = threading.RLock()
+
+
+def _semantic_status_payload() -> Dict[str, Any]:
+    from plugins.semantic_search import model as sem_model
+
+    directory = sem_model.configured_model_dir()
+    with _SEMANTIC_LOCK:
+        install = dict(_SEMANTIC_INSTALL)
+    return {
+        "installed": sem_model.is_installed(directory),
+        "model": sem_model.MODEL_ID,
+        "model_dir": str(directory),
+        "download_mb": sem_model.DOWNLOAD_MB,
+        "installing": install["running"],
+        "progress": {"file": install["file"], "done": install["done"], "total": install["total"]}
+        if install["running"]
+        else None,
+        "error": install["error"],
+    }
+
+
+@app.get("/api/semantic-search/status")
+async def semantic_search_status(profile: Optional[str] = None):
+    with _profile_scope(profile):
+        return _semantic_status_payload()
+
+
+@app.post("/api/semantic-search/install")
+async def semantic_search_install(profile: Optional[str] = None):
+    """Download the embedding model in the background; poll /status for progress."""
+    from plugins.semantic_search import model as sem_model
+
+    with _profile_scope(profile):
+        directory = sem_model.configured_model_dir()
+        if sem_model.is_installed(directory):
+            return _semantic_status_payload()
+        with _SEMANTIC_LOCK:
+            if _SEMANTIC_INSTALL["running"]:
+                return _semantic_status_payload()
+            _SEMANTIC_INSTALL.update(running=True, file="", done=0, total=0, error=None)
+
+        def _progress(name: str, done: int, total: int) -> None:
+            with _SEMANTIC_LOCK:
+                _SEMANTIC_INSTALL.update(file=name, done=done, total=total)
+
+        def _run() -> None:
+            try:
+                sem_model.install(directory, _progress)
+            except Exception as exc:  # noqa: BLE001 — reported through /status
+                _log.warning("semantic-search model install failed: %s", exc)
+                with _SEMANTIC_LOCK:
+                    _SEMANTIC_INSTALL["error"] = str(exc)
+            finally:
+                with _SEMANTIC_LOCK:
+                    _SEMANTIC_INSTALL["running"] = False
+
+        threading.Thread(target=_run, name="semantic-install", daemon=True).start()
+        return _semantic_status_payload()
+
+
+class SemanticSearchBody(BaseModel):
+    path: str
+    query: str
+    limit: int = 20
+    profile: Optional[str] = None
+
+
+@app.post("/api/semantic-search/search")
+def semantic_search_run(body: SemanticSearchBody, profile: Optional[str] = None):
+    """Search a folder of notes by meaning (plain ``def``: the first call builds the index)."""
+    from plugins.semantic_search import model as sem_model
+    from plugins.semantic_search.tool import search_folder
+
+    query = body.query.strip()
+    if not query:
+        raise HTTPException(status_code=400, detail="query is required")
+    with _profile_scope(body.profile or profile):
+        if not sem_model.is_installed():
+            raise HTTPException(status_code=409, detail="The semantic search model is not installed.")
+        try:
+            return search_folder(Path(body.path).expanduser(), query, max(1, min(body.limit, 50)))
+        except (FileNotFoundError, NotADirectoryError) as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except Exception:
+            _log.exception("POST /api/semantic-search/search failed")
+            raise HTTPException(status_code=500, detail="Internal server error")
+
+
 @app.delete("/api/env")
 async def remove_env_var(body: EnvVarDelete, profile: Optional[str] = None):
     try:

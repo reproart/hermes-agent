@@ -98,6 +98,33 @@ export interface OAuthPollResponse {
   status: 'approved' | 'denied' | 'error' | 'expired' | 'pending'
 }
 
+export interface SemanticStatus {
+  download_mb: number
+  error: null | string
+  installed: boolean
+  installing: boolean
+  model: string
+  model_dir: string
+  progress: null | { done: number; file: string; total: number }
+}
+
+export interface SemanticResult {
+  file: string
+  matched_by: 'meaning' | 'words'
+  path: string
+  relevance: null | number
+  score: number
+  section: string
+  text: string
+}
+
+export interface SemanticSearchResponse {
+  index: { chunks: number; files: number; truncated: boolean; updated_files: number }
+  note?: string
+  query: string
+  results: SemanticResult[]
+}
+
 /** A named OpenAI-compatible endpoint from `custom_providers` (the key itself is never sent to the UI). */
 export interface CustomProvider {
   api_mode: string

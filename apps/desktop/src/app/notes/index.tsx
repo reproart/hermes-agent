@@ -9,16 +9,18 @@ import type { HermesNoteFile } from '@/global'
 import { useI18n } from '@/i18n'
 import { directionBoardSlug } from '@/lib/direction-cards'
 import { FileText } from '@/lib/icons'
-import { filterNotes, tagCounts } from '@/lib/notes-filter'
+import { filterNotes, parseNotesQuery, tagCounts } from '@/lib/notes-filter'
 import { cn } from '@/lib/utils'
 import { $notes, $notesDirs, chooseNotesFolder, loadNotes, setDirectionNotesDir } from '@/store/direction-notes'
 import { notifyError } from '@/store/notifications'
 import { $activeGatewayProfile, $newChatProfile, normalizeProfileKey } from '@/store/profile'
+import { $semanticStatus, refreshSemanticStatus } from '@/store/semantic-search'
 
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
 import { PageSearchShell } from '../page-search-shell'
 import type { SetStatusbarItemGroup } from '../shell/statusbar-controls'
 
+import { SemanticResultList, SemanticSetup, useSemanticResults } from './semantic-results'
 import { NotesTagFilter } from './tag-filter'
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -41,6 +43,8 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
   const state = useStore($notes)
   const [query, setQuery] = useState('')
   const [chipTags, setChipTags] = useState<string[]>([])
+  const [semantic, setSemantic] = useState(false)
+  const semanticStatus = useStore($semanticStatus)
   const [selected, setSelected] = useState<HermesNoteFile | null>(null)
   const profile = normalizeProfileKey(newChatProfile ?? gatewayProfile)
   const dir = dirs[directionBoardSlug(profile)] ?? null
@@ -54,6 +58,45 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
   const visible = useMemo(() => filterNotes(state.notes, query, chipTags), [chipTags, query, state.notes])
 
   const tags = useMemo(() => tagCounts(state.notes), [state.notes])
+
+  // Search by meaning: the words of the query are the question, `#tags` and chips still filter.
+  const parsed = useMemo(() => parseNotesQuery(query), [query])
+  const semanticText = parsed.words.join(' ')
+  const semanticReady = semantic && Boolean(semanticStatus?.installed)
+  const semanticState = useSemanticResults(dir, semanticText, semanticReady)
+
+  useEffect(() => {
+    if (semantic) {
+      void refreshSemanticStatus()
+    }
+  }, [semantic])
+
+  const semanticResults = useMemo(() => {
+    const tagsByPath = new Map(state.notes.map(file => [file.path, file.tags ?? []]))
+
+    return semanticState.results.filter(result => {
+      const own = tagsByPath.get(result.path) ?? []
+
+      return (
+        parsed.tags.every(tag => own.some(candidate => candidate.startsWith(tag))) &&
+        chipTags.every(tag => own.includes(tag))
+      )
+    })
+  }, [chipTags, parsed.tags, semanticState.results, state.notes])
+
+  const openResult = (result: { file: string; path: string }) =>
+    setSelected(
+      state.notes.find(file => file.path === result.path) ?? {
+        folder: '',
+        mtimeMs: 0,
+        name: result.file,
+        path: result.path,
+        size: 0,
+        tags: []
+      }
+    )
+
+  const showSemantic = semantic && Boolean(dir) && (!semanticStatus?.installed || Boolean(semanticText))
 
   const toggleTag = (tag: string) =>
     setChipTags(current => (current.includes(tag) ? current.filter(item => item !== tag) : [...current, tag]))
@@ -76,9 +119,24 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
       {...props}
       onSearchChange={setQuery}
       searchHidden={!dir || state.notes.length === 0}
-      searchPlaceholder={copy.search}
+      searchPlaceholder={semantic ? copy.semanticPlaceholder : copy.search}
       searchTrailingAction={
         <>
+          <Button
+            aria-label={copy.semantic}
+            aria-pressed={semantic}
+            className={cn(
+              'hover:bg-transparent hover:text-foreground',
+              semantic ? 'text-primary' : 'text-(--ui-text-tertiary)'
+            )}
+            onClick={() => setSemantic(on => !on)}
+            size="icon-xs"
+            title={copy.semantic}
+            type="button"
+            variant="ghost"
+          >
+            <Codicon name="sparkle" size="0.875rem" />
+          </Button>
           <NotesTagFilter counts={tags} onClear={() => setChipTags([])} onToggle={toggleTag} selected={chipTags} />
           <Button
             aria-label={copy.refresh}
@@ -128,21 +186,28 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
             </div>
           )}
 
-          {dir && state.status === 'error' && (
+          {showSemantic &&
+            (semanticStatus?.installed ? (
+              <SemanticResultList onOpen={openResult} results={semanticResults} state={semanticState} />
+            ) : (
+              <SemanticSetup />
+            ))}
+
+          {dir && !showSemantic && state.status === 'error' && (
             <p className="pt-4 text-sm text-destructive">
               {copy.loadFailed} {state.error}
             </p>
           )}
 
-          {dir && state.status === 'ready' && state.notes.length === 0 && (
+          {dir && !showSemantic && state.status === 'ready' && state.notes.length === 0 && (
             <p className="pt-6 text-sm text-(--ui-text-tertiary)">{copy.empty}</p>
           )}
 
-          {dir && state.notes.length > 0 && visible.length === 0 && (
+          {dir && !showSemantic && state.notes.length > 0 && visible.length === 0 && (
             <p className="pt-6 text-sm text-(--ui-text-tertiary)">{copy.noMatches}</p>
           )}
 
-          <ul className="flex flex-col pt-1">
+          <ul className={cn('flex flex-col pt-1', showSemantic && 'hidden')}>
             {visible.map(file => (
               <li
                 className={cn(

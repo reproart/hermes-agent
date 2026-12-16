@@ -8,7 +8,7 @@
 | Заметки направления, теги, Copy text | левая панель → **Notes** | не нужна |
 | Семантический поиск по заметкам | инструмент агента `semantic_search` | **обязательна: `hermes semantic install` (~530 МБ)** |
 | Несколько OpenAI-совместимых провайдеров | Settings → Providers → API keys → **Custom providers** | не нужна |
-| Веб-поиск и загрузка страниц через DeepSeek | Settings → Keys + `config.yaml` | правка `config.yaml` |
+| Веб-поиск и загрузка страниц через DeepSeek | Settings → Providers → API keys + `config.yaml` | правка `config.yaml` |
 | Напоминания у карточек | карточка → **Set reminder** | один раз настроить доставку (`hermes gateway setup`) |
 | Меньше токенов на запрос | — | `hermes tools …`, `config.yaml` |
 | Обновление | Settings → About → **Check now** | не нужна |
@@ -110,7 +110,7 @@ Settings → Providers → API keys → **Custom providers** → **Add provider*
 
 Платный (за успешный запрос), поэтому включается только явно.
 
-1. Ключ: Settings → Keys → DeepSeek (или `DEEPSEEK_API_KEY` в `~/.hermes/.env`).
+1. Ключ: Settings → Providers → API keys → DeepSeek (или `DEEPSEEK_API_KEY` в `~/.hermes/.env`).
 2. В `~/.hermes/config.yaml`:
 
    ```yaml

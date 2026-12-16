@@ -11,6 +11,7 @@ import {
   cardOwner,
   defaultReminderLocal,
   type DirectionCard,
+  formatBytes,
   parseReminderLocal,
   reminderPending
 } from '@/lib/direction-cards'
@@ -22,21 +23,30 @@ import {
   ChevronRight,
   CircleIcon,
   MessageCircle,
+  Pencil,
   Plus,
-  Trash2
+  Trash2,
+  X
 } from '@/lib/icons'
+import { normalizeOrLocalPreviewTarget } from '@/lib/local-preview'
 import { cn } from '@/lib/utils'
 import {
   $direction,
   $showCompleted,
   addCardComment,
   archiveCards,
+  attachFilesToCard,
+  type CardAttachment,
   type CardComment,
   type CardDetails,
   clearCardReminder,
   createCard,
   deleteCard,
+  deleteCardAttachment,
+  deleteCardComment,
   type DeliveryTarget,
+  dropCard,
+  editCardComment,
   loadCardDetails,
   loadDeliveryTargets,
   loadDirection,
@@ -48,6 +58,7 @@ import {
   setCardReminder,
   setShowCompleted
 } from '@/store/direction'
+import { setPreviewTarget } from '@/store/preview'
 import { $activeGatewayProfile, $newChatProfile, normalizeProfileKey } from '@/store/profile'
 
 import { Intro, type IntroProps } from './intro'
@@ -71,6 +82,8 @@ export function DirectionBoard({ intro }: { intro?: IntroProps }) {
   const profile = normalizeProfileKey(newChatProfile ?? gatewayProfile)
   const [title, setTitle] = useState('')
   const [owner, setOwner] = useState<CardOwner>('me')
+  const [dragId, setDragId] = useState<null | string>(null)
+  const [overId, setOverId] = useState<null | string>(null)
 
   useEffect(() => {
     void loadDirection(profile)
@@ -146,7 +159,24 @@ export function DirectionBoard({ intro }: { intro?: IntroProps }) {
             canMoveDown={openIds.indexOf(card.id) !== -1 && openIds.indexOf(card.id) < openIds.length - 1}
             canMoveUp={openIds.indexOf(card.id) > 0}
             card={card}
+            dropping={Boolean(dragId) && overId === card.id && dragId !== card.id}
             key={card.id}
+            onDragEnd={() => {
+              setDragId(null)
+              setOverId(null)
+            }}
+            onDragOver={() => dragId && !cardIsDone(card) && setOverId(card.id)}
+            onDragStart={() => setDragId(card.id)}
+            onDrop={() => {
+              const dragged = cards.find(c => c.id === dragId)
+
+              setDragId(null)
+              setOverId(null)
+
+              if (dragged && !cardIsDone(card)) {
+                void dropCard(profile, dragged, card)
+              }
+            }}
             onOpenChat={() => openChat(card)}
             profile={profile}
           />
@@ -171,12 +201,22 @@ function CardRow({
   canMoveDown,
   canMoveUp,
   card,
+  dropping,
+  onDragEnd,
+  onDragOver,
+  onDragStart,
+  onDrop,
   onOpenChat,
   profile
 }: {
   canMoveDown: boolean
   canMoveUp: boolean
   card: DirectionCard
+  dropping: boolean
+  onDragEnd: () => void
+  onDragOver: () => void
+  onDragStart: () => void
+  onDrop: () => void
   onOpenChat: () => void
   profile: string
 }) {
@@ -208,7 +248,27 @@ function CardRow({
   }
 
   return (
-    <li className="group flex flex-col rounded-md px-1 py-1.5 hover:bg-(--chrome-action-hover)">
+    <li
+      className={cn(
+        'group flex flex-col rounded-md px-1 py-1.5 hover:bg-(--chrome-action-hover)',
+        dropping && 'shadow-[inset_0_2px_0_0_var(--primary)]'
+      )}
+      draggable={!done && !editing}
+      onDragEnd={onDragEnd}
+      onDragOver={event => {
+        event.preventDefault()
+        onDragOver()
+      }}
+      onDragStart={event => {
+        event.dataTransfer.effectAllowed = 'move'
+        event.dataTransfer.setData('text/plain', card.id)
+        onDragStart()
+      }}
+      onDrop={event => {
+        event.preventDefault()
+        onDrop()
+      }}
+    >
       <div className="flex items-center gap-2">
         <button
           aria-label={done ? copy.markOpen : copy.markDone}
@@ -495,14 +555,34 @@ function CardDetailsPanel({ card, profile }: { card: DirectionCard; profile: str
   const [body, setBody] = useState(card.body ?? '')
   const [details, setDetails] = useState<CardDetails | null>(null)
   const [comment, setComment] = useState('')
+  const [fileError, setFileError] = useState<null | string>(null)
 
   const reload = () =>
-    loadCardDetails(profile, card.id).then(setDetails, () => setDetails({ comments: [], outcome: null }))
+    loadCardDetails(profile, card.id).then(setDetails, () =>
+      setDetails({ attachments: [], comments: [], outcome: null })
+    )
 
   useEffect(() => {
     void reload()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card.id])
+
+  const attach = () => {
+    setFileError(null)
+    attachFilesToCard(profile, card.id).then(reload, (err: unknown) =>
+      setFileError(err instanceof Error ? err.message : String(err))
+    )
+  }
+
+  const openAttachment = async (file: CardAttachment) => {
+    // Opens in the app's preview pane. Local files only: the stored path is
+    // on the machine the backend runs on.
+    const target = await normalizeOrLocalPreviewTarget(file.stored_path).catch(() => null)
+
+    if (target) {
+      setPreviewTarget(target)
+    }
+  }
 
   const send = (event: FormEvent) => {
     event.preventDefault()
@@ -535,15 +615,39 @@ function CardDetailsPanel({ card, profile }: { card: DirectionCard; profile: str
         </div>
       )}
 
+      {(details?.attachments.length ?? 0) > 0 && (
+        <ul className="flex flex-col gap-1">
+          {details?.attachments.map((file: CardAttachment) => (
+            <li className="group/file flex items-center gap-2" key={file.id}>
+              <button
+                className="min-w-0 truncate text-left text-sm underline-offset-4 hover:underline"
+                onClick={() => void openAttachment(file)}
+                title={copy.openFile}
+                type="button"
+              >
+                {file.filename}
+              </button>
+              <span className="shrink-0 text-[0.6875rem] text-(--ui-text-tertiary)">{formatBytes(file.size)}</span>
+              <button
+                aria-label={copy.removeFile}
+                className="shrink-0 text-(--ui-text-tertiary) opacity-0 group-hover/file:opacity-100 hover:text-destructive"
+                onClick={() => void deleteCardAttachment(profile, file.id).then(reload, reload)}
+                title={copy.removeFile}
+                type="button"
+              >
+                <X className="size-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {fileError && <p className="text-destructive">{fileError}</p>}
+
       {(details?.comments.length ?? 0) > 0 && (
         <ul className="flex flex-col gap-1.5">
           {details?.comments.map((entry: CardComment) => (
-            <li className="flex flex-col" key={entry.id}>
-              <span className="text-[0.6875rem] text-(--ui-text-tertiary)">
-                {entry.author} · {commentTime.format(new Date(entry.created_at * 1000))}
-              </span>
-              <span className="text-sm whitespace-pre-wrap">{entry.body}</span>
-            </li>
+            <CommentItem entry={entry} key={entry.id} onChanged={reload} profile={profile} />
           ))}
         </ul>
       )}
@@ -558,7 +662,91 @@ function CardDetailsPanel({ card, profile }: { card: DirectionCard; profile: str
         <Button disabled={!comment.trim()} size="xs" type="submit" variant="secondary">
           {copy.comment}
         </Button>
+        <Button onClick={attach} size="xs" type="button" variant="ghost">
+          {copy.attachFile}
+        </Button>
       </form>
     </div>
+  )
+}
+
+/** One comment with inline edit and delete (hover). */
+function CommentItem({ entry, onChanged, profile }: { entry: CardComment; onChanged: () => void; profile: string }) {
+  const t = useI18n().t
+  const copy = t.direction
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(entry.body)
+
+  const save = () => {
+    const text = draft.trim()
+
+    setEditing(false)
+
+    if (text && text !== entry.body) {
+      void editCardComment(profile, entry.id, text).then(onChanged, onChanged)
+    }
+  }
+
+  return (
+    <li className="group/comment flex flex-col">
+      <span className="flex items-center gap-2 text-[0.6875rem] text-(--ui-text-tertiary)">
+        <span>
+          {entry.author} · {commentTime.format(new Date(entry.created_at * 1000))}
+        </span>
+        {!editing && (
+          <span className="flex gap-1.5 opacity-0 group-hover/comment:opacity-100">
+            <button
+              aria-label={copy.editComment}
+              className="hover:text-foreground"
+              onClick={() => {
+                setDraft(entry.body)
+                setEditing(true)
+              }}
+              title={copy.editComment}
+              type="button"
+            >
+              <Pencil className="size-3" />
+            </button>
+            <button
+              aria-label={copy.deleteComment}
+              className="hover:text-destructive"
+              onClick={() => void deleteCardComment(profile, entry.id).then(onChanged, onChanged)}
+              title={copy.deleteComment}
+              type="button"
+            >
+              <Trash2 className="size-3" />
+            </button>
+          </span>
+        )}
+      </span>
+
+      {editing ? (
+        <div className="flex flex-col gap-1">
+          <textarea
+            autoFocus
+            className="min-h-12 w-full resize-y rounded-md border border-(--ui-stroke-secondary) bg-transparent px-2 py-1 text-sm outline-none"
+            onChange={event => setDraft(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Escape') {
+                setEditing(false)
+              } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+                save()
+              }
+            }}
+            value={draft}
+          />
+          <span className="flex gap-2">
+            <Button onClick={save} size="xs" type="button" variant="secondary">
+              {t.common.save}
+            </Button>
+            <Button onClick={() => setEditing(false)} size="xs" type="button" variant="text">
+              {t.common.cancel}
+            </Button>
+          </span>
+        </div>
+      ) : (
+        <span className="text-sm whitespace-pre-wrap">{entry.body}</span>
+      )}
+    </li>
   )
 }

@@ -2636,6 +2636,36 @@ def add_comment(
         return int(cur.lastrowid or 0)
 
 
+def update_comment(conn: sqlite3.Connection, comment_id: int, body: str) -> Optional[str]:
+    """Replace a comment's text. Returns the task id, or None if it doesn't exist."""
+    if not body or not body.strip():
+        raise ValueError("comment body is required")
+    with write_txn(conn):
+        row = conn.execute(
+            "SELECT task_id FROM task_comments WHERE id = ?", (comment_id,)
+        ).fetchone()
+        if not row:
+            return None
+        conn.execute(
+            "UPDATE task_comments SET body = ? WHERE id = ?", (body.strip(), comment_id)
+        )
+        _append_event(conn, row["task_id"], "comment_edited", {"comment_id": comment_id})
+        return str(row["task_id"])
+
+
+def delete_comment(conn: sqlite3.Connection, comment_id: int) -> Optional[str]:
+    """Remove a comment. Returns the task id, or None if it doesn't exist."""
+    with write_txn(conn):
+        row = conn.execute(
+            "SELECT task_id FROM task_comments WHERE id = ?", (comment_id,)
+        ).fetchone()
+        if not row:
+            return None
+        conn.execute("DELETE FROM task_comments WHERE id = ?", (comment_id,))
+        _append_event(conn, row["task_id"], "comment_deleted", {"comment_id": comment_id})
+        return str(row["task_id"])
+
+
 def list_comments(conn: sqlite3.Connection, task_id: str) -> list[Comment]:
     rows = conn.execute(
         "SELECT * FROM task_comments WHERE task_id = ? ORDER BY created_at ASC",

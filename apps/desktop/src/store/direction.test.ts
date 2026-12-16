@@ -7,10 +7,15 @@ import {
   $pendingCardChat,
   addCardComment,
   archiveCards,
+  attachFilesToCard,
   beginCardChat,
   clearCardReminder,
   createCard,
   deleteCard,
+  deleteCardAttachment,
+  deleteCardComment,
+  dropCard,
+  editCardComment,
   linkPendingCardChat,
   loadCardDetails,
   loadDirection,
@@ -341,6 +346,7 @@ describe('board upkeep', () => {
     })
 
     expect(await loadCardDetails('acme', 'a')).toEqual({
+      attachments: [],
       comments: [{ author: 'agent', body: 'hi', created_at: 1, id: 1 }],
       outcome: 'did it'
     })
@@ -357,5 +363,77 @@ describe('board upkeep', () => {
 
     expect(post.path).toBe('/api/plugins/kanban/tasks/a/comments?board=acme')
     expect(post.body).toEqual({ author: 'me', body: 'note' })
+  })
+})
+
+describe('drag and drop, comment edits and files', () => {
+  const cards = [card({ id: 'a' }), card({ id: 'b' }), card({ id: 'c' })]
+
+  beforeEach(async () => {
+    api.mockImplementation(async ({ path }: { path: string }) =>
+      path.includes('/board?') ? { columns: [{ name: 'todo', tasks: cards }] } : {}
+    )
+    await loadDirection('acme')
+  })
+
+  const sent = () => api.mock.calls.map(([req]) => req)
+
+  it('dropping a card on another moves it there and writes only the changed priorities', async () => {
+    const pending = dropCard('acme', card({ id: 'c' }), card({ id: 'a' }))
+
+    expect($direction.get().cards.map(c => c.id)).toEqual(['c', 'a', 'b'])
+    await pending
+
+    expect(
+      sent()
+        .filter(req => req.method === 'PATCH')
+        .map(req => req.body.priority)
+        .sort()
+    ).toEqual([1, 2, 3])
+  })
+
+  it('edits and deletes a comment by id on the card board', async () => {
+    await editCardComment('acme', 7, 'new text')
+    await deleteCardComment('acme', 7)
+
+    expect(
+      sent()
+        .slice(-2)
+        .map(req => `${req.method} ${req.path}`)
+    ).toEqual(['PATCH /api/plugins/kanban/comments/7?board=acme', 'DELETE /api/plugins/kanban/comments/7?board=acme'])
+    expect(sent().find(req => req.method === 'PATCH' && req.path.includes('/comments/')).body).toEqual({
+      body: 'new text'
+    })
+  })
+
+  it('uploads each picked file as base64 with its name and type, and can remove one', async () => {
+    const readFileDataUrl = vi.fn(
+      async (path: string) => `data:text/plain;base64,${path.endsWith('a.txt') ? 'YQ==' : 'Yg=='}`
+    )
+
+    ;(globalThis as unknown as { window: unknown }).window = {
+      hermesDesktop: {
+        api,
+        readFileDataUrl,
+        selectPaths: vi.fn(async () => ['/tmp/dir/a.txt', 'C:\\Users\\me\\b.txt'])
+      }
+    }
+
+    expect(await attachFilesToCard('acme', 't1')).toBe(2)
+
+    const uploads = sent().filter(req => req.path.includes('/attachments/base64'))
+
+    expect(uploads.map(req => req.path)).toEqual([
+      '/api/plugins/kanban/tasks/t1/attachments/base64?board=acme',
+      '/api/plugins/kanban/tasks/t1/attachments/base64?board=acme'
+    ])
+    expect(uploads.map(req => req.body)).toEqual([
+      { content_base64: 'data:text/plain;base64,YQ==', content_type: 'text/plain', filename: 'a.txt' },
+      { content_base64: 'data:text/plain;base64,Yg==', content_type: 'text/plain', filename: 'b.txt' }
+    ])
+
+    await deleteCardAttachment('acme', 5)
+
+    expect(sent().at(-1)).toMatchObject({ method: 'DELETE', path: '/api/plugins/kanban/attachments/5?board=acme' })
   })
 })

@@ -2083,6 +2083,11 @@ export const zh: Translations = {
   },
   direction: {
     add: '添加',
+    attachFile: '附加文件',
+    openFile: '打开',
+    removeFile: '移除文件',
+    editComment: '编辑评论',
+    deleteComment: '删除评论',
     details: '详情',
     descriptionPlaceholder: '添加详情…',
     agentResult: '智能体结果',

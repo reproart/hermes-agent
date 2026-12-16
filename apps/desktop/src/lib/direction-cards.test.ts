@@ -9,13 +9,15 @@ import {
   defaultReminderLocal,
   directionBoardSlug,
   type DirectionCard,
+  formatBytes,
   groupOverview,
   movePriorities,
   parseReminderLocal,
   reminderJobName,
   reminderPending,
   reminderPrompt,
-  reminderSchedule
+  reminderSchedule,
+  reorderPriorities
 } from './direction-cards'
 
 const card = (id: string, status: string, patch: Partial<DirectionCard> = {}): DirectionCard => ({
@@ -202,5 +204,35 @@ describe('movePriorities', () => {
     expect(movePriorities(open, 'a', -1)).toEqual([])
     expect(movePriorities(open, 'c', 1)).toEqual([])
     expect(movePriorities(open, 'zzz', 1)).toEqual([])
+  })
+})
+
+describe('reorderPriorities (drag and drop)', () => {
+  const open = ['a', 'b', 'c', 'd'].map((id, i) => ({ id, priority: 4 - i }))
+
+  it('moves a card to the dropped slot and shifts the ones in between', () => {
+    // d dropped on a: d, a, b, c -> 4, 3, 2, 1
+    expect(reorderPriorities(open, 'd', 'a')).toEqual([
+      { id: 'd', priority: 4 },
+      { id: 'a', priority: 3 },
+      { id: 'b', priority: 2 },
+      { id: 'c', priority: 1 }
+    ])
+    // a dropped on c: b, c, a, d -> only a, b, c change
+    expect(reorderPriorities(open, 'a', 'c').map(c => c.id)).toEqual(['b', 'c', 'a'])
+  })
+
+  it('ignores dropping on itself or on an unknown card', () => {
+    expect(reorderPriorities(open, 'a', 'a')).toEqual([])
+    expect(reorderPriorities(open, 'a', 'zzz')).toEqual([])
+    expect(reorderPriorities(open, 'zzz', 'a')).toEqual([])
+  })
+})
+
+describe('formatBytes', () => {
+  it('uses the largest sensible unit', () => {
+    expect(formatBytes(512)).toBe('512 B')
+    expect(formatBytes(2048)).toBe('2 KB')
+    expect(formatBytes(5 * 1024 * 1024)).toBe('5.0 MB')
   })
 })

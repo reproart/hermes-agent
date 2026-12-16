@@ -289,3 +289,102 @@ def test_upload_unknown_task_404(client):
 
 def test_download_unknown_attachment_404(client):
     assert client.get("/api/plugins/kanban/attachments/424242").status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# JSON (base64) upload — what the desktop app's REST bridge uses
+# ---------------------------------------------------------------------------
+
+
+def _task_id(client) -> str:
+    return client.post("/api/plugins/kanban/tasks", json={"title": "x"}).json()["task"]["id"]
+
+
+def test_base64_upload_matches_multipart_and_roundtrips(client):
+    import base64
+
+    tid = _task_id(client)
+    payload = b"hello attachment"
+    r = client.post(
+        f"/api/plugins/kanban/tasks/{tid}/attachments/base64",
+        json={
+            "filename": "note.txt",
+            "content_base64": base64.b64encode(payload).decode(),
+            "content_type": "text/plain",
+        },
+    )
+    assert r.status_code == 200, r.text
+    att = r.json()["attachment"]
+    assert att["filename"] == "note.txt" and att["size"] == len(payload)
+
+    got = client.get(f"/api/plugins/kanban/attachments/{att['id']}")
+    assert got.status_code == 200 and got.content == payload
+
+    # Same name again is suffixed, never overwritten.
+    r2 = client.post(
+        f"/api/plugins/kanban/tasks/{tid}/attachments/base64",
+        json={"filename": "note.txt", "content_base64": base64.b64encode(b"x").decode()},
+    )
+    assert r2.json()["attachment"]["filename"] == "note (1).txt"
+
+
+def test_base64_upload_accepts_data_urls_and_rejects_garbage(client):
+    import base64
+
+    tid = _task_id(client)
+    url = "data:text/plain;base64," + base64.b64encode(b"abc").decode()
+    ok = client.post(
+        f"/api/plugins/kanban/tasks/{tid}/attachments/base64",
+        json={"filename": "a.txt", "content_base64": url},
+    )
+    assert ok.status_code == 200 and ok.json()["attachment"]["size"] == 3
+
+    bad = client.post(
+        f"/api/plugins/kanban/tasks/{tid}/attachments/base64",
+        json={"filename": "a.txt", "content_base64": "not base64 !!"},
+    )
+    assert bad.status_code == 400
+
+    missing = client.post(
+        "/api/plugins/kanban/tasks/t_nope/attachments/base64",
+        json={"filename": "a.txt", "content_base64": "YQ=="},
+    )
+    assert missing.status_code == 404
+
+
+def test_base64_upload_sanitizes_traversal_filename(client, kanban_home):
+    import base64
+
+    tid = _task_id(client)
+    r = client.post(
+        f"/api/plugins/kanban/tasks/{tid}/attachments/base64",
+        json={"filename": "../../evil.txt", "content_base64": base64.b64encode(b"x").decode()},
+    )
+    assert r.status_code == 200
+    stored = Path(r.json()["attachment"]["stored_path"]).resolve()
+    assert kb.attachments_root().resolve() in stored.parents
+
+
+# ---------------------------------------------------------------------------
+# Comment edit / delete
+# ---------------------------------------------------------------------------
+
+
+def test_comment_edit_and_delete(client):
+    tid = _task_id(client)
+    client.post(f"/api/plugins/kanban/tasks/{tid}/comments", json={"body": "first", "author": "me"})
+    comments = client.get(f"/api/plugins/kanban/tasks/{tid}").json()["comments"]
+    cid = comments[0]["id"]
+
+    r = client.patch(f"/api/plugins/kanban/comments/{cid}", json={"body": "  edited  "})
+    assert r.status_code == 200
+    again = client.get(f"/api/plugins/kanban/tasks/{tid}").json()["comments"]
+    assert [c["body"] for c in again] == ["edited"]
+    assert again[0]["author"] == "me" and again[0]["created_at"] == comments[0]["created_at"]
+
+    assert client.patch(f"/api/plugins/kanban/comments/{cid}", json={"body": "   "}).status_code == 400
+    assert client.patch("/api/plugins/kanban/comments/99999", json={"body": "x"}).status_code == 404
+
+    assert client.delete(f"/api/plugins/kanban/comments/{cid}").status_code == 200
+    assert client.get(f"/api/plugins/kanban/tasks/{tid}").json()["comments"] == []
+    assert client.delete(f"/api/plugins/kanban/comments/{cid}").status_code == 404

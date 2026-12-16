@@ -1905,6 +1905,11 @@ export const en: Translations = {
   },
   direction: {
     add: 'Add',
+    attachFile: 'Attach file',
+    openFile: 'Open',
+    removeFile: 'Remove file',
+    editComment: 'Edit comment',
+    deleteComment: 'Delete comment',
     details: 'Details',
     descriptionPlaceholder: 'Add details…',
     agentResult: 'Agent result',

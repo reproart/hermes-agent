@@ -11,7 +11,8 @@ import {
   movePriorities,
   reminderJobName,
   reminderPrompt,
-  reminderSchedule
+  reminderSchedule,
+  reorderPriorities
 } from '@/lib/direction-cards'
 
 /**
@@ -307,11 +308,7 @@ export function clearCardReminder(profile: string, card: DirectionCard) {
   )
 }
 
-/** Move an open card one step up (-1) or down (+1) in the priority order. */
-export function moveCard(profile: string, card: DirectionCard, step: -1 | 1) {
-  const open = $direction.get().cards.filter(c => !cardIsDone(c))
-  const changes = movePriorities(open, card.id, step)
-
+function applyPriorityChanges(profile: string, changes: { id: string; priority: number }[]) {
   if (!changes.length) {
     return Promise.resolve()
   }
@@ -335,6 +332,16 @@ export function moveCard(profile: string, card: DirectionCard, step: -1 | 1) {
     () => Promise.all(changes.map(c => api(taskPath(profile, c.id), 'PATCH', { priority: c.priority })))
   )
 }
+
+const openCardsNow = () => $direction.get().cards.filter(c => !cardIsDone(c))
+
+/** Move an open card one step up (-1) or down (+1) in the priority order. */
+export const moveCard = (profile: string, card: DirectionCard, step: -1 | 1) =>
+  applyPriorityChanges(profile, movePriorities(openCardsNow(), card.id, step))
+
+/** Drag and drop: put `card` into the slot `target` holds. */
+export const dropCard = (profile: string, card: DirectionCard, target: DirectionCard) =>
+  applyPriorityChanges(profile, reorderPriorities(openCardsNow(), card.id, target.id))
 
 export function setCardBody(profile: string, card: DirectionCard, body: string) {
   if (body === (card.body ?? '')) {
@@ -364,7 +371,15 @@ export interface CardComment {
   id: number
 }
 
+export interface CardAttachment {
+  filename: string
+  id: number
+  size: number
+  stored_path: string
+}
+
 export interface CardDetails {
+  attachments: CardAttachment[]
   comments: CardComment[]
   /** What the agent handed back, if it worked on the card: its summary, else the stored result. */
   outcome: null | string
@@ -372,11 +387,16 @@ export interface CardDetails {
 
 export async function loadCardDetails(profile: string, cardId: string): Promise<CardDetails> {
   const res = await api<{
+    attachments?: CardAttachment[]
     comments: CardComment[]
     task: { latest_summary?: null | string; result?: null | string }
   }>(taskPath(profile, cardId))
 
-  return { comments: res.comments, outcome: res.task.latest_summary || res.task.result || null }
+  return {
+    attachments: res.attachments ?? [],
+    comments: res.comments,
+    outcome: res.task.latest_summary || res.task.result || null
+  }
 }
 
 export async function addCardComment(profile: string, cardId: string, body: string) {
@@ -384,4 +404,36 @@ export async function addCardComment(profile: string, cardId: string, body: stri
     author: 'me',
     body
   })
+}
+
+const commentPath = (profile: string, id: number) => `${KANBAN}/comments/${id}?${boardQuery(profile)}`
+
+export const editCardComment = (profile: string, commentId: number, body: string) =>
+  api(commentPath(profile, commentId), 'PATCH', { body })
+
+export const deleteCardComment = (profile: string, commentId: number) => api(commentPath(profile, commentId), 'DELETE')
+
+export const deleteCardAttachment = (profile: string, attachmentId: number) =>
+  api(`${KANBAN}/attachments/${attachmentId}?${boardQuery(profile)}`, 'DELETE')
+
+/**
+ * Pick local files and attach them to the card. The REST bridge only speaks
+ * JSON, so the bytes go up base64-encoded (the IPC read is capped at 16 MB).
+ * Returns how many were attached; throws on the first file that fails.
+ */
+export async function attachFilesToCard(profile: string, cardId: string): Promise<number> {
+  const desktop = window.hermesDesktop
+  const paths = await desktop.selectPaths({ multiple: true, title: 'Attach files' })
+
+  for (const path of paths) {
+    const dataUrl = await desktop.readFileDataUrl(path)
+
+    await api(`${KANBAN}/tasks/${encodeURIComponent(cardId)}/attachments/base64?${boardQuery(profile)}`, 'POST', {
+      content_base64: dataUrl,
+      content_type: /^data:([^;,]+)/.exec(dataUrl)?.[1] ?? null,
+      filename: path.split(/[\\/]/).pop() || 'file'
+    })
+  }
+
+  return paths.length
 }

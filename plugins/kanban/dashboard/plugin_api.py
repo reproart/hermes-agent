@@ -684,6 +684,76 @@ def list_task_attachments(task_id: str, board: Optional[str] = Query(None)):
         conn.close()
 
 
+def _unique_attachment_name(dest_dir: Path, safe_name: str) -> str:
+    """Resolve name collisions: foo.pdf → foo (1).pdf, foo (2).pdf, …"""
+    stem, dot, ext = safe_name.partition(".")
+    candidate = safe_name
+    n = 1
+    while (dest_dir / candidate).exists():
+        candidate = f"{stem} ({n}){dot}{ext}"
+        n += 1
+    return candidate
+
+
+class Base64AttachmentBody(BaseModel):
+    filename: str
+    content_base64: str
+    content_type: Optional[str] = None
+    uploaded_by: Optional[str] = None
+
+
+@router.post("/tasks/{task_id}/attachments/base64")
+def upload_task_attachment_base64(
+    task_id: str, payload: Base64AttachmentBody, board: Optional[str] = Query(None),
+):
+    """Same as the multipart upload, for clients that only speak JSON (the
+    desktop app's REST bridge): the file arrives base64-encoded."""
+    import base64
+    import binascii
+
+    board = _resolve_board(board)
+    conn = _conn(board=board)
+    try:
+        if kanban_db.get_task(conn, task_id) is None:
+            raise HTTPException(status_code=404, detail=f"task {task_id} not found")
+        raw = payload.content_base64
+        # Accept a full data: URL as well as bare base64.
+        if raw.startswith("data:") and "," in raw:
+            raw = raw.split(",", 1)[1]
+        try:
+            data = base64.b64decode(raw, validate=True)
+        except (binascii.Error, ValueError):
+            raise HTTPException(status_code=400, detail="content_base64 is not valid base64")
+        if len(data) > _MAX_ATTACHMENT_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"attachment exceeds {_MAX_ATTACHMENT_BYTES // (1024 * 1024)} MB limit",
+            )
+        dest_dir = kanban_db.task_attachments_dir(task_id, board=board)
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        candidate = _unique_attachment_name(dest_dir, _safe_attachment_name(payload.filename or ""))
+        dest_path = dest_dir / candidate
+        try:
+            dest_path.write_bytes(data)
+        except OSError as exc:
+            raise HTTPException(status_code=500, detail=f"failed to store attachment: {exc}")
+        att_id = kanban_db.add_attachment(
+            conn,
+            task_id,
+            filename=candidate,
+            stored_path=str(dest_path.resolve()),
+            content_type=payload.content_type,
+            size=len(data),
+            uploaded_by=(payload.uploaded_by or "dashboard"),
+        )
+        att = kanban_db.get_attachment(conn, att_id)
+        return {"attachment": _attachment_dict(att) if att else None}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    finally:
+        conn.close()
+
+
 @router.post("/tasks/{task_id}/attachments")
 async def upload_task_attachment(
     task_id: str,
@@ -710,13 +780,7 @@ async def upload_task_attachment(
         dest_dir = kanban_db.task_attachments_dir(task_id, board=board)
         dest_dir.mkdir(parents=True, exist_ok=True)
 
-        # Resolve name collisions: foo.pdf → foo (1).pdf, foo (2).pdf, …
-        stem, dot, ext = safe_name.partition(".")
-        candidate = safe_name
-        n = 1
-        while (dest_dir / candidate).exists():
-            candidate = f"{stem} ({n}){dot}{ext}"
-            n += 1
+        candidate = _unique_attachment_name(dest_dir, safe_name)
         dest_path = dest_dir / candidate
 
         total = 0
@@ -1117,6 +1181,36 @@ def add_comment(task_id: str, payload: CommentBody, board: Optional[str] = Query
             conn, task_id, author=payload.author or "dashboard", body=payload.body,
         )
         return {"ok": True}
+    finally:
+        conn.close()
+
+
+class EditCommentBody(BaseModel):
+    body: str
+
+
+@router.patch("/comments/{comment_id}")
+def edit_comment(comment_id: int, payload: EditCommentBody, board: Optional[str] = Query(None)):
+    if not payload.body.strip():
+        raise HTTPException(status_code=400, detail="body is required")
+    board = _resolve_board(board)
+    conn = _conn(board=board)
+    try:
+        if kanban_db.update_comment(conn, comment_id, payload.body) is None:
+            raise HTTPException(status_code=404, detail="comment not found")
+        return {"ok": True, "id": comment_id}
+    finally:
+        conn.close()
+
+
+@router.delete("/comments/{comment_id}")
+def remove_comment(comment_id: int, board: Optional[str] = Query(None)):
+    board = _resolve_board(board)
+    conn = _conn(board=board)
+    try:
+        if kanban_db.delete_comment(conn, comment_id) is None:
+            raise HTTPException(status_code=404, detail="comment not found")
+        return {"ok": True, "id": comment_id}
     finally:
         conn.close()
 

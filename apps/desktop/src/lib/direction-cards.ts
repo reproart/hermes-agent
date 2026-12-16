@@ -73,25 +73,26 @@ export function boardCards(columns: readonly BoardColumn[], { showDone }: { show
 }
 
 /**
- * Priorities that realise moving one open card a step up or down. The whole
- * list is renumbered by position (top = highest) so the result never depends on
- * ties, and only cards whose priority actually changes are returned.
+ * Priorities that realise moving the open card `id` to the slot currently held
+ * by `target` (everything in between shifts by one). The whole list is
+ * renumbered by position (top = highest) so the result never depends on ties,
+ * and only cards whose priority actually changes are returned.
  */
-export function movePriorities(
+export function reorderPriorities(
   open: readonly Pick<DirectionCard, 'id' | 'priority'>[],
   id: string,
-  step: -1 | 1
+  target: string
 ): { id: string; priority: number }[] {
   const from = open.findIndex(card => card.id === id)
-  const to = from + step
+  const to = open.findIndex(card => card.id === target)
 
-  if (from === -1 || to < 0 || to >= open.length) {
+  if (from === -1 || to === -1 || from === to) {
     return []
   }
 
   const order = open.map(card => card.id)
 
-  ;[order[from], order[to]] = [order[to], order[from]]
+  order.splice(to, 0, ...order.splice(from, 1))
 
   const current = new Map(open.map(card => [card.id, card.priority ?? 0]))
 
@@ -99,6 +100,24 @@ export function movePriorities(
     .map((cardId, index) => ({ id: cardId, priority: order.length - index }))
     .filter(entry => current.get(entry.id) !== entry.priority)
 }
+
+/** The same, for moving one step up (-1) or down (+1). */
+export function movePriorities(
+  open: readonly Pick<DirectionCard, 'id' | 'priority'>[],
+  id: string,
+  step: -1 | 1
+): { id: string; priority: number }[] {
+  const neighbour = open[open.findIndex(card => card.id === id) + step]
+
+  return neighbour ? reorderPriorities(open, id, neighbour.id) : []
+}
+
+export const formatBytes = (bytes: number): string =>
+  bytes < 1024
+    ? `${bytes} B`
+    : bytes < 1024 * 1024
+      ? `${Math.round(bytes / 1024)} KB`
+      : `${(bytes / 1024 / 1024).toFixed(1)} MB`
 
 /** First message of a card's chat: the card itself, nothing added to the system prompt. */
 export function cardChatPrompt(card: Pick<DirectionCard, 'body' | 'title'>): string {

@@ -1543,6 +1543,11 @@ export interface Translations {
   }
   direction: {
     add: string
+    attachFile: string
+    openFile: string
+    removeFile: string
+    editComment: string
+    deleteComment: string
     details: string
     descriptionPlaceholder: string
     agentResult: string

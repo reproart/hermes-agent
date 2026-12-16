@@ -6,9 +6,15 @@ import {
   cardChatPrompt,
   cardIsDone,
   cardOwner,
+  defaultReminderLocal,
   directionBoardSlug,
   type DirectionCard,
-  groupOverview
+  groupOverview,
+  parseReminderLocal,
+  reminderJobName,
+  reminderPending,
+  reminderPrompt,
+  reminderSchedule
 } from './direction-cards'
 
 const card = (id: string, status: string, patch: Partial<DirectionCard> = {}): DirectionCard => ({
@@ -104,5 +110,51 @@ describe('groupOverview', () => {
     const groups = groupOverview([o('a', 'acme', 'done'), o('b', 'acme', 'archived'), o('c', 'acme', 'todo')])
 
     expect([...groups.mine, ...groups.agents, ...groups.stuck].map(c => c.id)).toEqual(['c'])
+  })
+})
+
+describe('reminders', () => {
+  const now = Date.parse('2030-01-01T00:00:00Z')
+
+  it('is pending only while the fire time is ahead and a job is linked', () => {
+    expect(reminderPending({ reminder_at: now / 1000 + 60, reminder_job_id: 'j' }, now)).toBe(true)
+    expect(reminderPending({ reminder_at: now / 1000 - 60, reminder_job_id: 'j' }, now)).toBe(false)
+    expect(reminderPending({ reminder_at: now / 1000 + 60, reminder_job_id: null }, now)).toBe(false)
+    expect(reminderPending({}, now)).toBe(false)
+  })
+
+  it('schedules as an ISO timestamp cron reads as a one-shot', () => {
+    expect(reminderSchedule(Date.parse('2030-12-17T06:00:00Z'))).toBe('2030-12-17T06:00:00.000Z')
+  })
+
+  it('names the job after the card and keeps the name bounded', () => {
+    expect(reminderJobName('  Call the bank ')).toBe('Reminder: Call the bank')
+    expect(reminderJobName('x'.repeat(500)).length).toBeLessThanOrEqual(100)
+  })
+
+  it('puts the card and its direction in the prompt, without empty sections', () => {
+    const withBody = reminderPrompt({ body: 'invoice 42', status: 'todo', title: 'Pay it' }, 'acme')
+
+    expect(withBody).toContain('Direction: acme')
+    expect(withBody).toContain('Task: Pay it')
+    expect(withBody).toContain('Details: invoice 42')
+    expect(reminderPrompt({ body: null, status: 'todo', title: 'Pay it' }, 'acme')).not.toContain('Details:')
+  })
+})
+
+describe('reminder time input', () => {
+  it('defaults to tomorrow 09:00 local, across a month boundary too', () => {
+    expect(defaultReminderLocal(new Date(2030, 0, 5, 18, 30))).toBe('2030-01-06T09:00')
+    expect(defaultReminderLocal(new Date(2030, 0, 31, 23, 59))).toBe('2030-02-01T09:00')
+  })
+
+  it('accepts only a parsable time at least a minute ahead', () => {
+    const now = new Date(2030, 0, 5, 12, 0).getTime()
+
+    expect(parseReminderLocal('2030-01-05T12:30', now)).toBe(new Date(2030, 0, 5, 12, 30).getTime())
+    expect(parseReminderLocal('2030-01-05T12:00', now)).toBeNull()
+    expect(parseReminderLocal('2020-01-01T09:00', now)).toBeNull()
+    expect(parseReminderLocal('', now)).toBeNull()
+    expect(parseReminderLocal('garbage', now)).toBeNull()
   })
 })

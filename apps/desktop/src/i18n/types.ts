@@ -1543,6 +1543,14 @@ export interface Translations {
   }
   direction: {
     add: string
+    remind: string
+    reminderWhen: string
+    reminderDeliver: string
+    reminderSet: string
+    reminderRemove: string
+    reminderPast: string
+    reminderNeedsHome: string
+    reminderNote: string
     allDirections: string
     actionFailed: string
     confirmDelete: string

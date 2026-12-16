@@ -818,6 +818,10 @@ class UpdateTaskBody(BaseModel):
     metadata: Optional[dict] = None
     # The card's own chat session. Empty string unlinks it.
     chat_session_id: Optional[str] = None
+    # One-shot reminder mirror (cron job id + fire time, epoch seconds). An
+    # empty ``reminder_job_id`` clears both.
+    reminder_job_id: Optional[str] = None
+    reminder_at: Optional[int] = None
 
 
 @router.patch("/tasks/{task_id}")
@@ -900,6 +904,12 @@ def update_task(task_id: str, payload: UpdateTaskBody, board: Optional[str] = Qu
         # --- chat link ----------------------------------------------------
         if payload.chat_session_id is not None:
             kanban_db.set_task_chat_session(conn, task_id, payload.chat_session_id)
+
+        # --- reminder -----------------------------------------------------
+        if payload.reminder_job_id is not None:
+            kanban_db.set_task_reminder(
+                conn, task_id, payload.reminder_job_id, payload.reminder_at,
+            )
 
         # --- priority -----------------------------------------------------
         if payload.priority is not None:

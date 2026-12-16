@@ -42,6 +42,35 @@ def test_set_task_chat_session_roundtrip(kanban_home):
         assert kb.set_task_chat_session(conn, "nope", "abc") is False
 
 
+def test_set_task_reminder_roundtrip(kanban_home):
+    with kb.connect() as conn:
+        tid = kb.create_task(conn, title="card")
+        t = kb.get_task(conn, tid)
+        assert t.reminder_job_id is None and t.reminder_at is None
+
+        assert kb.set_task_reminder(conn, tid, " job1 ", 1800000000) is True
+        t = kb.get_task(conn, tid)
+        assert (t.reminder_job_id, t.reminder_at) == ("job1", 1800000000)
+
+        # Clearing drops both, even if a time is passed along.
+        assert kb.set_task_reminder(conn, tid, "", 1800000000) is True
+        t = kb.get_task(conn, tid)
+        assert (t.reminder_job_id, t.reminder_at) == (None, None)
+
+        assert kb.set_task_reminder(conn, "nope", "job1", 1) is False
+
+
+def test_reminder_columns_are_added_to_older_boards(kanban_home):
+    with kb.connect() as conn:
+        tid = kb.create_task(conn, title="old")
+        conn.execute("ALTER TABLE tasks DROP COLUMN reminder_job_id")
+        conn.execute("ALTER TABLE tasks DROP COLUMN reminder_at")
+    kb.init_db()
+    with kb.connect() as conn:
+        assert kb.set_task_reminder(conn, tid, "j", 5) is True
+        assert kb.get_task(conn, tid).reminder_at == 5
+
+
 def test_chat_session_id_column_is_added_to_older_boards(kanban_home):
     """A board created before the column existed gains it on next open."""
     with kb.connect() as conn:

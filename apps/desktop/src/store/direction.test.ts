@@ -6,13 +6,15 @@ import {
   $direction,
   $pendingCardChat,
   beginCardChat,
+  clearCardReminder,
   createCard,
   deleteCard,
   linkPendingCardChat,
   loadDirection,
   renameCard,
   setCardDone,
-  setCardOwner
+  setCardOwner,
+  setCardReminder
 } from './direction'
 
 const card = (patch: Partial<DirectionCard> = {}): DirectionCard => ({
@@ -194,5 +196,79 @@ describe('mutations keep every other card on screen', () => {
     ])
     expect(calls[0].body).toEqual({ status: 'todo' })
     expect(calls[1].body).toEqual({ title: 'renamed' })
+  })
+})
+
+describe('card reminders', () => {
+  const when = Date.parse('2030-12-17T06:00:00Z')
+
+  beforeEach(async () => {
+    api.mockImplementation(async ({ method, path }: { method?: string; path: string }) => {
+      if (path.includes('/board?')) {
+        return { columns: [{ name: 'todo', tasks: [card()] }] }
+      }
+
+      return method === 'POST' && path.startsWith('/api/cron/jobs') ? { id: 'job-9' } : {}
+    })
+    await loadDirection('acme')
+  })
+
+  const sent = () => api.mock.calls.map(([req]) => req)
+
+  it('creates a one-shot job in the default cron, then links it to the card', async () => {
+    await setCardReminder('acme', card({ body: 'details' }), when, 'telegram')
+
+    const post = sent().find(req => req.method === 'POST' && req.path.startsWith('/api/cron/jobs'))
+    const link = sent().find(req => req.method === 'PATCH')
+
+    expect(post.path).toBe('/api/cron/jobs?profile=default')
+    expect(post.body).toMatchObject({
+      deliver: 'telegram',
+      name: 'Reminder: Write the plan',
+      schedule: '2030-12-17T06:00:00.000Z'
+    })
+    expect(post.body.prompt).toContain('Direction: acme')
+    expect(post.body.prompt).toContain('Details: details')
+    expect(link.path).toBe('/api/plugins/kanban/tasks/t1?board=acme')
+    expect(link.body).toEqual({ reminder_at: when / 1000, reminder_job_id: 'job-9' })
+  })
+
+  it('replaces an existing reminder instead of leaving the old job behind', async () => {
+    await setCardReminder('acme', card({ reminder_at: 1, reminder_job_id: 'old' }), when, 'local')
+
+    const calls = sent().map(req => `${req.method ?? 'GET'} ${req.path}`)
+
+    expect(calls).toContain('DELETE /api/cron/jobs/old?profile=default')
+    expect(calls.indexOf('DELETE /api/cron/jobs/old?profile=default')).toBeLessThan(
+      calls.findIndex(c => c.startsWith('POST /api/cron/jobs'))
+    )
+  })
+
+  it('removes the new job if it can not be linked to the card', async () => {
+    api.mockImplementation(async ({ method, path }: { method?: string; path: string }) => {
+      if (method === 'PATCH') {
+        throw new Error('link failed')
+      }
+
+      if (path.includes('/board?')) {
+        return { columns: [{ name: 'todo', tasks: [card()] }] }
+      }
+
+      return method === 'POST' && path.startsWith('/api/cron/jobs') ? { id: 'job-9' } : {}
+    })
+
+    await setCardReminder('acme', card(), when, 'local')
+
+    expect(sent().some(req => req.method === 'DELETE' && req.path.startsWith('/api/cron/jobs/job-9'))).toBe(true)
+    expect($direction.get().error).toBe('link failed')
+  })
+
+  it('cancelling deletes the cron job and clears the card', async () => {
+    await clearCardReminder('acme', card({ reminder_at: when / 1000, reminder_job_id: 'job-9' }))
+
+    const calls = sent().map(req => `${req.method ?? 'GET'} ${req.path}`)
+
+    expect(calls).toContain('DELETE /api/cron/jobs/job-9?profile=default')
+    expect(sent().find(req => req.method === 'PATCH').body).toEqual({ reminder_job_id: '' })
   })
 })

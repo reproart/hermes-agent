@@ -454,6 +454,24 @@ def test_patch_links_and_unlinks_card_chat(client):
     assert r.json()["task"]["chat_session_id"] is None
 
 
+def test_patch_sets_and_clears_card_reminder(client):
+    t = client.post("/api/plugins/kanban/tasks", json={"title": "x"}).json()["task"]
+    assert t["reminder_job_id"] is None and t["reminder_at"] is None
+
+    r = client.patch(
+        f"/api/plugins/kanban/tasks/{t['id']}",
+        json={"reminder_job_id": "job1", "reminder_at": 1800000000},
+    )
+    assert r.status_code == 200
+    got = r.json()["task"]
+    assert (got["reminder_job_id"], got["reminder_at"]) == ("job1", 1800000000)
+    assert got["status"] == t["status"] and got["assignee"] == t["assignee"]
+
+    r = client.patch(f"/api/plugins/kanban/tasks/{t['id']}", json={"reminder_job_id": ""})
+    got = r.json()["task"]
+    assert (got["reminder_job_id"], got["reminder_at"]) == (None, None)
+
+
 def test_patch_unassign_makes_card_mine(client):
     """An empty assignee clears it: the card stays on the board but no
     worker will be dispatched for it ("for me" cards)."""

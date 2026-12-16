@@ -7,7 +7,10 @@ import {
   cardIsDone,
   type CardOwner,
   directionBoardSlug,
-  type DirectionCard
+  type DirectionCard,
+  reminderJobName,
+  reminderPrompt,
+  reminderSchedule
 } from '@/lib/direction-cards'
 
 /**
@@ -239,4 +242,66 @@ export async function linkPendingCardChat(storedSessionId: string, firstMessage?
   } catch {
     // Linking is best-effort; the chat itself is unaffected.
   }
+}
+
+export interface DeliveryTarget {
+  home_target_set: boolean
+  id: string
+  name: string
+}
+
+export async function loadDeliveryTargets(): Promise<DeliveryTarget[]> {
+  return (await api<{ targets: DeliveryTarget[] }>('/api/cron/delivery-targets')).targets
+}
+
+// Reminders run from the default profile's cron: the scheduler that is always
+// ticking while the app (or its gateway) is up. Other profiles' cron dirs are
+// only ticked while their own backend happens to be running.
+const REMINDER_CRON_PROFILE = 'default'
+
+const cronJobPath = (jobId: string) => `/api/cron/jobs/${encodeURIComponent(jobId)}?profile=${REMINDER_CRON_PROFILE}`
+
+const removeCronJob = (jobId: string) => api(cronJobPath(jobId), 'DELETE').catch(() => undefined)
+
+/** Set (or replace) the card's one-shot reminder: a cron job run by the model that delivers to `deliver`. */
+export function setCardReminder(profile: string, card: DirectionCard, whenMs: number, deliver: string) {
+  return mutate(
+    () => patchCard(card.id, { reminder_at: Math.floor(whenMs / 1000), reminder_job_id: 'pending' }),
+    async () => {
+      if (card.reminder_job_id) {
+        await removeCronJob(card.reminder_job_id)
+      }
+
+      const job = await api<{ id: string }>(`/api/cron/jobs?profile=${REMINDER_CRON_PROFILE}`, 'POST', {
+        deliver,
+        name: reminderJobName(card.title),
+        prompt: reminderPrompt(card, directionBoardSlug(profile)),
+        schedule: reminderSchedule(whenMs)
+      })
+
+      try {
+        await api(taskPath(profile, card.id), 'PATCH', {
+          reminder_at: Math.floor(whenMs / 1000),
+          reminder_job_id: job.id
+        })
+      } catch (err) {
+        // Don't leave a job nobody can see or cancel.
+        await removeCronJob(job.id)
+        throw err
+      }
+    }
+  )
+}
+
+export function clearCardReminder(profile: string, card: DirectionCard) {
+  return mutate(
+    () => patchCard(card.id, { reminder_at: null, reminder_job_id: null }),
+    async () => {
+      if (card.reminder_job_id) {
+        await removeCronJob(card.reminder_job_id)
+      }
+
+      await api(taskPath(profile, card.id), 'PATCH', { reminder_job_id: '' })
+    }
+  )
 }

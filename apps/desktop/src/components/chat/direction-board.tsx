@@ -5,18 +5,30 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { DIRECTIONS_ROUTE } from '@/app/routes'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
-import { cardIsDone, type CardOwner, cardOwner, type DirectionCard } from '@/lib/direction-cards'
-import { CheckCircle2, CircleIcon, MessageCircle, Plus, Trash2 } from '@/lib/icons'
+import {
+  cardIsDone,
+  type CardOwner,
+  cardOwner,
+  defaultReminderLocal,
+  type DirectionCard,
+  parseReminderLocal,
+  reminderPending
+} from '@/lib/direction-cards'
+import { Bell, CheckCircle2, CircleIcon, MessageCircle, Plus, Trash2 } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import {
   $direction,
   $showCompleted,
+  clearCardReminder,
   createCard,
   deleteCard,
+  type DeliveryTarget,
+  loadDeliveryTargets,
   loadDirection,
   renameCard,
   setCardDone,
   setCardOwner,
+  setCardReminder,
   setShowCompleted
 } from '@/store/direction'
 import { $activeGatewayProfile, $newChatProfile, normalizeProfileKey } from '@/store/profile'
@@ -131,6 +143,8 @@ function CardRow({ card, onOpenChat, profile }: { card: DirectionCard; onOpenCha
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(card.title)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [reminderOpen, setReminderOpen] = useState(false)
+  const hasReminder = reminderPending(card, Date.now())
 
   const startEdit = () => {
     setDraft(card.title)
@@ -151,78 +165,100 @@ function CardRow({ card, onOpenChat, profile }: { card: DirectionCard; onOpenCha
   }
 
   return (
-    <li className="group flex items-center gap-2 rounded-md px-1 py-1.5 hover:bg-(--chrome-action-hover)">
-      <button
-        aria-label={done ? copy.markOpen : copy.markDone}
-        aria-pressed={done}
-        className={cn('shrink-0 hover:text-foreground', done ? 'text-primary' : 'text-(--ui-text-tertiary)')}
-        onClick={() => void setCardDone(profile, card, !done)}
-        title={done ? copy.markOpen : copy.markDone}
-        type="button"
-      >
-        {done ? <CheckCircle2 className="size-4" /> : <CircleIcon className="size-4" />}
-      </button>
-
-      {editing ? (
-        <input
-          autoFocus
-          className="min-w-0 flex-1 rounded-sm border border-(--ui-stroke-secondary) bg-transparent px-1.5 py-0.5 text-sm outline-none"
-          onBlur={commitEdit}
-          onChange={event => setDraft(event.target.value)}
-          onKeyDown={onEditKey}
-          value={draft}
-        />
-      ) : (
-        <span
-          className={cn('min-w-0 flex-1 truncate text-sm', done && 'text-(--ui-text-tertiary) line-through')}
-          onDoubleClick={startEdit}
-          title={copy.editHint}
-        >
-          {card.title}
-        </span>
-      )}
-
-      {!done && card.status !== 'todo' && (
-        <span className="shrink-0 text-[0.6875rem] text-(--ui-text-tertiary)">{card.status}</span>
-      )}
-
-      {!done && (
-        <OwnerChip
-          onToggle={() => void setCardOwner(profile, card, cardOwner(card) === 'me' ? 'agent' : 'me')}
-          owner={cardOwner(card)}
-        />
-      )}
-
-      <Button
-        aria-label={card.chat_session_id ? copy.openChat : copy.startChat}
-        onClick={onOpenChat}
-        size="xs"
-        variant={card.chat_session_id ? 'secondary' : 'ghost'}
-      >
-        <MessageCircle />
-        {card.chat_session_id ? copy.openChat : copy.startChat}
-      </Button>
-
-      {confirmingDelete ? (
-        <Button
-          onBlur={() => setConfirmingDelete(false)}
-          onClick={() => void deleteCard(profile, card)}
-          size="xs"
-          variant="destructive"
-        >
-          {copy.confirmDelete}
-        </Button>
-      ) : (
+    <li className="group flex flex-col rounded-md px-1 py-1.5 hover:bg-(--chrome-action-hover)">
+      <div className="flex items-center gap-2">
         <button
-          aria-label={copy.delete}
-          className="shrink-0 text-(--ui-text-tertiary) opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100"
-          onClick={() => setConfirmingDelete(true)}
-          title={copy.delete}
+          aria-label={done ? copy.markOpen : copy.markDone}
+          aria-pressed={done}
+          className={cn('shrink-0 hover:text-foreground', done ? 'text-primary' : 'text-(--ui-text-tertiary)')}
+          onClick={() => void setCardDone(profile, card, !done)}
+          title={done ? copy.markOpen : copy.markDone}
           type="button"
         >
-          <Trash2 className="size-3.5" />
+          {done ? <CheckCircle2 className="size-4" /> : <CircleIcon className="size-4" />}
         </button>
-      )}
+
+        {editing ? (
+          <input
+            autoFocus
+            className="min-w-0 flex-1 rounded-sm border border-(--ui-stroke-secondary) bg-transparent px-1.5 py-0.5 text-sm outline-none"
+            onBlur={commitEdit}
+            onChange={event => setDraft(event.target.value)}
+            onKeyDown={onEditKey}
+            value={draft}
+          />
+        ) : (
+          <span
+            className={cn('min-w-0 flex-1 truncate text-sm', done && 'text-(--ui-text-tertiary) line-through')}
+            onDoubleClick={startEdit}
+            title={copy.editHint}
+          >
+            {card.title}
+          </span>
+        )}
+
+        {!done && card.status !== 'todo' && (
+          <span className="shrink-0 text-[0.6875rem] text-(--ui-text-tertiary)">{card.status}</span>
+        )}
+
+        {!done && (
+          <OwnerChip
+            onToggle={() => void setCardOwner(profile, card, cardOwner(card) === 'me' ? 'agent' : 'me')}
+            owner={cardOwner(card)}
+          />
+        )}
+
+        <Button
+          aria-label={card.chat_session_id ? copy.openChat : copy.startChat}
+          onClick={onOpenChat}
+          size="xs"
+          variant={card.chat_session_id ? 'secondary' : 'ghost'}
+        >
+          <MessageCircle />
+          {card.chat_session_id ? copy.openChat : copy.startChat}
+        </Button>
+
+        {!done && (
+          <button
+            aria-label={copy.remind}
+            className={cn(
+              'flex shrink-0 items-center gap-1 text-[0.6875rem] transition-opacity hover:text-foreground',
+              hasReminder
+                ? 'text-primary'
+                : 'text-(--ui-text-tertiary) opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+            )}
+            onClick={() => setReminderOpen(open => !open)}
+            title={copy.remind}
+            type="button"
+          >
+            <Bell className="size-3.5" />
+            {hasReminder && formatReminder(card.reminder_at ?? 0)}
+          </button>
+        )}
+
+        {confirmingDelete ? (
+          <Button
+            onBlur={() => setConfirmingDelete(false)}
+            onClick={() => void deleteCard(profile, card)}
+            size="xs"
+            variant="destructive"
+          >
+            {copy.confirmDelete}
+          </Button>
+        ) : (
+          <button
+            aria-label={copy.delete}
+            className="shrink-0 text-(--ui-text-tertiary) opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100"
+            onClick={() => setConfirmingDelete(true)}
+            title={copy.delete}
+            type="button"
+          >
+            <Trash2 className="size-3.5" />
+          </button>
+        )}
+      </div>
+
+      {reminderOpen && <ReminderForm card={card} onClose={() => setReminderOpen(false)} profile={profile} />}
     </li>
   )
 }
@@ -245,5 +281,110 @@ function OwnerChip({ onToggle, owner }: { onToggle: () => void; owner: CardOwner
     >
       {owner === 'me' ? copy.me : copy.agent}
     </button>
+  )
+}
+
+const reminderFormat = new Intl.DateTimeFormat(undefined, {
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  month: 'short'
+})
+
+const formatReminder = (epochSeconds: number) => reminderFormat.format(new Date(epochSeconds * 1000))
+
+function ReminderForm({ card, onClose, profile }: { card: DirectionCard; onClose: () => void; profile: string }) {
+  const copy = useI18n().t.direction
+  const existing = reminderPending(card, Date.now())
+  const [when, setWhen] = useState(() => defaultReminderLocal(new Date()))
+  const [deliver, setDeliver] = useState('local')
+  const [targets, setTargets] = useState<DeliveryTarget[]>([])
+
+  useEffect(() => {
+    let live = true
+
+    loadDeliveryTargets()
+      .then(list => {
+        if (!live) {
+          return
+        }
+
+        setTargets(list)
+        // Prefer a messaging platform that is ready to receive; else stay local.
+        const ready = list.find(target => target.id !== 'local' && target.home_target_set)
+
+        if (ready) {
+          setDeliver(ready.id)
+        }
+      })
+      .catch(() => undefined)
+
+    return () => {
+      live = false
+    }
+  }, [])
+
+  const whenMs = parseReminderLocal(when, Date.now())
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+
+    if (whenMs !== null) {
+      void setCardReminder(profile, card, whenMs, deliver)
+      onClose()
+    }
+  }
+
+  return (
+    <form className="mt-2 flex flex-col gap-2 pl-6 text-xs" onSubmit={submit}>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-1.5">
+          <span className="text-(--ui-text-secondary)">{copy.reminderWhen}</span>
+          <input
+            className="rounded-md border border-(--ui-stroke-tertiary) bg-transparent px-2 py-1 outline-none focus:border-(--ui-stroke-secondary)"
+            onChange={event => setWhen(event.target.value)}
+            type="datetime-local"
+            value={when}
+          />
+        </label>
+        <label className="flex items-center gap-1.5">
+          <span className="text-(--ui-text-secondary)">{copy.reminderDeliver}</span>
+          <select
+            className="rounded-md border border-(--ui-stroke-tertiary) bg-transparent px-2 py-1 outline-none focus:border-(--ui-stroke-secondary)"
+            onChange={event => setDeliver(event.target.value)}
+            value={deliver}
+          >
+            {(targets.length ? targets : [{ home_target_set: true, id: 'local', name: 'local' }]).map(target => (
+              <option disabled={!target.home_target_set} key={target.id} value={target.id}>
+                {target.name}
+                {target.home_target_set ? '' : ` — ${copy.reminderNeedsHome}`}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {whenMs === null && <p className="text-destructive">{copy.reminderPast}</p>}
+      <p className="text-(--ui-text-tertiary)">{copy.reminderNote}</p>
+
+      <div className="flex items-center gap-2">
+        <Button disabled={whenMs === null} size="xs" type="submit" variant="secondary">
+          {copy.reminderSet}
+        </Button>
+        {existing && (
+          <Button
+            onClick={() => {
+              void clearCardReminder(profile, card)
+              onClose()
+            }}
+            size="xs"
+            type="button"
+            variant="text"
+          >
+            {copy.reminderRemove}
+          </Button>
+        )}
+      </div>
+    </form>
   )
 }

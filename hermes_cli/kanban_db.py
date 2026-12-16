@@ -816,6 +816,11 @@ class Task:
     # created from; this is where the work on it happens. NULL until the
     # user first opens the card's chat.
     chat_session_id: Optional[str] = None
+    # One-shot reminder for this card (desktop "Remind me"): the cron job that
+    # will deliver it and when it fires (epoch seconds). Display-only mirror of
+    # the cron job; NULL when no reminder is set.
+    reminder_job_id: Optional[str] = None
+    reminder_at: Optional[int] = None
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> "Task":
@@ -893,6 +898,12 @@ class Task:
             ),
             chat_session_id=(
                 row["chat_session_id"] if "chat_session_id" in keys else None
+            ),
+            reminder_job_id=(
+                row["reminder_job_id"] if "reminder_job_id" in keys else None
+            ),
+            reminder_at=(
+                row["reminder_at"] if "reminder_at" in keys else None
             ),
         )
 
@@ -1057,7 +1068,10 @@ CREATE TABLE IF NOT EXISTS tasks (
     -- larger boards.
     session_id           TEXT,
     -- The card's own chat (one chat per card); see Task.chat_session_id.
-    chat_session_id      TEXT
+    chat_session_id      TEXT,
+    -- One-shot reminder mirror; see Task.reminder_job_id.
+    reminder_job_id      TEXT,
+    reminder_at          INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS task_links (
@@ -1716,6 +1730,15 @@ def _migrate_add_optional_columns(conn: sqlite3.Connection) -> None:
     if "chat_session_id" not in cols:
         _add_column_if_missing(
             conn, "tasks", "chat_session_id", "chat_session_id TEXT"
+        )
+
+    if "reminder_job_id" not in cols:
+        _add_column_if_missing(
+            conn, "tasks", "reminder_job_id", "reminder_job_id TEXT"
+        )
+    if "reminder_at" not in cols:
+        _add_column_if_missing(
+            conn, "tasks", "reminder_at", "reminder_at INTEGER"
         )
 
     # Indexes over additive ``tasks`` columns must be created after the
@@ -2448,6 +2471,33 @@ def set_task_chat_session(
         if cur.rowcount == 0:
             return False
         _append_event(conn, task_id, "chat_linked", {"chat_session_id": chat_session_id})
+        return True
+
+
+def set_task_reminder(
+    conn: sqlite3.Connection,
+    task_id: str,
+    job_id: Optional[str],
+    remind_at: Optional[int] = None,
+) -> bool:
+    """Record (or, with a falsy ``job_id``, clear) the card's reminder.
+
+    Bookkeeping only — the cron job itself is created/removed by the caller.
+    Returns False when the task does not exist.
+    """
+    job_id = (job_id or "").strip() or None
+    remind_at = int(remind_at) if (job_id and remind_at is not None) else None
+    with write_txn(conn):
+        cur = conn.execute(
+            "UPDATE tasks SET reminder_job_id = ?, reminder_at = ? WHERE id = ?",
+            (job_id, remind_at, task_id),
+        )
+        if cur.rowcount == 0:
+            return False
+        _append_event(
+            conn, task_id, "reminder_set" if job_id else "reminder_cleared",
+            {"job_id": job_id, "remind_at": remind_at},
+        )
         return True
 
 

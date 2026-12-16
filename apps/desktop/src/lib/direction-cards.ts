@@ -19,6 +19,9 @@ export interface DirectionCard {
   comment_count?: number
   id: string
   priority: number
+  /** Cron job that will deliver this card's one-shot reminder, and when (epoch seconds). */
+  reminder_at?: null | number
+  reminder_job_id?: null | string
   status: string
   title: string
 }
@@ -96,4 +99,52 @@ export function groupOverview(cards: readonly OverviewCard[]): Overview {
     mine: rest.filter(card => cardOwner(card) === 'me'),
     stuck
   }
+}
+
+/** The reminder is still ahead (once it has fired it stops being shown). */
+export const reminderPending = (card: Pick<DirectionCard, 'reminder_at' | 'reminder_job_id'>, nowMs: number): boolean =>
+  Boolean(card.reminder_job_id) && typeof card.reminder_at === 'number' && card.reminder_at * 1000 > nowMs
+
+/** One-shot cron schedule string for a wall-clock time (cron parses an ISO timestamp as `once`). */
+export const reminderSchedule = (whenMs: number): string => new Date(whenMs).toISOString()
+
+export const reminderJobName = (title: string): string => `Reminder: ${title.trim().slice(0, 80)}`
+
+/**
+ * Prompt of the cron job that delivers a card's reminder. The job is run by the
+ * model so it can add useful context to the bare card text. It runs in the
+ * default profile's cron (the one scheduler that is always ticking while the
+ * app is open), so everything it needs about the card is carried here.
+ */
+export function reminderPrompt(card: Pick<DirectionCard, 'body' | 'status' | 'title'>, direction: string): string {
+  const body = card.body?.trim()
+
+  return [
+    'You are sending the user a reminder about one of their tasks. Your reply is delivered to them as a message, so write only the message itself.',
+    '',
+    `Direction: ${direction}`,
+    `Task: ${card.title.trim()}`,
+    ...(body ? [`Details: ${body}`] : []),
+    `Task status: ${card.status}`,
+    '',
+    'Write a short, friendly reminder in the same language as the task. Say what the task is and, where it helps, add one or two concrete, useful things: a first step, relevant facts you can look up, or what to prepare. Do not invent facts about the user. Keep it under 120 words.'
+  ].join('\n')
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
+/** Value for a `datetime-local` input: tomorrow, 09:00, in the user's own time zone. */
+export function defaultReminderLocal(now: Date): string {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9, 0)
+
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+}
+
+/** A reminder must be a real time at least this far ahead, or cron would treat it as missed. */
+const MIN_LEAD_MS = 60_000
+
+export function parseReminderLocal(value: string, nowMs: number): null | number {
+  const ms = Date.parse(value)
+
+  return Number.isFinite(ms) && ms >= nowMs + MIN_LEAD_MS ? ms : null
 }

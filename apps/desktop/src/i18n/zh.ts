@@ -1338,7 +1338,8 @@ export const zh: Translations = {
       'new-session': '新建会话',
       skills: '技能与工具',
       messaging: '消息平台',
-      artifacts: '产物'
+      artifacts: '产物',
+      notes: '笔记'
     },
     searchAria: '搜索会话',
     searchPlaceholder: '搜索会话…',
@@ -2094,8 +2095,8 @@ export const zh: Translations = {
     refresh: '刷新笔记',
     removeFolder: '移除',
     reveal: '在访达中显示',
-    showAll: (count: number) => `显示全部 (${count})`,
-    showFewer: '收起',
+    noMatches: '没有匹配的笔记。',
+    search: '搜索笔记…',
     title: '笔记',
     truncated: '仅显示最新的笔记。'
   },

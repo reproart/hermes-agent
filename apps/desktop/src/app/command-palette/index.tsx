@@ -20,6 +20,7 @@ import {
   Clock,
   Cpu,
   Download,
+  FileText,
   Globe,
   type IconComponent,
   Info,
@@ -56,6 +57,7 @@ import {
   DIRECTIONS_ROUTE,
   MESSAGING_ROUTE,
   NEW_CHAT_ROUTE,
+  NOTES_ROUTE,
   PROFILES_ROUTE,
   sessionRoute,
   SETTINGS_ROUTE,
@@ -339,7 +341,14 @@ export function CommandPalette() {
           },
           { action: 'nav.profiles', icon: Users, id: 'nav-profiles', label: t.profiles.title, run: go(PROFILES_ROUTE) },
           { action: 'nav.agents', icon: Cpu, id: 'nav-agents', label: t.agents.title, run: go(AGENTS_ROUTE) },
-          { icon: Layers3, id: 'nav-directions', label: t.directions.title, run: go(DIRECTIONS_ROUTE) }
+          { icon: Layers3, id: 'nav-directions', label: t.directions.title, run: go(DIRECTIONS_ROUTE) },
+          {
+            icon: FileText,
+            id: 'nav-notes',
+            keywords: ['notes', 'iA Writer', 'markdown'],
+            label: t.directionNotes.title,
+            run: go(NOTES_ROUTE)
+          }
         ]
       },
       {

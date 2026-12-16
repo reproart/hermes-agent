@@ -1151,7 +1151,8 @@ export const en: Translations = {
       'new-session': 'New session',
       skills: 'Skills & Tools',
       messaging: 'Messaging',
-      artifacts: 'Artifacts'
+      artifacts: 'Artifacts',
+      notes: 'Notes'
     },
     searchAria: 'Search sessions',
     searchPlaceholder: 'Search sessions…',
@@ -1916,8 +1917,8 @@ export const en: Translations = {
     refresh: 'Refresh notes',
     removeFolder: 'Remove',
     reveal: 'Reveal',
-    showAll: (count: number) => `Show all (${count})`,
-    showFewer: 'Show fewer',
+    noMatches: 'No notes match your search.',
+    search: 'Search notes…',
     title: 'Notes',
     truncated: 'Showing the newest notes only.'
   },

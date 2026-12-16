@@ -9,6 +9,7 @@ export const CRON_ROUTE = '/cron'
 export const PROFILES_ROUTE = '/profiles'
 export const AGENTS_ROUTE = '/agents'
 export const DIRECTIONS_ROUTE = '/directions'
+export const NOTES_ROUTE = '/notes'
 
 export type AppView =
   | 'agents'
@@ -18,6 +19,7 @@ export type AppView =
   | 'cron'
   | 'directions'
   | 'messaging'
+  | 'notes'
   | 'profiles'
   | 'settings'
   | 'skills'
@@ -30,6 +32,7 @@ export type AppRouteId =
   | 'directions'
   | 'messaging'
   | 'new'
+  | 'notes'
   | 'profiles'
   | 'settings'
   | 'skills'
@@ -50,7 +53,8 @@ export const APP_ROUTES = [
   { id: 'cron', path: CRON_ROUTE, view: 'cron' },
   { id: 'profiles', path: PROFILES_ROUTE, view: 'profiles' },
   { id: 'agents', path: AGENTS_ROUTE, view: 'agents' },
-  { id: 'directions', path: DIRECTIONS_ROUTE, view: 'directions' }
+  { id: 'directions', path: DIRECTIONS_ROUTE, view: 'directions' },
+  { id: 'notes', path: NOTES_ROUTE, view: 'notes' }
 ] as const satisfies readonly AppRoute[]
 
 const APP_VIEW_BY_PATH = new Map<string, AppView>(APP_ROUTES.map(route => [route.path, route.view]))

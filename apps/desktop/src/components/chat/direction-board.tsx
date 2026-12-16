@@ -62,7 +62,6 @@ import {
 import { setPreviewTarget } from '@/store/preview'
 import { $activeGatewayProfile, $newChatProfile, normalizeProfileKey } from '@/store/profile'
 
-import { DirectionNotes } from './direction-notes'
 import { Intro, type IntroProps } from './intro'
 import { openCardChat } from './open-card-chat'
 
@@ -195,8 +194,6 @@ export function DirectionBoard({ intro }: { intro?: IntroProps }) {
           </Button>
         </div>
       )}
-
-      <DirectionNotes profile={profile} />
     </div>
   )
 }

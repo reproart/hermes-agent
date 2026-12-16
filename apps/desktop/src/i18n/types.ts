@@ -1554,8 +1554,8 @@ export interface Translations {
     refresh: string
     removeFolder: string
     reveal: string
-    showAll: (count: number) => string
-    showFewer: string
+    noMatches: string
+    search: string
     title: string
     truncated: string
   }

@@ -1543,6 +1543,15 @@ export interface Translations {
   }
   direction: {
     add: string
+    details: string
+    descriptionPlaceholder: string
+    agentResult: string
+    comment: string
+    commentPlaceholder: string
+    moveUp: string
+    moveDown: string
+    archive: string
+    archiveCompleted: (count: number) => string
     remind: string
     reminderWhen: string
     reminderDeliver: string

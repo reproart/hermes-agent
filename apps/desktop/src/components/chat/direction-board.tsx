@@ -14,18 +14,35 @@ import {
   parseReminderLocal,
   reminderPending
 } from '@/lib/direction-cards'
-import { Bell, CheckCircle2, CircleIcon, MessageCircle, Plus, Trash2 } from '@/lib/icons'
+import {
+  Archive,
+  Bell,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  CircleIcon,
+  MessageCircle,
+  Plus,
+  Trash2
+} from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import {
   $direction,
   $showCompleted,
+  addCardComment,
+  archiveCards,
+  type CardComment,
+  type CardDetails,
   clearCardReminder,
   createCard,
   deleteCard,
   type DeliveryTarget,
+  loadCardDetails,
   loadDeliveryTargets,
   loadDirection,
+  moveCard,
   renameCard,
+  setCardBody,
   setCardDone,
   setCardOwner,
   setCardReminder,
@@ -78,6 +95,7 @@ export function DirectionBoard({ intro }: { intro?: IntroProps }) {
   const cards = current ? state.cards : []
   const visible = showCompleted ? cards : cards.filter(card => !cardIsDone(card))
   const doneCount = cards.filter(cardIsDone).length
+  const openIds = cards.filter(card => !cardIsDone(card)).map(card => card.id)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -124,26 +142,51 @@ export function DirectionBoard({ intro }: { intro?: IntroProps }) {
 
       <ul className="flex flex-col">
         {visible.map(card => (
-          <CardRow card={card} key={card.id} onOpenChat={() => openChat(card)} profile={profile} />
+          <CardRow
+            canMoveDown={openIds.indexOf(card.id) !== -1 && openIds.indexOf(card.id) < openIds.length - 1}
+            canMoveUp={openIds.indexOf(card.id) > 0}
+            card={card}
+            key={card.id}
+            onOpenChat={() => openChat(card)}
+            profile={profile}
+          />
         ))}
       </ul>
 
       {doneCount > 0 && (
-        <Button className="self-start" onClick={() => setShowCompleted(!showCompleted)} size="xs" variant="text">
-          {showCompleted ? copy.hideCompleted(doneCount) : copy.showCompleted(doneCount)}
-        </Button>
+        <div className="flex items-center gap-3">
+          <Button onClick={() => setShowCompleted(!showCompleted)} size="xs" variant="text">
+            {showCompleted ? copy.hideCompleted(doneCount) : copy.showCompleted(doneCount)}
+          </Button>
+          <Button onClick={() => void archiveCards(profile, cards.filter(cardIsDone))} size="xs" variant="text">
+            {copy.archiveCompleted(doneCount)}
+          </Button>
+        </div>
       )}
     </div>
   )
 }
 
-function CardRow({ card, onOpenChat, profile }: { card: DirectionCard; onOpenChat: () => void; profile: string }) {
+function CardRow({
+  canMoveDown,
+  canMoveUp,
+  card,
+  onOpenChat,
+  profile
+}: {
+  canMoveDown: boolean
+  canMoveUp: boolean
+  card: DirectionCard
+  onOpenChat: () => void
+  profile: string
+}) {
   const copy = useI18n().t.direction
   const done = cardIsDone(card)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(card.title)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [reminderOpen, setReminderOpen] = useState(false)
+  const [detailsOpen, setDetailsOpen] = useState(false)
   const hasReminder = reminderPending(card, Date.now())
 
   const startEdit = () => {
@@ -176,6 +219,17 @@ function CardRow({ card, onOpenChat, profile }: { card: DirectionCard; onOpenCha
           type="button"
         >
           {done ? <CheckCircle2 className="size-4" /> : <CircleIcon className="size-4" />}
+        </button>
+
+        <button
+          aria-expanded={detailsOpen}
+          aria-label={copy.details}
+          className="shrink-0 text-(--ui-text-tertiary) hover:text-foreground"
+          onClick={() => setDetailsOpen(open => !open)}
+          title={copy.details}
+          type="button"
+        >
+          {detailsOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
         </button>
 
         {editing ? (
@@ -218,6 +272,43 @@ function CardRow({ card, onOpenChat, profile }: { card: DirectionCard; onOpenCha
           {card.chat_session_id ? copy.openChat : copy.startChat}
         </Button>
 
+        {!done && (canMoveUp || canMoveDown) && (
+          <span className="flex shrink-0 flex-col opacity-0 group-hover:opacity-100">
+            <button
+              aria-label={copy.moveUp}
+              className="text-(--ui-text-tertiary) hover:text-foreground disabled:opacity-30"
+              disabled={!canMoveUp}
+              onClick={() => void moveCard(profile, card, -1)}
+              title={copy.moveUp}
+              type="button"
+            >
+              <ChevronDown className="size-3 rotate-180" />
+            </button>
+            <button
+              aria-label={copy.moveDown}
+              className="text-(--ui-text-tertiary) hover:text-foreground disabled:opacity-30"
+              disabled={!canMoveDown}
+              onClick={() => void moveCard(profile, card, 1)}
+              title={copy.moveDown}
+              type="button"
+            >
+              <ChevronDown className="size-3" />
+            </button>
+          </span>
+        )}
+
+        {done && (
+          <button
+            aria-label={copy.archive}
+            className="shrink-0 text-(--ui-text-tertiary) opacity-0 transition-opacity group-hover:opacity-100 hover:text-foreground focus-visible:opacity-100"
+            onClick={() => void archiveCards(profile, [card])}
+            title={copy.archive}
+            type="button"
+          >
+            <Archive className="size-3.5" />
+          </button>
+        )}
+
         {!done && (
           <button
             aria-label={copy.remind}
@@ -257,6 +348,8 @@ function CardRow({ card, onOpenChat, profile }: { card: DirectionCard; onOpenCha
           </button>
         )}
       </div>
+
+      {detailsOpen && <CardDetailsPanel card={card} profile={profile} />}
 
       {reminderOpen && <ReminderForm card={card} onClose={() => setReminderOpen(false)} profile={profile} />}
     </li>
@@ -386,5 +479,86 @@ function ReminderForm({ card, onClose, profile }: { card: DirectionCard; onClose
         )}
       </div>
     </form>
+  )
+}
+
+const commentTime = new Intl.DateTimeFormat(undefined, {
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  month: 'short'
+})
+
+/** Description, what the agent handed back, and the comment thread of one card. */
+function CardDetailsPanel({ card, profile }: { card: DirectionCard; profile: string }) {
+  const copy = useI18n().t.direction
+  const [body, setBody] = useState(card.body ?? '')
+  const [details, setDetails] = useState<CardDetails | null>(null)
+  const [comment, setComment] = useState('')
+
+  const reload = () =>
+    loadCardDetails(profile, card.id).then(setDetails, () => setDetails({ comments: [], outcome: null }))
+
+  useEffect(() => {
+    void reload()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [card.id])
+
+  const send = (event: FormEvent) => {
+    event.preventDefault()
+    const text = comment.trim()
+
+    if (!text) {
+      return
+    }
+
+    setComment('')
+    void addCardComment(profile, card.id, text).then(reload, reload)
+  }
+
+  return (
+    <div className="mt-2 flex flex-col gap-3 pl-12 text-xs">
+      <textarea
+        className="min-h-16 w-full resize-y rounded-md border border-(--ui-stroke-tertiary) bg-transparent px-2 py-1.5 text-sm outline-none focus:border-(--ui-stroke-secondary)"
+        onBlur={() => void setCardBody(profile, card, body)}
+        onChange={event => setBody(event.target.value)}
+        placeholder={copy.descriptionPlaceholder}
+        value={body}
+      />
+
+      {details?.outcome && (
+        <div className="flex flex-col gap-1">
+          <span className="font-semibold text-(--ui-text-secondary)">{copy.agentResult}</span>
+          <p className="max-h-48 overflow-y-auto rounded-md bg-(--ui-bg-quaternary) px-2 py-1.5 text-sm whitespace-pre-wrap">
+            {details.outcome}
+          </p>
+        </div>
+      )}
+
+      {(details?.comments.length ?? 0) > 0 && (
+        <ul className="flex flex-col gap-1.5">
+          {details?.comments.map((entry: CardComment) => (
+            <li className="flex flex-col" key={entry.id}>
+              <span className="text-[0.6875rem] text-(--ui-text-tertiary)">
+                {entry.author} · {commentTime.format(new Date(entry.created_at * 1000))}
+              </span>
+              <span className="text-sm whitespace-pre-wrap">{entry.body}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form className="flex items-center gap-2" onSubmit={send}>
+        <input
+          className="min-w-0 flex-1 rounded-md border border-(--ui-stroke-tertiary) bg-transparent px-2 py-1 text-sm outline-none focus:border-(--ui-stroke-secondary)"
+          onChange={event => setComment(event.target.value)}
+          placeholder={copy.commentPlaceholder}
+          value={comment}
+        />
+        <Button disabled={!comment.trim()} size="xs" type="submit" variant="secondary">
+          {copy.comment}
+        </Button>
+      </form>
+    </div>
   )
 }

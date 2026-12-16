@@ -45,8 +45,9 @@ export const directionBoardSlug = (profile: null | string | undefined): string =
   (profile ?? '').trim().toLowerCase() || 'default'
 
 /**
- * Cards of a board in display order: open work first (most active on top),
- * then finished cards when `showDone` is set. Archived cards never show.
+ * Cards of a board in display order: open work first — highest priority on top,
+ * then the most active status, then board order — and finished cards after
+ * when `showDone` is set. Archived cards never show.
  */
 export function boardCards(columns: readonly BoardColumn[], { showDone }: { showDone: boolean }): DirectionCard[] {
   const rank = (status: string) => {
@@ -60,10 +61,43 @@ export function boardCards(columns: readonly BoardColumn[], { showDone }: { show
   const open = all
     .filter(card => !cardIsDone(card))
     .map((card, index) => ({ card, index }))
-    .sort((a, b) => rank(a.card.status) - rank(b.card.status) || a.index - b.index)
+    .sort(
+      (a, b) =>
+        (b.card.priority ?? 0) - (a.card.priority ?? 0) ||
+        rank(a.card.status) - rank(b.card.status) ||
+        a.index - b.index
+    )
     .map(({ card }) => card)
 
   return showDone ? [...open, ...all.filter(cardIsDone)] : open
+}
+
+/**
+ * Priorities that realise moving one open card a step up or down. The whole
+ * list is renumbered by position (top = highest) so the result never depends on
+ * ties, and only cards whose priority actually changes are returned.
+ */
+export function movePriorities(
+  open: readonly Pick<DirectionCard, 'id' | 'priority'>[],
+  id: string,
+  step: -1 | 1
+): { id: string; priority: number }[] {
+  const from = open.findIndex(card => card.id === id)
+  const to = from + step
+
+  if (from === -1 || to < 0 || to >= open.length) {
+    return []
+  }
+
+  const order = open.map(card => card.id)
+
+  ;[order[from], order[to]] = [order[to], order[from]]
+
+  const current = new Map(open.map(card => [card.id, card.priority ?? 0]))
+
+  return order
+    .map((cardId, index) => ({ id: cardId, priority: order.length - index }))
+    .filter(entry => current.get(entry.id) !== entry.priority)
 }
 
 /** First message of a card's chat: the card itself, nothing added to the system prompt. */

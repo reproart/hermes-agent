@@ -5,13 +5,18 @@ import type { DirectionCard } from '@/lib/direction-cards'
 import {
   $direction,
   $pendingCardChat,
+  addCardComment,
+  archiveCards,
   beginCardChat,
   clearCardReminder,
   createCard,
   deleteCard,
   linkPendingCardChat,
+  loadCardDetails,
   loadDirection,
+  moveCard,
   renameCard,
+  setCardBody,
   setCardDone,
   setCardOwner,
   setCardReminder
@@ -270,5 +275,87 @@ describe('card reminders', () => {
 
     expect(calls).toContain('DELETE /api/cron/jobs/job-9?profile=default')
     expect(sent().find(req => req.method === 'PATCH').body).toEqual({ reminder_job_id: '' })
+  })
+})
+
+describe('board upkeep', () => {
+  const cards = [card({ id: 'a' }), card({ id: 'b' }), card({ id: 'c', status: 'done' })]
+
+  beforeEach(async () => {
+    api.mockImplementation(async ({ path }: { path: string }) =>
+      path.includes('/board?') ? { columns: [{ name: 'todo', tasks: cards }] } : {}
+    )
+    await loadDirection('acme')
+  })
+
+  const patches = () =>
+    api.mock.calls
+      .map(([req]) => req)
+      .filter(req => req.method === 'PATCH')
+      .map(req => ({ body: req.body, id: req.path.match(/tasks\/(\w+)\?/)?.[1] }))
+
+  it('moving a card renumbers priorities and only writes the cards that changed', async () => {
+    const pending = moveCard('acme', card({ id: 'b' }), -1)
+
+    // Optimistic: b is already above a on screen.
+    expect(
+      $direction
+        .get()
+        .cards.map(c => c.id)
+        .slice(0, 2)
+    ).toEqual(['b', 'a'])
+    await pending
+
+    expect(patches()).toEqual([
+      { body: { priority: 2 }, id: 'b' },
+      { body: { priority: 1 }, id: 'a' }
+    ])
+  })
+
+  it('does not touch finished cards when moving, and does nothing at the top', async () => {
+    await moveCard('acme', card({ id: 'a' }), -1)
+
+    expect(patches()).toEqual([])
+  })
+
+  it('saves the description only when it changed', async () => {
+    await setCardBody('acme', card({ body: 'same' }), 'same')
+    await setCardBody('acme', card({ body: null }), 'new text')
+
+    expect(patches()).toEqual([{ body: { body: 'new text' }, id: 't1' }])
+  })
+
+  it('archiving removes the cards from the list and archives them on the board', async () => {
+    const pending = archiveCards('acme', [card({ id: 'c', status: 'done' })])
+
+    expect($direction.get().cards.map(c => c.id)).toEqual(['a', 'b'])
+    await pending
+
+    expect(patches()).toEqual([{ body: { status: 'archived' }, id: 'c' }])
+  })
+
+  it('reads the agent outcome (summary first) and comments of a card', async () => {
+    api.mockResolvedValue({
+      comments: [{ author: 'agent', body: 'hi', created_at: 1, id: 1 }],
+      task: { latest_summary: 'did it', result: 'raw' }
+    })
+
+    expect(await loadCardDetails('acme', 'a')).toEqual({
+      comments: [{ author: 'agent', body: 'hi', created_at: 1, id: 1 }],
+      outcome: 'did it'
+    })
+
+    api.mockResolvedValue({ comments: [], task: { latest_summary: null, result: 'raw' } })
+
+    expect((await loadCardDetails('acme', 'a')).outcome).toBe('raw')
+  })
+
+  it('posts a comment as the user to the card on its board', async () => {
+    await addCardComment('acme', 'a', 'note')
+
+    const post = api.mock.calls.map(([req]) => req).find(req => req.method === 'POST')
+
+    expect(post.path).toBe('/api/plugins/kanban/tasks/a/comments?board=acme')
+    expect(post.body).toEqual({ author: 'me', body: 'note' })
   })
 })

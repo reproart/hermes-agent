@@ -8,6 +8,7 @@ import {
   type CardOwner,
   directionBoardSlug,
   type DirectionCard,
+  movePriorities,
   reminderJobName,
   reminderPrompt,
   reminderSchedule
@@ -304,4 +305,83 @@ export function clearCardReminder(profile: string, card: DirectionCard) {
       await api(taskPath(profile, card.id), 'PATCH', { reminder_job_id: '' })
     }
   )
+}
+
+/** Move an open card one step up (-1) or down (+1) in the priority order. */
+export function moveCard(profile: string, card: DirectionCard, step: -1 | 1) {
+  const open = $direction.get().cards.filter(c => !cardIsDone(c))
+  const changes = movePriorities(open, card.id, step)
+
+  if (!changes.length) {
+    return Promise.resolve()
+  }
+
+  const priorities = new Map(changes.map(c => [c.id, c.priority]))
+
+  return mutate(
+    () =>
+      setCards(cards =>
+        // Re-sort the way the server will, so the card visibly moves right away.
+        boardCards(
+          [
+            {
+              name: 'all',
+              tasks: cards.map(c => (priorities.has(c.id) ? { ...c, priority: priorities.get(c.id) ?? 0 } : c))
+            }
+          ],
+          { showDone: true }
+        )
+      ),
+    () => Promise.all(changes.map(c => api(taskPath(profile, c.id), 'PATCH', { priority: c.priority })))
+  )
+}
+
+export function setCardBody(profile: string, card: DirectionCard, body: string) {
+  if (body === (card.body ?? '')) {
+    return Promise.resolve()
+  }
+
+  return mutate(
+    () => patchCard(card.id, { body }),
+    () => api(taskPath(profile, card.id), 'PATCH', { body })
+  )
+}
+
+/** Archived cards leave the board for good (kanban keeps them; nothing lists them here). */
+export function archiveCards(profile: string, cards: readonly DirectionCard[]) {
+  const ids = new Set(cards.map(c => c.id))
+
+  return mutate(
+    () => setCards(all => all.filter(c => !ids.has(c.id))),
+    () => Promise.all(cards.map(c => api(taskPath(profile, c.id), 'PATCH', { status: 'archived' })))
+  )
+}
+
+export interface CardComment {
+  author: string
+  body: string
+  created_at: number
+  id: number
+}
+
+export interface CardDetails {
+  comments: CardComment[]
+  /** What the agent handed back, if it worked on the card: its summary, else the stored result. */
+  outcome: null | string
+}
+
+export async function loadCardDetails(profile: string, cardId: string): Promise<CardDetails> {
+  const res = await api<{
+    comments: CardComment[]
+    task: { latest_summary?: null | string; result?: null | string }
+  }>(taskPath(profile, cardId))
+
+  return { comments: res.comments, outcome: res.task.latest_summary || res.task.result || null }
+}
+
+export async function addCardComment(profile: string, cardId: string, body: string) {
+  await api(`${KANBAN}/tasks/${encodeURIComponent(cardId)}/comments?${boardQuery(profile)}`, 'POST', {
+    author: 'me',
+    body
+  })
 }

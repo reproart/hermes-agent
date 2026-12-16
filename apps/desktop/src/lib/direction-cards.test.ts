@@ -10,6 +10,7 @@ import {
   directionBoardSlug,
   type DirectionCard,
   groupOverview,
+  movePriorities,
   parseReminderLocal,
   reminderJobName,
   reminderPending,
@@ -54,6 +55,15 @@ describe('boardCards', () => {
     { name: 'done', tasks: [card('d1', 'done'), card('d2', 'done')] },
     { name: 'archived', tasks: [card('a1', 'archived')] }
   ]
+
+  it('puts higher priority first, then the more active status', () => {
+    const cols: BoardColumn[] = [
+      { name: 'todo', tasks: [card('t1', 'todo'), card('t2', 'todo', { priority: 5 })] },
+      { name: 'running', tasks: [card('x1', 'running')] }
+    ]
+
+    expect(boardCards(cols, { showDone: false }).map(c => c.id)).toEqual(['t2', 'x1', 't1'])
+  })
 
   it('shows finished cards by default-style listing, after the open ones', () => {
     expect(boardCards(columns, { showDone: true }).map(c => c.id)).toEqual(['x1', 'r1', 't1', 't2', 'd1', 'd2'])
@@ -156,5 +166,41 @@ describe('reminder time input', () => {
     expect(parseReminderLocal('2020-01-01T09:00', now)).toBeNull()
     expect(parseReminderLocal('', now)).toBeNull()
     expect(parseReminderLocal('garbage', now)).toBeNull()
+  })
+})
+
+describe('movePriorities', () => {
+  const open = [
+    { id: 'a', priority: 0 },
+    { id: 'b', priority: 0 },
+    { id: 'c', priority: 0 }
+  ]
+
+  it('renumbers by position so ties never decide the order', () => {
+    // Moving c up swaps it with b: the order becomes a, c, b -> 3, 2, 1.
+    expect(movePriorities(open, 'c', -1)).toEqual([
+      { id: 'a', priority: 3 },
+      { id: 'c', priority: 2 },
+      { id: 'b', priority: 1 }
+    ])
+  })
+
+  it('only touches cards whose priority changes', () => {
+    const ordered = [
+      { id: 'a', priority: 3 },
+      { id: 'b', priority: 2 },
+      { id: 'c', priority: 1 }
+    ]
+
+    expect(movePriorities(ordered, 'b', 1)).toEqual([
+      { id: 'c', priority: 2 },
+      { id: 'b', priority: 1 }
+    ])
+  })
+
+  it('does nothing at the edges or for an unknown card', () => {
+    expect(movePriorities(open, 'a', -1)).toEqual([])
+    expect(movePriorities(open, 'c', 1)).toEqual([])
+    expect(movePriorities(open, 'zzz', 1)).toEqual([])
   })
 })

@@ -42,12 +42,15 @@ describe('parseCommitHeader', () => {
 
 describe('buildCommitChangelog', () => {
   it('groups commits into user-friendly buckets and capitalizes subjects', () => {
-    const groups = buildCommitChangelog([
-      { summary: 'feat(desktop): add NSIS prereq detection page' },
-      { summary: 'fix(sidebar): jitter when dragging' },
-      { summary: 'perf: shave 200ms off cold start' },
-      { summary: 'refactor: extract sidebar row component' }
-    ])
+    const groups = buildCommitChangelog(
+      [
+        { summary: 'feat(desktop): add NSIS prereq detection page' },
+        { summary: 'fix(sidebar): jitter when dragging' },
+        { summary: 'perf: shave 200ms off cold start' },
+        { summary: 'refactor: extract sidebar row component' }
+      ],
+      { maxGroups: 3 }
+    )
 
     expect(groups.map(g => g.id)).toEqual(['new', 'fixed', 'faster'])
     expect(groups[0]).toMatchObject({ label: "What's new" })
@@ -110,5 +113,31 @@ describe('buildCommitChangelog', () => {
 
     const totalItems = groups.reduce((sum, g) => sum + g.items.length, 0)
     expect(totalItems).toBe(3)
+  })
+})
+
+describe('buildCommitChangelog with several commits', () => {
+  it('lists every user-facing commit of a typical multi-day update, grouped, newest first', () => {
+    const commits = [
+      'feat(desktop): search notes by meaning',
+      'fix(desktop): render .txt notes as markdown',
+      'docs: manual',
+      'feat(providers): custom providers',
+      'feat(desktop): filter notes by tags',
+      'perf(index): faster sync',
+      'fix(desktop): keep the menu open',
+      'chore: bump',
+      'fix(desktop): icon-only chat button',
+      'refactor: split settings'
+    ].map(summary => ({ summary }))
+
+    const groups = buildCommitChangelog(commits)
+    const byId = Object.fromEntries(groups.map(group => [group.id, group.items]))
+
+    expect(byId.new).toEqual(['Search notes by meaning', 'Custom providers', 'Filter notes by tags'])
+    expect(byId.fixed).toHaveLength(3)
+    expect(byId.faster).toEqual(['Faster sync'])
+    expect(byId.improved).toEqual(['Split settings'])
+    expect(groups.flatMap(group => group.items)).toHaveLength(8) // docs/chore stay hidden
   })
 })

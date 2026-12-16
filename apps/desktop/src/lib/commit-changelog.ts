@@ -122,7 +122,9 @@ export function buildCommitChangelog(
   commits: readonly CommitChangelogInput[] | undefined,
   options: BuildOptions = {}
 ): CommitGroup[] {
-  const { maxGroups = 3, maxPerGroup = 4, maxTotal = 6 } = options
+  // An update usually spans several days of commits: show them all (the list scrolls in the overlay)
+  // rather than the first few and a "+N more" line.
+  const { maxGroups = 5, maxPerGroup = 10, maxTotal = 15 } = options
   const groups = new Map<CommitGroupId, string[]>()
   const seen = new Set<string>()
   let total = 0

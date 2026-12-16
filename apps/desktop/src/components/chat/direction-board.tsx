@@ -356,11 +356,11 @@ function CardRow({
         <Button
           aria-label={card.chat_session_id ? copy.openChat : copy.startChat}
           onClick={onOpenChat}
-          size="xs"
+          size="icon-xs"
+          title={card.chat_session_id ? copy.openChat : copy.startChat}
           variant={card.chat_session_id ? 'secondary' : 'ghost'}
         >
           <MessageCircle />
-          {card.chat_session_id ? copy.openChat : copy.startChat}
         </Button>
 
         {!done && (canMoveUp || canMoveDown) && (

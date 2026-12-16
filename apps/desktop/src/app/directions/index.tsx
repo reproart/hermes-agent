@@ -158,9 +158,14 @@ function Group({
             <span className="shrink-0 text-[0.6875rem] text-(--ui-text-tertiary)">
               {cardOwner(card) === 'agent' ? copy.agent : copy.me}
             </span>
-            <Button onClick={() => onOpen(card)} size="xs" variant={card.chat_session_id ? 'secondary' : 'ghost'}>
+            <Button
+              aria-label={card.chat_session_id ? copy.openChat : copy.startChat}
+              onClick={() => onOpen(card)}
+              size="icon-xs"
+              title={card.chat_session_id ? copy.openChat : copy.startChat}
+              variant={card.chat_session_id ? 'secondary' : 'ghost'}
+            >
               <MessageCircle />
-              {card.chat_session_id ? copy.openChat : copy.startChat}
             </Button>
           </li>
         ))}

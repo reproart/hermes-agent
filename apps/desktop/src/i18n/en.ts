@@ -1909,6 +1909,7 @@ export const en: Translations = {
     clearFilter: 'Clear the filter',
     filterByTag: 'Filter by tag',
     closePreview: 'Close preview',
+    copyText: 'Copy text',
     previewFailed: 'Could not read the note.',
     previewLoading: 'Loading…',
     previewTruncated: 'Showing the first part of a long note.',

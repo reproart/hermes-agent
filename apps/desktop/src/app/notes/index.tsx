@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { CompactMarkdown } from '@/components/chat/compact-markdown'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
+import { CopyButton } from '@/components/ui/copy-button'
 import type { HermesNoteFile } from '@/global'
 import { useI18n } from '@/i18n'
 import { directionBoardSlug } from '@/lib/direction-cards'
@@ -249,6 +250,7 @@ function NotePreview({
         >
           {copy.openInWriter}
         </Button>
+        <CopyButton buttonSize="xs" disabled={state.text === undefined} label={copy.copyText} text={state.text ?? ''} />
         <Button onClick={() => act(() => window.hermesDesktop.notes.reveal(file.path))} size="xs" variant="ghost">
           {copy.reveal}
         </Button>

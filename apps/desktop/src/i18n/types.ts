@@ -1546,6 +1546,7 @@ export interface Translations {
     clearFilter: string
     filterByTag: string
     closePreview: string
+    copyText: string
     previewFailed: string
     previewLoading: string
     previewTruncated: string

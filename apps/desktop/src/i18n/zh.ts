@@ -2087,6 +2087,7 @@ export const zh: Translations = {
     clearFilter: '清除筛选',
     filterByTag: '按标签筛选',
     closePreview: '关闭预览',
+    copyText: '复制文本',
     previewFailed: '无法读取该笔记。',
     previewLoading: '加载中…',
     previewTruncated: '仅显示长笔记的开头部分。',

@@ -55,7 +55,7 @@ export function filterNotes(
   })
 }
 
-/** Tags of the given notes with how many notes carry each, most used first. */
+/** Tags of the given notes with how many notes carry each, alphabetically. */
 export function tagCounts(notes: HermesNoteFile[]): Array<{ count: number; tag: string }> {
   const counts = new Map<string, number>()
 
@@ -67,5 +67,5 @@ export function tagCounts(notes: HermesNoteFile[]): Array<{ count: number; tag: 
 
   return [...counts]
     .map(([tag, count]) => ({ count, tag }))
-    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+    .sort((a, b) => a.tag.localeCompare(b.tag))
 }

@@ -55,12 +55,18 @@ describe('filterNotes', () => {
 })
 
 describe('tagCounts', () => {
-  it('counts notes per tag, most used first, then alphabetically', () => {
+  it('counts notes per tag, sorted alphabetically', () => {
     expect(tagCounts(notes)).toEqual([
       { count: 2, tag: 'ai' },
       { count: 1, tag: 'embs' },
       { count: 1, tag: 'esp32' },
       { count: 1, tag: 'food' }
     ])
+  })
+
+  it('orders by name even when a later tag is more common', () => {
+    const list = [note('a.md', ['zebra']), note('b.md', ['zebra']), note('c.md', ['apple'])]
+
+    expect(tagCounts(list).map(entry => entry.tag)).toEqual(['apple', 'zebra'])
   })
 })

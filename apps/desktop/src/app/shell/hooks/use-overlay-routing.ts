@@ -15,6 +15,7 @@ export function useOverlayRouting() {
   const commandCenterOpen = currentView === 'command-center'
   const agentsOpen = currentView === 'agents'
   const cronOpen = currentView === 'cron'
+  const directionsOpen = currentView === 'directions'
   const profilesOpen = currentView === 'profiles'
   const chatOpen = currentView === 'chat'
   const overlayOpen = isOverlayView(currentView)
@@ -62,6 +63,7 @@ export function useOverlayRouting() {
     commandCenterOpen,
     cronOpen,
     currentView,
+    directionsOpen,
     openAgents,
     openCommandCenterSection,
     profilesOpen,

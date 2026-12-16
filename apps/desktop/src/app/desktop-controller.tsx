@@ -134,6 +134,7 @@ const ArtifactsView = lazy(async () => ({ default: (await import('./artifacts'))
 const CommandCenterView = lazy(async () => ({ default: (await import('./command-center')).CommandCenterView }))
 const CronView = lazy(async () => ({ default: (await import('./cron')).CronView }))
 const MessagingView = lazy(async () => ({ default: (await import('./messaging')).MessagingView }))
+const DirectionsView = lazy(async () => ({ default: (await import('./directions')).DirectionsView }))
 const ProfilesView = lazy(async () => ({ default: (await import('./profiles')).ProfilesView }))
 const SettingsView = lazy(async () => ({ default: (await import('./settings')).SettingsView }))
 const SkillsView = lazy(async () => ({ default: (await import('./skills')).SkillsView }))
@@ -232,6 +233,7 @@ export function DesktopController() {
     currentView,
     openAgents,
     openCommandCenterSection,
+    directionsOpen,
     profilesOpen,
     settingsOpen,
     toggleCommandCenter
@@ -1028,6 +1030,12 @@ export function DesktopController() {
       {profilesOpen && (
         <Suspense fallback={null}>
           <ProfilesView onClose={closeOverlayToPreviousRoute} />
+        </Suspense>
+      )}
+
+      {directionsOpen && (
+        <Suspense fallback={null}>
+          <DirectionsView onClose={closeOverlayToPreviousRoute} />
         </Suspense>
       )}
     </>

@@ -7,7 +7,8 @@ import {
   cardIsDone,
   cardOwner,
   directionBoardSlug,
-  type DirectionCard
+  type DirectionCard,
+  groupOverview
 } from './direction-cards'
 
 const card = (id: string, status: string, patch: Partial<DirectionCard> = {}): DirectionCard => ({
@@ -75,5 +76,33 @@ describe('cardChatPrompt', () => {
   it('is the title alone, or title plus body', () => {
     expect(cardChatPrompt({ body: null, title: ' Ship it ' })).toBe('Ship it')
     expect(cardChatPrompt({ body: '  details  ', title: 'Ship it' })).toBe('Ship it\n\ndetails')
+  })
+})
+
+describe('groupOverview', () => {
+  const o = (id: string, direction: string, status: string, assignee: null | string = null) => ({
+    ...card(id, status, { assignee }),
+    direction
+  })
+
+  it('separates what waits on me, what agents carry and what is stuck, across directions', () => {
+    const groups = groupOverview([
+      o('a', 'acme', 'todo'),
+      o('b', 'home', 'ready', 'home'),
+      o('c', 'acme', 'blocked', 'acme'),
+      o('d', 'home', 'blocked'),
+      o('e', 'acme', 'running', 'acme')
+    ])
+
+    expect(groups.mine.map(c => c.id)).toEqual(['a'])
+    expect(groups.agents.map(c => c.id)).toEqual(['b', 'e'])
+    // Blocked cards are stuck whoever they are for, and not double-counted.
+    expect(groups.stuck.map(c => c.id)).toEqual(['c', 'd'])
+  })
+
+  it('never lists finished or archived cards', () => {
+    const groups = groupOverview([o('a', 'acme', 'done'), o('b', 'acme', 'archived'), o('c', 'acme', 'todo')])
+
+    expect([...groups.mine, ...groups.agents, ...groups.stuck].map(c => c.id)).toEqual(['c'])
   })
 })

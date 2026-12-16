@@ -1,9 +1,8 @@
 import { useStore } from '@nanostores/react'
 import { type FormEvent, type KeyboardEvent, useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 
-import { requestComposerFocus, requestComposerInsert } from '@/app/chat/composer/focus'
-import { sessionRoute } from '@/app/routes'
+import { DIRECTIONS_ROUTE } from '@/app/routes'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { cardIsDone, type CardOwner, cardOwner, type DirectionCard } from '@/lib/direction-cards'
@@ -12,7 +11,6 @@ import { cn } from '@/lib/utils'
 import {
   $direction,
   $showCompleted,
-  beginCardChat,
   createCard,
   deleteCard,
   loadDirection,
@@ -24,6 +22,7 @@ import {
 import { $activeGatewayProfile, $newChatProfile, normalizeProfileKey } from '@/store/profile'
 
 import { Intro, type IntroProps } from './intro'
+import { openCardChat } from './open-card-chat'
 
 /**
  * The new-chat start screen: the cards of the current direction (profile).
@@ -35,6 +34,7 @@ export function DirectionBoard({ intro }: { intro?: IntroProps }) {
   const { t } = useI18n()
   const copy = t.direction
   const navigate = useNavigate()
+  const { pathname } = useLocation()
   const newChatProfile = useStore($newChatProfile)
   const gatewayProfile = useStore($activeGatewayProfile)
   const state = useStore($direction)
@@ -75,24 +75,16 @@ export function DirectionBoard({ intro }: { intro?: IntroProps }) {
     void createCard(profile, text, owner)
   }
 
-  const openChat = (card: DirectionCard) => {
-    if (card.chat_session_id) {
-      navigate(sessionRoute(card.chat_session_id))
-
-      return
-    }
-
-    // First time: new chat in this direction's profile, started from the card.
-    // The composer is prefilled (not auto-sent) so the user can adjust it; the
-    // session is bound to the card when it is created.
-    $newChatProfile.set(profile)
-    requestComposerInsert(beginCardChat(profile, card), { mode: 'block' })
-    requestComposerFocus()
-  }
+  const openChat = (card: DirectionCard) => openCardChat(card, profile, { navigate, pathname })
 
   return (
     <div className="flex w-full max-w-xl flex-col gap-3 px-4">
-      <h2 className="text-sm font-semibold tracking-wide text-(--ui-text-secondary) uppercase">{profile}</h2>
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-semibold tracking-wide text-(--ui-text-secondary) uppercase">{profile}</h2>
+        <Button onClick={() => navigate(DIRECTIONS_ROUTE)} size="xs" variant="text">
+          {copy.allDirections}
+        </Button>
+      </div>
 
       <form className="flex items-center gap-2" onSubmit={submit}>
         <OwnerChip onToggle={() => setOwner(owner === 'me' ? 'agent' : 'me')} owner={owner} />

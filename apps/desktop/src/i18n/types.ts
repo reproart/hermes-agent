@@ -1531,8 +1531,19 @@ export interface Translations {
     }
   }
 
+  directions: {
+    agents: string
+    empty: string
+    loadFailed: string
+    mine: string
+    openDirection: string
+    refresh: string
+    stuck: string
+    title: string
+  }
   direction: {
     add: string
+    allDirections: string
     actionFailed: string
     confirmDelete: string
     delete: string

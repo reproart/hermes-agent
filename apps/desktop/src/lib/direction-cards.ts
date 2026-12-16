@@ -70,3 +70,30 @@ export function cardChatPrompt(card: Pick<DirectionCard, 'body' | 'title'>): str
 
   return body ? `${title}\n\n${body}` : title
 }
+
+export interface OverviewCard extends DirectionCard {
+  /** Board slug (= profile name) the card lives on. */
+  direction: string
+}
+
+export interface Overview {
+  /** Cards with an agent on them that are moving (or waiting for it to pick them up). */
+  agents: OverviewCard[]
+  /** Open cards for the user that are not stuck. */
+  mine: OverviewCard[]
+  /** Blocked cards, whoever they are for: these need a decision. */
+  stuck: OverviewCard[]
+}
+
+/** Split the open cards of every direction into what the overview shows. Finished and archived cards never appear. */
+export function groupOverview(cards: readonly OverviewCard[]): Overview {
+  const open = cards.filter(card => !cardIsDone(card) && card.status !== 'archived')
+  const stuck = open.filter(card => card.status === 'blocked')
+  const rest = open.filter(card => card.status !== 'blocked')
+
+  return {
+    agents: rest.filter(card => cardOwner(card) === 'agent'),
+    mine: rest.filter(card => cardOwner(card) === 'me'),
+    stuck
+  }
+}

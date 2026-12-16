@@ -2071,8 +2071,19 @@ export const zh: Translations = {
     }
   },
 
+  directions: {
+    agents: '智能体处理中',
+    empty: '目前没有未完成事项。可在各方向的起始页添加。',
+    loadFailed: '无法加载看板。',
+    mine: '等待我处理',
+    openDirection: '打开方向',
+    refresh: '刷新',
+    stuck: '卡住',
+    title: '方向'
+  },
   direction: {
     add: '添加',
+    allDirections: '所有方向',
     actionFailed: '操作失败：',
     confirmDelete: '确认删除？',
     delete: '删除',

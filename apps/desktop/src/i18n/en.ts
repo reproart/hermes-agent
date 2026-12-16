@@ -1893,8 +1893,19 @@ export const en: Translations = {
     }
   },
 
+  directions: {
+    agents: 'With agents',
+    empty: 'Nothing open anywhere. Add items on a direction’s start screen.',
+    loadFailed: 'Could not load the boards.',
+    mine: 'Waiting on me',
+    openDirection: 'Open direction',
+    refresh: 'Refresh',
+    stuck: 'Stuck',
+    title: 'Directions'
+  },
   direction: {
     add: 'Add',
+    allDirections: 'All directions',
     actionFailed: 'That did not work:',
     confirmDelete: 'Delete?',
     delete: 'Delete',

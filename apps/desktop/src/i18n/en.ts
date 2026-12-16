@@ -1906,7 +1906,8 @@ export const en: Translations = {
   },
   directionNotes: {
     changeFolder: 'Change',
-    clearTags: 'Clear',
+    clearFilter: 'Clear the filter',
+    filterByTag: 'Filter by tag',
     closePreview: 'Close preview',
     previewFailed: 'Could not read the note.',
     previewLoading: 'Loading…',

@@ -1543,7 +1543,8 @@ export interface Translations {
   }
   directionNotes: {
     changeFolder: string
-    clearTags: string
+    clearFilter: string
+    filterByTag: string
     closePreview: string
     previewFailed: string
     previewLoading: string

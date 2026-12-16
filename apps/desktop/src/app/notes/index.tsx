@@ -18,6 +18,8 @@ import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
 import { PageSearchShell } from '../page-search-shell'
 import type { SetStatusbarItemGroup } from '../shell/statusbar-controls'
 
+import { NotesTagFilter } from './tag-filter'
+
 const dateFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
 /** Folder path for display: home-relative when possible. */
@@ -53,14 +55,7 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
 
   const visible = useMemo(() => filterNotes(state.notes, query, chipTags), [chipTags, query, state.notes])
 
-  // Chips offer the tags of the notes that match the text search, so picking one never
-  // leads to an empty list; selected chips stay listed even when their count drops to 0.
-  const tags = useMemo(() => {
-    const counts = tagCounts(filterNotes(state.notes, query))
-    const known = new Set(counts.map(entry => entry.tag))
-
-    return [...counts, ...chipTags.filter(tag => !known.has(tag)).map(tag => ({ count: 0, tag }))]
-  }, [chipTags, query, state.notes])
+  const tags = useMemo(() => tagCounts(state.notes), [state.notes])
 
   const toggleTag = (tag: string) =>
     setChipTags(current => (current.includes(tag) ? current.filter(item => item !== tag) : [...current, tag]))
@@ -85,17 +80,20 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
       searchHidden={!dir || state.notes.length === 0}
       searchPlaceholder={copy.search}
       searchTrailingAction={
-        <Button
-          aria-label={copy.refresh}
-          className="text-(--ui-text-tertiary) hover:bg-transparent hover:text-foreground"
-          onClick={() => void loadNotes(profile)}
-          size="icon-xs"
-          title={copy.refresh}
-          type="button"
-          variant="ghost"
-        >
-          <Codicon name="refresh" size="0.875rem" spinning={state.status === 'loading'} />
-        </Button>
+        <>
+          <NotesTagFilter counts={tags} onClear={() => setChipTags([])} onToggle={toggleTag} selected={chipTags} />
+          <Button
+            aria-label={copy.refresh}
+            className="text-(--ui-text-tertiary) hover:bg-transparent hover:text-foreground"
+            onClick={() => void loadNotes(profile)}
+            size="icon-xs"
+            title={copy.refresh}
+            type="button"
+            variant="ghost"
+          >
+            <Codicon name="refresh" size="0.875rem" spinning={state.status === 'loading'} />
+          </Button>
+        </>
       }
       searchValue={query}
       tabs={
@@ -147,33 +145,6 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
 
           {dir && state.notes.length > 0 && visible.length === 0 && (
             <p className="pt-6 text-sm text-(--ui-text-tertiary)">{copy.noMatches}</p>
-          )}
-
-          {dir && tags.length > 0 && (
-            <div className="flex max-h-24 flex-wrap items-center gap-1 overflow-y-auto px-1 pt-2 pb-1">
-              {tags.map(({ count, tag }) => (
-                <button
-                  aria-pressed={chipTags.includes(tag)}
-                  className={cn(
-                    'rounded-full px-2 py-0.5 text-[0.6875rem] transition-colors',
-                    chipTags.includes(tag)
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-(--ui-bg-quaternary) text-(--ui-text-secondary) hover:text-foreground'
-                  )}
-                  key={tag}
-                  onClick={() => toggleTag(tag)}
-                  type="button"
-                >
-                  #{tag}
-                  <span className="ml-1 opacity-60">{count}</span>
-                </button>
-              ))}
-              {chipTags.length > 0 && (
-                <Button onClick={() => setChipTags([])} size="xs" variant="text">
-                  {copy.clearTags}
-                </Button>
-              )}
-            </div>
           )}
 
           <ul className="flex flex-col pt-1">

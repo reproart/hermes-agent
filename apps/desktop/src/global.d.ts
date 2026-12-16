@@ -70,6 +70,11 @@ declare global {
       revealLogs: () => Promise<{ ok: boolean; path: string; error?: string }>
       getRecentLogs: () => Promise<{ path: string; lines: string[] }>
       readDir: (path: string) => Promise<HermesReadDirResult>
+      notes: {
+        list: (dir: string) => Promise<HermesNotesList>
+        open: (path: string, app?: 'default' | 'ia-writer') => Promise<{ app?: string; error?: string; ok: boolean }>
+        reveal: (path: string) => Promise<{ ok: boolean }>
+      }
       gitRoot?: (path: string) => Promise<string | null>
       // Resolve git-worktree identity for a batch of session cwds, reading git's
       // on-disk metadata locally. Returns null per cwd that isn't inside a
@@ -479,6 +484,19 @@ export interface HermesPreviewFileChanged {
   id: string
   path: string
   url: string
+}
+
+export interface HermesNoteFile {
+  mtimeMs: number
+  name: string
+  path: string
+  size: number
+}
+
+export interface HermesNotesList {
+  error?: string
+  notes: HermesNoteFile[]
+  truncated: boolean
 }
 
 export interface HermesSelectPathsOptions {

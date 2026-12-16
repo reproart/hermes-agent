@@ -10,6 +10,7 @@ import { embeddedImageUrls, textWithoutEmbeddedImages } from '@/lib/embedded-ima
 import { setSessionYolo } from '@/lib/yolo-session'
 import { clearQueuedPrompts } from '@/store/composer-queue'
 import { linkPendingCardChat } from '@/store/direction'
+import { directionNotesDir } from '@/store/direction-notes'
 import { $pinnedSessionIds } from '@/store/layout'
 import { clearNotifications, notify, notifyError } from '@/store/notifications'
 import { requestDesktopOnboarding } from '@/store/onboarding'
@@ -449,7 +450,13 @@ export function useSessionActions({
         // a backend resolves its own launch profile to None (_profile_home).
         const newChatProfile = $newChatProfile.get() ?? normalizeProfileKey($activeGatewayProfile.get())
         await ensureGatewayProfile(newChatProfile)
-        const cwd = $currentCwd.get().trim() || workspaceCwdForNewSession()
+        // A direction with a notes folder starts its chats there — unless the
+        // user picked a folder for this draft themselves (it differs from the
+        // plain default).
+        const defaultCwd = workspaceCwdForNewSession()
+        const pickedCwd = $currentCwd.get().trim()
+        const notesDir = directionNotesDir(newChatProfile)
+        const cwd = notesDir && (!pickedCwd || pickedCwd === defaultCwd) ? notesDir : pickedCwd || defaultCwd
         // The composer's model/effort/fast is sticky UI state ($currentModel,
         // $currentProvider, $currentReasoningEffort, $currentFastMode). Ship it
         // with every session.create so the new chat opens on whatever the picker

@@ -1541,6 +1541,24 @@ export interface Translations {
     stuck: string
     title: string
   }
+  directionNotes: {
+    changeFolder: string
+    chooseFailed: string
+    chooseFolder: string
+    chooseTitle: string
+    empty: string
+    hint: string
+    loadFailed: string
+    openFailed: string
+    openInWriter: string
+    refresh: string
+    removeFolder: string
+    reveal: string
+    showAll: (count: number) => string
+    showFewer: string
+    title: string
+    truncated: string
+  }
   direction: {
     add: string
     whyStuck: string

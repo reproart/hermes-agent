@@ -42,6 +42,7 @@ const { fetchMarketplaceThemes, searchMarketplaceThemes } = require('./vscode-ma
 const { buildDesktopBackendEnv, normalizeHermesHomeRoot } = require('./backend-env.cjs')
 const { readWindowsUserEnvVar } = require('./windows-user-env.cjs')
 const { readDirForIpc } = require('./fs-read-dir.cjs')
+const { listNotesForIpc, openNoteForIpc, revealNoteForIpc } = require('./notes-files.cjs')
 const { gitRootForIpc } = require('./git-root.cjs')
 const { worktreesForIpc } = require('./git-worktrees.cjs')
 const { OFFICIAL_REPO_HTTPS_URL, isCommitSha, isOfficialSshRemote, trackingRefspec } = require('./update-remote.cjs')
@@ -6052,6 +6053,14 @@ function disposeTerminalSession(id) {
 }
 
 ipcMain.handle('hermes:fs:readDir', async (_event, dirPath) => readDirForIpc(dirPath))
+
+ipcMain.handle('hermes:notes:list', async (_event, dirPath) => listNotesForIpc(dirPath))
+
+ipcMain.handle('hermes:notes:open', async (_event, filePath, app) =>
+  openNoteForIpc(filePath, { app, execFile: require('node:child_process').execFile, shell })
+)
+
+ipcMain.handle('hermes:notes:reveal', async (_event, filePath) => revealNoteForIpc(filePath, { shell }))
 
 ipcMain.handle('hermes:fs:gitRoot', async (_event, startPath) => gitRootForIpc(startPath))
 

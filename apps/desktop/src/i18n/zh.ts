@@ -2081,6 +2081,24 @@ export const zh: Translations = {
     stuck: '卡住',
     title: '方向'
   },
+  directionNotes: {
+    changeFolder: '更改',
+    chooseFailed: '无法设置笔记文件夹',
+    chooseFolder: '选择笔记文件夹…',
+    chooseTitle: '选择此方向的笔记文件夹',
+    empty: '这里还没有笔记。让智能体写一篇，或在编辑器中添加文件。',
+    hint: '一个包含文本或 Markdown 文件的文件夹（例如 iA Writer 资料库中的某个文件夹）。此方向的对话会在该文件夹中开始。',
+    loadFailed: '无法读取该文件夹。',
+    openFailed: '无法打开笔记',
+    openInWriter: 'iA Writer',
+    refresh: '刷新笔记',
+    removeFolder: '移除',
+    reveal: '在访达中显示',
+    showAll: (count: number) => `显示全部 (${count})`,
+    showFewer: '收起',
+    title: '笔记',
+    truncated: '仅显示最新的笔记。'
+  },
   direction: {
     add: '添加',
     whyStuck: '卡住的原因',

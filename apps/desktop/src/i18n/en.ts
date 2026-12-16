@@ -1903,6 +1903,24 @@ export const en: Translations = {
     stuck: 'Stuck',
     title: 'Directions'
   },
+  directionNotes: {
+    changeFolder: 'Change',
+    chooseFailed: 'Could not set the notes folder',
+    chooseFolder: 'Choose notes folder…',
+    chooseTitle: 'Choose this direction’s notes folder',
+    empty: 'No notes here yet. Ask the agent to write one, or add files in your editor.',
+    hint: 'A folder of text or markdown files (for example one inside your iA Writer library). Chats in this direction start there.',
+    loadFailed: 'Could not read the folder.',
+    openFailed: 'Could not open the note',
+    openInWriter: 'iA Writer',
+    refresh: 'Refresh notes',
+    removeFolder: 'Remove',
+    reveal: 'Reveal',
+    showAll: (count: number) => `Show all (${count})`,
+    showFewer: 'Show fewer',
+    title: 'Notes',
+    truncated: 'Showing the newest notes only.'
+  },
   direction: {
     add: 'Add',
     whyStuck: 'Why it is stuck',

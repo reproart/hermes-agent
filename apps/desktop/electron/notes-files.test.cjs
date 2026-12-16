@@ -1,0 +1,118 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const test = require('node:test')
+
+const { isNoteName, listNotesForIpc, openNoteForIpc, revealNoteForIpc } = require('./notes-files.cjs')
+
+function notesDir() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-notes-test-'))
+  const write = (name, body = 'x', mtime) => {
+    const p = path.join(dir, name)
+    fs.writeFileSync(p, body)
+    if (mtime) fs.utimesSync(p, mtime, mtime)
+    return p
+  }
+
+  return { dir, write, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) }
+}
+
+test('isNoteName accepts text/markdown notes only, never dotfiles', () => {
+  for (const ok of ['a.md', '#ai думанье.txt', 'B.MARKDOWN', 'c.mdx', 'd.text']) assert.equal(isNoteName(ok), true, ok)
+  for (const bad of ['a.backup', '.hidden.md', 'a.txt.backup', 'script.sh', 'app.app', 'noext', 'a.pdf']) {
+    assert.equal(isNoteName(bad), false, bad)
+  }
+})
+
+test('listNotes returns regular note files newest first, ignoring everything else', async () => {
+  const t = notesDir()
+
+  try {
+    t.write('old.md', 'a', new Date('2020-01-01'))
+    t.write('new.txt', 'bb', new Date('2026-01-01'))
+    t.write('#ai.txt.backup')
+    t.write('.hidden.md')
+    t.write('image.png')
+    fs.mkdirSync(path.join(t.dir, 'sub.md')) // a directory named like a note
+
+    const { notes, truncated, error } = await listNotesForIpc(t.dir)
+
+    assert.equal(error, undefined)
+    assert.equal(truncated, false)
+    assert.deepEqual(notes.map(n => n.name), ['new.txt', 'old.md'])
+    assert.equal(notes[0].size, 2)
+    assert.equal(notes[0].path, path.join(fs.realpathSync(t.dir), 'new.txt'))
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('listNotes caps the list and says so; a missing folder is an error, not a throw', async () => {
+  const t = notesDir()
+
+  try {
+    for (let i = 0; i < 5; i++) t.write(`n${i}.md`)
+
+    const capped = await listNotesForIpc(t.dir, { limit: 3 })
+
+    assert.equal(capped.notes.length, 3)
+    assert.equal(capped.truncated, true)
+
+    const missing = await listNotesForIpc(path.join(t.dir, 'nope'))
+
+    assert.deepEqual(missing.notes, [])
+    assert.ok(missing.error)
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('open: iA Writer first, default app as the fallback, and only for note files', async () => {
+  const t = notesDir()
+
+  try {
+    const note = t.write('a.md')
+    const exe = t.write('run.sh')
+    const calls = []
+    const shell = { openPath: async p => (calls.push(['openPath', p]), ''), showItemInFolder: p => calls.push(['reveal', p]) }
+    const ok = (_cmd, _args, cb) => cb(null)
+    const fail = (_cmd, _args, cb) => cb(new Error('no such app'))
+
+    const viaApp = await openNoteForIpc(note, { app: 'ia-writer', execFile: ok, platform: 'darwin', shell })
+    assert.deepEqual(viaApp, { ok: true, app: 'ia-writer' })
+    assert.equal(calls.length, 0, 'default app not used when iA Writer opened it')
+
+    const fellBack = await openNoteForIpc(note, { app: 'ia-writer', execFile: fail, platform: 'darwin', shell })
+    assert.deepEqual(fellBack, { ok: true, app: 'default' })
+    assert.equal(calls[0][0], 'openPath')
+
+    // Explicit app is macOS-only; elsewhere it is simply the default app.
+    assert.deepEqual(await openNoteForIpc(note, { app: 'ia-writer', execFile: ok, platform: 'win32', shell }), {
+      ok: true,
+      app: 'default'
+    })
+
+    // Never launches non-note files.
+    await assert.rejects(openNoteForIpc(exe, { shell }), /Only note files/)
+    await assert.rejects(revealNoteForIpc(exe, { shell }), /Only note files/)
+
+    await revealNoteForIpc(note, { shell })
+    assert.equal(calls.at(-1)[0], 'reveal')
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('open reports the OS error instead of claiming success', async () => {
+  const t = notesDir()
+
+  try {
+    const note = t.write('a.txt')
+    const shell = { openPath: async () => 'No application knows how to open it' }
+
+    assert.deepEqual(await openNoteForIpc(note, { shell }), { ok: false, error: 'No application knows how to open it' })
+  } finally {
+    t.cleanup()
+  }
+})

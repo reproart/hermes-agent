@@ -1,0 +1,117 @@
+import { atom } from 'nanostores'
+
+import type { HermesNoteFile } from '@/global'
+import { directionBoardSlug } from '@/lib/direction-cards'
+
+/**
+ * A direction's notes folder: a plain folder of text/markdown files, typically a
+ * folder inside an iA Writer library (iCloud). The path lives on THIS machine
+ * (the same iCloud folder sits at a different path on another Mac), so it is a
+ * per-device setting, not part of the shared board. Nothing is ever created in
+ * the folder by the app.
+ */
+
+const KEY = 'hermes:direction:notes-dirs:v1'
+
+function readDirs(): Record<string, string> {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(KEY) || '{}')
+
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+export const $notesDirs = atom<Record<string, string>>(readDirs())
+
+export const directionNotesDir = (profile: null | string | undefined): null | string =>
+  $notesDirs.get()[directionBoardSlug(profile)] || null
+
+export function setDirectionNotesDir(profile: string, dir: null | string) {
+  const next = { ...$notesDirs.get() }
+  const key = directionBoardSlug(profile)
+
+  if (dir) {
+    next[key] = dir
+  } else {
+    delete next[key]
+  }
+
+  $notesDirs.set(next)
+
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(next))
+  } catch {
+    // Not persisted; still applies for this run.
+  }
+}
+
+export interface NotesState {
+  dir: null | string
+  error: null | string
+  notes: HermesNoteFile[]
+  status: 'error' | 'idle' | 'loading' | 'ready'
+  truncated: boolean
+}
+
+export const $notes = atom<NotesState>({ dir: null, error: null, notes: [], status: 'idle', truncated: false })
+
+let loadToken = 0
+
+/** List the direction's notes folder (a no-op state when none is set). */
+export async function loadNotes(profile: string) {
+  const dir = directionNotesDir(profile)
+  const token = ++loadToken
+
+  if (!dir) {
+    $notes.set({ dir: null, error: null, notes: [], status: 'idle', truncated: false })
+
+    return
+  }
+
+  const previous = $notes.get()
+
+  $notes.set({
+    ...previous,
+    dir,
+    error: null,
+    status: previous.dir === dir && previous.status === 'ready' ? 'ready' : 'loading'
+  })
+
+  try {
+    const result = await window.hermesDesktop.notes.list(dir)
+
+    if (token === loadToken) {
+      $notes.set(
+        result.error
+          ? { dir, error: result.error, notes: [], status: 'error', truncated: false }
+          : { dir, error: null, notes: result.notes, status: 'ready', truncated: result.truncated }
+      )
+    }
+  } catch (err) {
+    if (token === loadToken) {
+      $notes.set({
+        dir,
+        error: err instanceof Error ? err.message : String(err),
+        notes: [],
+        status: 'error',
+        truncated: false
+      })
+    }
+  }
+}
+
+/** Ask the user for the folder (their own choice: the app never creates one). Returns whether one was picked. */
+export async function chooseNotesFolder(profile: string, title: string): Promise<boolean> {
+  const [picked] = await window.hermesDesktop.selectPaths({ directories: true, title })
+
+  if (!picked) {
+    return false
+  }
+
+  setDirectionNotesDir(profile, picked)
+  await loadNotes(profile)
+
+  return true
+}

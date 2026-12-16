@@ -1,0 +1,7 @@
+name: semantic-search
+version: 1.0.0
+description: "Search a folder of notes by meaning (potion-multilingual-128M embeddings + BM25, runs locally). Adds the semantic_search tool once the model is installed with `hermes semantic install`."
+author: Hermes Agent
+kind: backend
+provides_tools:
+  - semantic_search

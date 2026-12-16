@@ -36,6 +36,7 @@ On macOS the first access to iCloud Drive may prompt for permission (System Sett
 
 - List notes: `search_files` with `target='files'` and the library path; newest first is not guaranteed, so check modification times with `terminal` (`ls -lt`) when recency matters.
 - Search text: `search_files` over the library path.
+- Search by meaning ("notes about X", any language): `semantic_search` with `path` set to the library or direction folder. It exists only after the user ran `hermes semantic install`; without it, fall back to `search_files`.
 - Read: `read_file` on the absolute path.
 - Create: `write_file` with a `.md` name that matches the title. Check the name is free first.
 - Append: `patch` or read-then-`write_file`; never truncate a note you did not read.

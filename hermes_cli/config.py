@@ -2009,6 +2009,14 @@ DEFAULT_CONFIG = {
         "write_approval": False,
     },
 
+    # Semantic search over notes (plugins/semantic_search). The local embedding
+    # model is a download cache shared by all profiles; leave model_dir empty to
+    # use <default HERMES_HOME>/models/potion-multilingual-128M. Install it with
+    # `hermes semantic install` — the semantic_search tool appears only then.
+    "semantic_search": {
+        "model_dir": "",
+    },
+
     # Curator — background skill maintenance.
     #
     # Periodically reviews AGENT-CREATED skills (never bundled or

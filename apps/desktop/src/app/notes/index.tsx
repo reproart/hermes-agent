@@ -114,7 +114,7 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
       <div
         className={cn(
           'grid h-full min-h-0',
-          selected ? 'grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)]' : 'grid-cols-1'
+          selected ? 'grid-cols-[minmax(13rem,17rem)_minmax(0,1fr)]' : 'grid-cols-1'
         )}
       >
         <div className="min-h-0 overflow-y-auto px-3 pb-6">

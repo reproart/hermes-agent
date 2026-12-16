@@ -196,9 +196,11 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
   )
 }
 
-const isMarkdown = (name: string) => /\.(md|markdown|mdx)$/i.test(name)
-
-/** Inline preview of one note: markdown rendered, plain text kept as written. */
+/**
+ * Inline preview of one note, always rendered as markdown: iA Writer saves
+ * Markdown under a `.txt` name by default, so the extension says nothing about
+ * the content (and plain text renders fine as markdown).
+ */
 function NotePreview({
   act,
   file,
@@ -270,12 +272,7 @@ function NotePreview({
         {!state.error && state.text === undefined && (
           <p className="text-sm text-(--ui-text-tertiary)">{copy.previewLoading}</p>
         )}
-        {state.text !== undefined &&
-          (isMarkdown(file.name) ? (
-            <CompactMarkdown className="text-sm text-foreground" text={state.text} />
-          ) : (
-            <pre className="font-sans text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere">{state.text}</pre>
-          ))}
+        {state.text !== undefined && <CompactMarkdown className="text-sm text-foreground" text={state.text} />}
         {state.truncated && <p className="pt-3 text-xs text-(--ui-text-tertiary)">{copy.previewTruncated}</p>}
       </div>
     </aside>

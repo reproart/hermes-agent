@@ -1895,6 +1895,13 @@ export const en: Translations = {
 
   direction: {
     add: 'Add',
+    actionFailed: 'That did not work:',
+    confirmDelete: 'Delete?',
+    delete: 'Delete',
+    editHint: 'Double-click to edit',
+    hideCompleted: (count: number) => `Hide completed (${count})`,
+    markOpen: 'Mark not done',
+    showCompleted: (count: number) => `Show completed (${count})`,
     agent: 'Agent',
     empty: 'Nothing here yet. Add the first item for this direction.',
     loadFailed: 'Could not load this direction’s board.',

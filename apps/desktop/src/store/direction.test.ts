@@ -7,8 +7,11 @@ import {
   $pendingCardChat,
   beginCardChat,
   createCard,
+  deleteCard,
   linkPendingCardChat,
   loadDirection,
+  renameCard,
+  setCardDone,
   setCardOwner
 } from './direction'
 
@@ -38,7 +41,7 @@ beforeEach(() => {
 const calls = () => api.mock.calls.map(([req]) => `${req.method ?? 'GET'} ${req.path}`)
 
 describe('loadDirection', () => {
-  it('reads the board named after the profile and lists its open cards', async () => {
+  it('reads the board named after the profile and lists open cards, then finished ones', async () => {
     api.mockImplementation(async ({ path }: { path: string }) =>
       path.includes('/board?')
         ? {
@@ -54,10 +57,24 @@ describe('loadDirection', () => {
 
     expect(calls()).toContain('GET /api/plugins/kanban/board?board=acme')
     expect($direction.get().status).toBe('ready')
-    expect($direction.get().cards.map(c => c.id)).toEqual(['t1'])
+    expect($direction.get().cards.map(c => c.id)).toEqual(['t1', 'd'])
   })
 
-  it('falls into the error state (so the start screen can show the plain intro)', async () => {
+  it('never blanks a list that is already shown when a refresh fails', async () => {
+    api.mockImplementation(async ({ path }: { path: string }) =>
+      path.includes('/board?') ? { columns: [{ name: 'todo', tasks: [card(), card({ id: 't2' })] }] } : {}
+    )
+    await loadDirection('acme')
+
+    api.mockRejectedValue(new Error('boom'))
+    await loadDirection('acme')
+
+    expect($direction.get().status).toBe('ready')
+    expect($direction.get().error).toBe('boom')
+    expect($direction.get().cards.map(c => c.id)).toEqual(['t1', 't2'])
+  })
+
+  it('falls into the error state when nothing was ever loaded (so the start screen shows the plain intro)', async () => {
     api.mockRejectedValue(new Error('no kanban here'))
 
     await loadDirection('acme')
@@ -98,8 +115,8 @@ describe('one chat per card', () => {
   it('prefills the card text and binds the session created next to that card, once', async () => {
     expect(beginCardChat('acme', card({ body: 'details' }))).toBe('Write the plan\n\ndetails')
 
-    await linkPendingCardChat('stored-1')
-    await linkPendingCardChat('stored-2')
+    await linkPendingCardChat('stored-1', 'Write the plan\n\ndetails')
+    await linkPendingCardChat('stored-2', 'Write the plan\n\ndetails')
 
     const links = api.mock.calls.map(([req]) => req).filter(req => req.method === 'PATCH')
 
@@ -109,9 +126,73 @@ describe('one chat per card', () => {
     expect($pendingCardChat.get()).toBeNull()
   })
 
+  it('does not bind an unrelated chat when the prefilled card text was replaced', async () => {
+    beginCardChat('acme', card())
+
+    await linkPendingCardChat('stored-1', 'something else entirely')
+
+    expect(api).not.toHaveBeenCalled()
+    expect($pendingCardChat.get()).toBeNull()
+  })
+
   it('does nothing when no card chat is pending', async () => {
     await linkPendingCardChat('stored-1')
 
     expect(api).not.toHaveBeenCalled()
+  })
+})
+
+describe('mutations keep every other card on screen', () => {
+  const twoCards = { columns: [{ name: 'ready', tasks: [card(), card({ id: 't2', title: 'second' })] }] }
+
+  beforeEach(async () => {
+    api.mockImplementation(async ({ path }: { path: string }) => (path.includes('/board?') ? twoCards : {}))
+    await loadDirection('acme')
+  })
+
+  it('checking one card marks only that card done', async () => {
+    const pending = setCardDone('acme', card(), true)
+
+    // Optimistic: visible before the server answers, and the other card is untouched.
+    expect($direction.get().cards.map(c => `${c.id}:${c.status}`)).toEqual(['t1:done', 't2:todo'])
+    await pending
+
+    const patch = api.mock.calls.map(([req]) => req).find(req => req.method === 'PATCH')
+
+    expect(patch.path).toBe('/api/plugins/kanban/tasks/t1?board=acme')
+    expect(patch.body).toEqual({ status: 'done' })
+  })
+
+  it('a failed request resyncs and reports the error without losing the list', async () => {
+    api.mockImplementation(async ({ method, path }: { method?: string; path: string }) => {
+      if (method === 'PATCH') {
+        throw new Error('conflict')
+      }
+
+      return path.includes('/board?') ? twoCards : {}
+    })
+
+    await setCardDone('acme', card(), true)
+
+    expect($direction.get().cards.map(c => c.id)).toEqual(['t1', 't2'])
+    expect($direction.get().cards[0].status).toBe('todo')
+    expect($direction.get().error).toBe('conflict')
+  })
+
+  it('unchecking reopens as todo; rename and delete hit the right endpoints', async () => {
+    await setCardDone('acme', card({ status: 'done' }), false)
+    await renameCard('acme', card(), '  renamed  ')
+    await renameCard('acme', card(), 'Write the plan')
+    await deleteCard('acme', card())
+
+    const calls = api.mock.calls.map(([req]) => req).filter(req => req.method === 'PATCH' || req.method === 'DELETE')
+
+    expect(calls.map(c => `${c.method} ${c.path}`)).toEqual([
+      'PATCH /api/plugins/kanban/tasks/t1?board=acme',
+      'PATCH /api/plugins/kanban/tasks/t1?board=acme',
+      'DELETE /api/plugins/kanban/tasks/t1?board=acme'
+    ])
+    expect(calls[0].body).toEqual({ status: 'todo' })
+    expect(calls[1].body).toEqual({ title: 'renamed' })
   })
 })

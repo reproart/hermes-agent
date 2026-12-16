@@ -31,7 +31,9 @@ export interface BoardColumn {
 // Most "alive" first, so what is running or waiting on the user floats up.
 const STATUS_ORDER = ['running', 'review', 'blocked', 'ready', 'todo', 'triage', 'scheduled'] as const
 
-const HIDDEN_STATUSES = new Set(['archived', 'done'])
+const DONE_STATUS = 'done'
+
+export const cardIsDone = (card: Pick<DirectionCard, 'status'>): boolean => card.status === DONE_STATUS
 
 export const cardOwner = (card: Pick<DirectionCard, 'assignee'>): CardOwner => (card.assignee?.trim() ? 'agent' : 'me')
 
@@ -39,20 +41,26 @@ export const cardOwner = (card: Pick<DirectionCard, 'assignee'>): CardOwner => (
 export const directionBoardSlug = (profile: null | string | undefined): string =>
   (profile ?? '').trim().toLowerCase() || 'default'
 
-/** Open (not done / archived) cards across all columns, most active first. */
-export function openCards(columns: readonly BoardColumn[]): DirectionCard[] {
+/**
+ * Cards of a board in display order: open work first (most active on top),
+ * then finished cards when `showDone` is set. Archived cards never show.
+ */
+export function boardCards(columns: readonly BoardColumn[], { showDone }: { showDone: boolean }): DirectionCard[] {
   const rank = (status: string) => {
     const i = (STATUS_ORDER as readonly string[]).indexOf(status)
 
     return i === -1 ? STATUS_ORDER.length : i
   }
 
-  return columns
-    .flatMap(column => column.tasks)
-    .filter(card => !HIDDEN_STATUSES.has(card.status))
+  const all = columns.flatMap(column => column.tasks).filter(card => card.status !== 'archived')
+
+  const open = all
+    .filter(card => !cardIsDone(card))
     .map((card, index) => ({ card, index }))
     .sort((a, b) => rank(a.card.status) - rank(b.card.status) || a.index - b.index)
     .map(({ card }) => card)
+
+  return showDone ? [...open, ...all.filter(cardIsDone)] : open
 }
 
 /** First message of a card's chat: the card itself, nothing added to the system prompt. */

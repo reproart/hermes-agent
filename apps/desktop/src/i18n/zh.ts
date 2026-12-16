@@ -2073,6 +2073,13 @@ export const zh: Translations = {
 
   direction: {
     add: '添加',
+    actionFailed: '操作失败：',
+    confirmDelete: '确认删除？',
+    delete: '删除',
+    editHint: '双击编辑',
+    hideCompleted: (count: number) => `隐藏已完成 (${count})`,
+    markOpen: '标记为未完成',
+    showCompleted: (count: number) => `显示已完成 (${count})`,
     agent: '智能体',
     empty: '这里还没有内容。添加这个方向的第一项吧。',
     loadFailed: '无法加载该方向的看板。',

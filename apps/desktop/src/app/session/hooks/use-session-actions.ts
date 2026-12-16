@@ -493,7 +493,7 @@ export function useSessionActions({
           upsertOptimisticSession(created, stored, null, preview?.trim() || null)
           navigate(sessionRoute(stored), { replace: true })
           // A chat started from a direction card is bound to that card (1:1).
-          void linkPendingCardChat(stored)
+          void linkPendingCardChat(stored, preview)
           // Other windows (e.g. the main window when this is the pop-out) can't
           // see this session until they re-pull the shared list.
           broadcastSessionsChanged()

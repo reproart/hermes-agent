@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  boardCards,
   type BoardColumn,
   cardChatPrompt,
+  cardIsDone,
   cardOwner,
   directionBoardSlug,
-  type DirectionCard,
-  openCards
+  type DirectionCard
 } from './direction-cards'
 
 const card = (id: string, status: string, patch: Partial<DirectionCard> = {}): DirectionCard => ({
@@ -38,28 +39,35 @@ describe('directionBoardSlug', () => {
   })
 })
 
-describe('openCards', () => {
+describe('boardCards', () => {
   const columns: BoardColumn[] = [
     { name: 'todo', tasks: [card('t1', 'todo'), card('t2', 'todo')] },
     { name: 'ready', tasks: [card('r1', 'ready')] },
     { name: 'running', tasks: [card('x1', 'running')] },
-    { name: 'done', tasks: [card('d1', 'done')] },
+    { name: 'done', tasks: [card('d1', 'done'), card('d2', 'done')] },
     { name: 'archived', tasks: [card('a1', 'archived')] }
   ]
 
-  it('drops finished and archived cards', () => {
-    const ids = openCards(columns).map(c => c.id)
-
-    expect(ids).not.toContain('d1')
-    expect(ids).not.toContain('a1')
+  it('shows finished cards by default-style listing, after the open ones', () => {
+    expect(boardCards(columns, { showDone: true }).map(c => c.id)).toEqual(['x1', 'r1', 't1', 't2', 'd1', 'd2'])
   })
 
-  it('floats active work up and keeps the board order within a status', () => {
-    expect(openCards(columns).map(c => c.id)).toEqual(['x1', 'r1', 't1', 't2'])
+  it('can hide finished cards, and always hides archived ones', () => {
+    const ids = boardCards(columns, { showDone: false }).map(c => c.id)
+
+    expect(ids).toEqual(['x1', 'r1', 't1', 't2'])
+    expect(boardCards(columns, { showDone: true }).map(c => c.id)).not.toContain('a1')
   })
 
   it('keeps unknown statuses instead of losing the card', () => {
-    expect(openCards([{ name: 'x', tasks: [card('u1', 'weird')] }]).map(c => c.id)).toEqual(['u1'])
+    expect(boardCards([{ name: 'x', tasks: [card('u1', 'weird')] }], { showDone: false }).map(c => c.id)).toEqual([
+      'u1'
+    ])
+  })
+
+  it('knows which cards are done', () => {
+    expect(cardIsDone({ status: 'done' })).toBe(true)
+    expect(cardIsDone({ status: 'ready' })).toBe(false)
   })
 })
 

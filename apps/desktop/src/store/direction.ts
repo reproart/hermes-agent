@@ -1,12 +1,13 @@
 import { atom } from 'nanostores'
 
 import {
+  boardCards,
   type BoardColumn,
   cardChatPrompt,
+  cardIsDone,
   type CardOwner,
   directionBoardSlug,
-  type DirectionCard,
-  openCards
+  type DirectionCard
 } from '@/lib/direction-cards'
 
 /**
@@ -14,12 +15,18 @@ import {
  * screen. Backed by the kanban plugin API; the board slug is the profile name.
  * The REST goes to the primary backend on purpose: kanban lives in the shared
  * Hermes root, so no per-profile backend has to be spawned just to list cards.
+ *
+ * Rule for every mutation: change the list locally first, then sync with the
+ * server, and never blank a list that is already on screen because a request
+ * failed — the failure is reported in `error` next to the intact list.
  */
 
 const KANBAN = '/api/plugins/kanban'
 
 export interface DirectionState {
+  /** All non-archived cards: open ones first (most active on top), finished after. */
   cards: DirectionCard[]
+  /** `status: 'error'` = nothing to show. `status: 'ready'` + error = a failed action/refresh on a list that is still shown. */
   error: null | string
   profile: string
   status: 'error' | 'idle' | 'loading' | 'ready'
@@ -28,11 +35,37 @@ export interface DirectionState {
 export const $direction = atom<DirectionState>({ cards: [], error: null, profile: '', status: 'idle' })
 
 /** Card whose chat is about to be created; bound to the session on first send. */
-export const $pendingCardChat = atom<null | { board: string; taskId: string }>(null)
+export const $pendingCardChat = atom<null | { board: string; taskId: string; title: string }>(null)
+
+const SHOW_COMPLETED_KEY = 'hermes:direction:show-completed'
+
+function readShowCompleted(): boolean {
+  try {
+    return window.localStorage.getItem(SHOW_COMPLETED_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
+
+/** Finished cards stay visible unless the user hides them. */
+export const $showCompleted = atom(readShowCompleted())
+
+export function setShowCompleted(show: boolean) {
+  $showCompleted.set(show)
+
+  try {
+    window.localStorage.setItem(SHOW_COMPLETED_KEY, show ? '1' : '0')
+  } catch {
+    // Not persisted; still applies for this run.
+  }
+}
 
 const api = <T>(path: string, method = 'GET', body?: unknown) => window.hermesDesktop.api<T>({ body, method, path })
 
 const boardQuery = (profile: string) => `board=${encodeURIComponent(directionBoardSlug(profile))}`
+const taskPath = (profile: string, id: string) => `${KANBAN}/tasks/${encodeURIComponent(id)}?${boardQuery(profile)}`
+
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
 const ensuredBoards = new Set<string>()
 
@@ -53,12 +86,14 @@ let loadToken = 0
 export async function loadDirection(profile: string) {
   const token = ++loadToken
   const previous = $direction.get()
+  const sameProfile = previous.profile === profile
+  const hasList = sameProfile && previous.status === 'ready'
 
   $direction.set({
-    cards: previous.profile === profile ? previous.cards : [],
+    cards: sameProfile ? previous.cards : [],
     error: null,
     profile,
-    status: previous.profile === profile && previous.status === 'ready' ? 'ready' : 'loading'
+    status: hasList ? 'ready' : 'loading'
   })
 
   try {
@@ -66,61 +101,122 @@ export async function loadDirection(profile: string) {
     const board = await api<{ columns: BoardColumn[] }>(`${KANBAN}/board?${boardQuery(profile)}`)
 
     if (token === loadToken) {
-      $direction.set({ cards: openCards(board.columns), error: null, profile, status: 'ready' })
+      $direction.set({ cards: boardCards(board.columns, { showDone: true }), error: null, profile, status: 'ready' })
     }
   } catch (err) {
-    if (token === loadToken) {
-      $direction.set({
-        cards: [],
-        error: err instanceof Error ? err.message : String(err),
-        profile,
-        status: 'error'
-      })
+    if (token !== loadToken) {
+      return
     }
+
+    // A list that is already on screen stays; only a cold failure shows the fallback.
+    $direction.set(
+      hasList
+        ? { ...$direction.get(), error: message(err), status: 'ready' }
+        : { cards: [], error: message(err), profile, status: 'error' }
+    )
   }
 }
 
 const refresh = () => loadDirection($direction.get().profile)
 
-export async function createCard(profile: string, title: string, owner: CardOwner) {
+function setCards(update: (cards: DirectionCard[]) => DirectionCard[]) {
+  const current = $direction.get()
+
+  $direction.set({ ...current, cards: update(current.cards) })
+}
+
+const patchCard = (id: string, patch: Partial<DirectionCard>) =>
+  setCards(cards => cards.map(card => (card.id === id ? { ...card, ...patch } : card)))
+
+/** Apply `optimistic` now, run the request, then resync; a failed request is reported without losing the list. */
+async function mutate(optimistic: () => void, request: () => Promise<unknown>) {
+  optimistic()
+
+  try {
+    await request()
+    await refresh()
+  } catch (err) {
+    // Resync so the list shows server truth, then surface what went wrong.
+    await refresh()
+    $direction.set({ ...$direction.get(), error: message(err) })
+  }
+}
+
+export function createCard(profile: string, title: string, owner: CardOwner) {
   const text = title.trim()
 
   if (!text) {
-    return
+    return Promise.resolve()
   }
 
-  await ensureBoard(profile)
-  await api(`${KANBAN}/tasks?${boardQuery(profile)}`, 'POST', {
-    // The direction's own profile is the agent that works on it.
-    ...(owner === 'agent' ? { assignee: directionBoardSlug(profile) } : {}),
-    title: text
-  })
-  await refresh()
+  return mutate(
+    () => undefined,
+    async () => {
+      await ensureBoard(profile)
+      await api(`${KANBAN}/tasks?${boardQuery(profile)}`, 'POST', {
+        // The direction's own profile is the agent that works on it.
+        ...(owner === 'agent' ? { assignee: directionBoardSlug(profile) } : {}),
+        title: text
+      })
+    }
+  )
 }
 
-export async function setCardOwner(profile: string, card: DirectionCard, owner: CardOwner) {
-  await api(`${KANBAN}/tasks/${encodeURIComponent(card.id)}?${boardQuery(profile)}`, 'PATCH', {
+export function setCardOwner(profile: string, card: DirectionCard, owner: CardOwner) {
+  const assignee = owner === 'agent' ? directionBoardSlug(profile) : null
+  const readyNow = owner === 'agent' && card.status !== 'ready' && !cardIsDone(card)
+
+  return mutate(
+    () => patchCard(card.id, { assignee, ...(readyNow ? { status: 'ready' } : {}) }),
     // An empty assignee unassigns: the card stays on the board, no worker runs it.
-    assignee: owner === 'agent' ? directionBoardSlug(profile) : '',
-    ...(owner === 'agent' && card.status !== 'ready' ? { status: 'ready' } : {})
-  })
-  await refresh()
+    () =>
+      api(taskPath(profile, card.id), 'PATCH', { assignee: assignee ?? '', ...(readyNow ? { status: 'ready' } : {}) })
+  )
 }
 
-export async function completeCard(profile: string, card: DirectionCard) {
-  await api(`${KANBAN}/tasks/${encodeURIComponent(card.id)}?${boardQuery(profile)}`, 'PATCH', { status: 'done' })
-  await refresh()
+/** Check/uncheck a card. Unchecking reopens it as `todo` (never straight to a running state). */
+export function setCardDone(profile: string, card: DirectionCard, done: boolean) {
+  const status = done ? 'done' : 'todo'
+
+  return mutate(
+    () => patchCard(card.id, { status }),
+    () => api(taskPath(profile, card.id), 'PATCH', { status })
+  )
+}
+
+export function renameCard(profile: string, card: DirectionCard, title: string) {
+  const text = title.trim()
+
+  if (!text || text === card.title) {
+    return Promise.resolve()
+  }
+
+  return mutate(
+    () => patchCard(card.id, { title: text }),
+    () => api(taskPath(profile, card.id), 'PATCH', { title: text })
+  )
+}
+
+export function deleteCard(profile: string, card: DirectionCard) {
+  return mutate(
+    () => setCards(cards => cards.filter(c => c.id !== card.id)),
+    () => api(taskPath(profile, card.id), 'DELETE')
+  )
 }
 
 /** What the composer should start with when a card's chat is opened for the first time. */
 export function beginCardChat(profile: string, card: DirectionCard): string {
-  $pendingCardChat.set({ board: directionBoardSlug(profile), taskId: card.id })
+  $pendingCardChat.set({ board: directionBoardSlug(profile), taskId: card.id, title: card.title.trim() })
 
   return cardChatPrompt(card)
 }
 
-/** Called once the new session has a stored id: pins it to the pending card. */
-export async function linkPendingCardChat(storedSessionId: string) {
+/**
+ * Called once the new session has a stored id: pins it to the pending card.
+ * Only when the first message still is the card (the user may have cleared the
+ * prefilled text and started something unrelated).
+ */
+export async function linkPendingCardChat(storedSessionId: string, firstMessage?: null | string) {
   const pending = $pendingCardChat.get()
 
   if (!pending) {
@@ -128,6 +224,10 @@ export async function linkPendingCardChat(storedSessionId: string) {
   }
 
   $pendingCardChat.set(null)
+
+  if (!(firstMessage ?? '').includes(pending.title)) {
+    return
+  }
 
   try {
     await api(

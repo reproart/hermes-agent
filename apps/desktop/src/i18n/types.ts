@@ -1533,6 +1533,13 @@ export interface Translations {
 
   direction: {
     add: string
+    actionFailed: string
+    confirmDelete: string
+    delete: string
+    editHint: string
+    hideCompleted: (count: number) => string
+    markOpen: string
+    showCompleted: (count: number) => string
     agent: string
     empty: string
     loadFailed: string

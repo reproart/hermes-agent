@@ -1543,6 +1543,7 @@ export interface Translations {
   }
   direction: {
     add: string
+    whyStuck: string
     attachFile: string
     openFile: string
     removeFile: string

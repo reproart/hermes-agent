@@ -52,6 +52,7 @@ import {
   loadDirection,
   moveCard,
   renameCard,
+  retryCard,
   setCardBody,
   setCardDone,
   setCardOwner,
@@ -118,7 +119,7 @@ export function DirectionBoard({ intro }: { intro?: IntroProps }) {
     void createCard(profile, text, owner)
   }
 
-  const openChat = (card: DirectionCard) => openCardChat(card, profile, { navigate, pathname })
+  const openChat = (card: DirectionCard) => void openCardChat(card, profile, { navigate, pathname })
 
   return (
     <div className="flex w-full max-w-xl flex-col gap-3 px-4">
@@ -312,7 +313,21 @@ function CardRow({
         )}
 
         {!done && card.status !== 'todo' && (
-          <span className="shrink-0 text-[0.6875rem] text-(--ui-text-tertiary)">{card.status}</span>
+          <span
+            className={cn(
+              'shrink-0 text-[0.6875rem]',
+              card.status === 'blocked' ? 'text-destructive' : 'text-(--ui-text-tertiary)'
+            )}
+            title={card.status === 'blocked' ? (card.last_failure_error ?? undefined) : undefined}
+          >
+            {card.status}
+          </span>
+        )}
+
+        {!done && card.status === 'blocked' && (
+          <Button onClick={() => void retryCard(profile, card)} size="xs" variant="text">
+            {copy.retry}
+          </Button>
         )}
 
         {!done && (
@@ -559,7 +574,7 @@ function CardDetailsPanel({ card, profile }: { card: DirectionCard; profile: str
 
   const reload = () =>
     loadCardDetails(profile, card.id).then(setDetails, () =>
-      setDetails({ attachments: [], comments: [], outcome: null })
+      setDetails({ attachments: [], comments: [], failure: null, outcome: null })
     )
 
   useEffect(() => {
@@ -605,6 +620,15 @@ function CardDetailsPanel({ card, profile }: { card: DirectionCard; profile: str
         placeholder={copy.descriptionPlaceholder}
         value={body}
       />
+
+      {details?.failure && card.status === 'blocked' && (
+        <div className="flex flex-col gap-1">
+          <span className="font-semibold text-destructive">{copy.whyStuck}</span>
+          <p className="max-h-32 overflow-y-auto rounded-md bg-destructive/10 px-2 py-1.5 text-sm whitespace-pre-wrap">
+            {details.failure}
+          </p>
+        </div>
+      )}
 
       {details?.outcome && (
         <div className="flex flex-col gap-1">

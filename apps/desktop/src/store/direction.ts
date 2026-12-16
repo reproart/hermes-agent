@@ -8,6 +8,7 @@ import {
   type CardOwner,
   directionBoardSlug,
   type DirectionCard,
+  isNotFoundError,
   movePriorities,
   reminderJobName,
   reminderPrompt,
@@ -381,6 +382,8 @@ export interface CardAttachment {
 export interface CardDetails {
   attachments: CardAttachment[]
   comments: CardComment[]
+  /** Why the card is stuck, when a worker failed on it. */
+  failure: null | string
   /** What the agent handed back, if it worked on the card: its summary, else the stored result. */
   outcome: null | string
 }
@@ -389,12 +392,13 @@ export async function loadCardDetails(profile: string, cardId: string): Promise<
   const res = await api<{
     attachments?: CardAttachment[]
     comments: CardComment[]
-    task: { latest_summary?: null | string; result?: null | string }
+    task: { last_failure_error?: null | string; latest_summary?: null | string; result?: null | string }
   }>(taskPath(profile, cardId))
 
   return {
     attachments: res.attachments ?? [],
     comments: res.comments,
+    failure: res.task.last_failure_error || null,
     outcome: res.task.latest_summary || res.task.result || null
   }
 }
@@ -436,4 +440,37 @@ export async function attachFilesToCard(profile: string, cardId: string): Promis
   }
 
   return paths.length
+}
+
+/**
+ * Whether a session still exists. Reads the profile's session list through the
+ * primary backend (no per-profile backend is started). Anything but a definite
+ * 404 counts as "still there": a flaky network must not unlink a live chat.
+ */
+export async function sessionExists(profile: string, sessionId: string): Promise<boolean> {
+  try {
+    await api(
+      `/api/sessions/${encodeURIComponent(sessionId)}?profile=${encodeURIComponent(directionBoardSlug(profile))}`
+    )
+
+    return true
+  } catch (err) {
+    return !isNotFoundError(err)
+  }
+}
+
+/** Forget the card's chat (e.g. the session was deleted) so it can start a fresh one. */
+export function unlinkCardChat(profile: string, card: DirectionCard) {
+  return mutate(
+    () => patchCard(card.id, { chat_session_id: null }),
+    () => api(taskPath(profile, card.id), 'PATCH', { chat_session_id: '' })
+  )
+}
+
+/** Put a stuck card back in the queue (the dispatcher picks it up again if it is the agent's). */
+export function retryCard(profile: string, card: DirectionCard) {
+  return mutate(
+    () => patchCard(card.id, { status: 'ready' }),
+    () => api(taskPath(profile, card.id), 'PATCH', { status: 'ready' })
+  )
 }

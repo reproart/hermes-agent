@@ -39,7 +39,7 @@ export function DirectionsView({ onClose }: { onClose: () => void }) {
 
   const open = (card: OverviewCard) => {
     onClose()
-    openCardChat(card, card.direction, { navigate, pathname })
+    void openCardChat(card, card.direction, { navigate, pathname })
   }
 
   const openDirection = (slug: string) => {

@@ -2083,6 +2083,7 @@ export const zh: Translations = {
   },
   direction: {
     add: '添加',
+    whyStuck: '卡住的原因',
     attachFile: '附加文件',
     openFile: '打开',
     removeFile: '移除文件',

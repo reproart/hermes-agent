@@ -1905,6 +1905,7 @@ export const en: Translations = {
   },
   direction: {
     add: 'Add',
+    whyStuck: 'Why it is stuck',
     attachFile: 'Attach file',
     openFile: 'Open',
     removeFile: 'Remove file',

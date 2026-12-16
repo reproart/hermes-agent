@@ -21,10 +21,13 @@ import {
   loadDirection,
   moveCard,
   renameCard,
+  retryCard,
+  sessionExists,
   setCardBody,
   setCardDone,
   setCardOwner,
-  setCardReminder
+  setCardReminder,
+  unlinkCardChat
 } from './direction'
 
 const card = (patch: Partial<DirectionCard> = {}): DirectionCard => ({
@@ -348,6 +351,7 @@ describe('board upkeep', () => {
     expect(await loadCardDetails('acme', 'a')).toEqual({
       attachments: [],
       comments: [{ author: 'agent', body: 'hi', created_at: 1, id: 1 }],
+      failure: null,
       outcome: 'did it'
     })
 
@@ -435,5 +439,65 @@ describe('drag and drop, comment edits and files', () => {
     await deleteCardAttachment('acme', 5)
 
     expect(sent().at(-1)).toMatchObject({ method: 'DELETE', path: '/api/plugins/kanban/attachments/5?board=acme' })
+  })
+})
+
+describe('stuck cards and dead chats', () => {
+  beforeEach(async () => {
+    api.mockImplementation(async ({ path }: { path: string }) =>
+      path.includes('/board?')
+        ? { columns: [{ name: 'blocked', tasks: [card({ chat_session_id: 'gone', status: 'blocked' })] }] }
+        : {}
+    )
+    await loadDirection('acme')
+  })
+
+  const sent = () => api.mock.calls.map(([req]) => req)
+
+  it('a session counts as gone only on a definite 404', async () => {
+    api.mockResolvedValueOnce({ id: 's1' })
+    expect(await sessionExists('acme', 's1')).toBe(true)
+
+    api.mockRejectedValueOnce(new Error('404: {"detail":"Session not found"}'))
+    expect(await sessionExists('acme', 's1')).toBe(false)
+
+    // A flaky backend must not unlink a live chat.
+    api.mockRejectedValueOnce(new Error('timeout after 15000ms'))
+    expect(await sessionExists('acme', 's1')).toBe(true)
+    api.mockRejectedValueOnce(new Error('500: boom'))
+    expect(await sessionExists('acme', 's1')).toBe(true)
+
+    // Read through the primary backend: the profile is a query param, never a routing key.
+    const read = sent().find(req => req.path.startsWith('/api/sessions/'))
+
+    expect(read.path).toBe('/api/sessions/s1?profile=acme')
+    expect(read).not.toHaveProperty('profile')
+  })
+
+  it('unlinking clears the chat on screen at once and on the board', async () => {
+    const pending = unlinkCardChat('acme', card({ chat_session_id: 'gone' }))
+
+    expect($direction.get().cards[0].chat_session_id).toBeNull()
+    await pending
+
+    expect(sent().find(req => req.method === 'PATCH').body).toEqual({ chat_session_id: '' })
+  })
+
+  it('retrying a stuck card puts it back in the queue', async () => {
+    const pending = retryCard('acme', card({ status: 'blocked' }))
+
+    expect($direction.get().cards[0].status).toBe('ready')
+    await pending
+
+    expect(sent().find(req => req.method === 'PATCH').body).toEqual({ status: 'ready' })
+  })
+
+  it('reads why a card is stuck', async () => {
+    api.mockResolvedValue({
+      comments: [],
+      task: { last_failure_error: 'worker crashed: no model', latest_summary: null }
+    })
+
+    expect((await loadCardDetails('acme', 't1')).failure).toBe('worker crashed: no model')
   })
 })

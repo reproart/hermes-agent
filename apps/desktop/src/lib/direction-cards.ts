@@ -20,6 +20,7 @@ export interface DirectionCard {
   id: string
   priority: number
   /** Cron job that will deliver this card's one-shot reminder, and when (epoch seconds). */
+  last_failure_error?: null | string
   reminder_at?: null | number
   reminder_job_id?: null | string
   status: string
@@ -201,3 +202,7 @@ export function parseReminderLocal(value: string, nowMs: number): null | number 
 
   return Number.isFinite(ms) && ms >= nowMs + MIN_LEAD_MS ? ms : null
 }
+
+/** The desktop's REST bridge rejects with `"<status>: <body>"`; a definite 404 is the only "it's gone" signal. */
+export const isNotFoundError = (err: unknown): boolean =>
+  /^404\b/.test(err instanceof Error ? err.message : String(err))

@@ -11,6 +11,7 @@ import {
   type DirectionCard,
   formatBytes,
   groupOverview,
+  isNotFoundError,
   movePriorities,
   parseReminderLocal,
   reminderJobName,
@@ -234,5 +235,15 @@ describe('formatBytes', () => {
     expect(formatBytes(512)).toBe('512 B')
     expect(formatBytes(2048)).toBe('2 KB')
     expect(formatBytes(5 * 1024 * 1024)).toBe('5.0 MB')
+  })
+})
+
+describe('isNotFoundError', () => {
+  it('is true only for a definite 404 from the REST bridge', () => {
+    expect(isNotFoundError(new Error('404: {"detail":"Session not found"}'))).toBe(true)
+    expect(isNotFoundError(new Error('500: boom'))).toBe(false)
+    expect(isNotFoundError(new Error('timeout after 15000ms'))).toBe(false)
+    expect(isNotFoundError(new Error('connect ECONNREFUSED 127.0.0.1:404'))).toBe(false)
+    expect(isNotFoundError('404: gone')).toBe(true)
   })
 })

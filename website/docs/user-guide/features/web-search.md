@@ -26,6 +26,7 @@ Both are configured through a single backend selection. Providers are chosen via
 | **Exa** | `EXA_API_KEY` | ✔ | ✔ | 1 000 searches/mo |
 | **Parallel** | `PARALLEL_API_KEY` | ✔ | ✔ | Paid |
 | **xAI (Grok)** | `XAI_API_KEY` or `hermes auth login xai-oauth` | ✔ | — | Paid (SuperGrok or per-token) |
+| **DeepSeek** | `DEEPSEEK_API_KEY` | ✔ | ✔ | Paid ($0.75 per 1 000 successful requests) |
 
 Brave Search, DDGS, and xAI are **search-only** — pair any of them with Firecrawl/Tavily/Exa/Parallel when you also need `web_extract`. DDGS uses the [`ddgs` Python package](https://pypi.org/project/ddgs/) under the hood; if it isn't already installed, run `pip install ddgs` (or let Hermes lazy-install it on first use). xAI runs Grok's server-side `web_search` tool on the Responses API — results are LLM-generated rather than index-backed, so titles, descriptions, and URL choice are all model output (see the [trust-model caveat](#xai-grok) below).
 
@@ -271,6 +272,23 @@ PARALLEL_API_KEY=your-parallel-key-here
 ```
 
 Get access at [parallel.ai](https://parallel.ai).
+
+---
+
+### DeepSeek {#deepseek}
+
+Uses DeepSeek's standalone [Search and Fetch APIs](https://api-docs.deepseek.com/guides/search) — `POST /v1/tools/search` for `web_search` and `POST /v1/tools/fetch` (one page per request, returned as Markdown) for `web_extract`. Billed per *successful* request, not per token; failed requests and empty searches are free.
+
+It reuses the same `DEEPSEEK_API_KEY` as the DeepSeek model provider, so there is nothing new to configure — but because it is billed per request, **having the key does not switch it on**. Select it explicitly (or pick it in `hermes tools`):
+
+```yaml
+# ~/.hermes/config.yaml
+web:
+  backend: "deepseek"          # both capabilities
+  # or per capability:
+  # search_backend: "deepseek"
+  # extract_backend: "firecrawl"
+```
 
 ---
 

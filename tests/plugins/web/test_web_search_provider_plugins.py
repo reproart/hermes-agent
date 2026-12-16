@@ -36,6 +36,7 @@ def _clear_web_env(monkeypatch: pytest.MonkeyPatch) -> None:
         "SEARXNG_URL",
         "TAVILY_API_KEY",
         "TAVILY_BASE_URL",
+        "DEEPSEEK_API_KEY",
         "EXA_API_KEY",
         "PARALLEL_API_KEY",
         "PARALLEL_SEARCH_MODE",
@@ -74,8 +75,10 @@ class TestBundledPluginsRegister:
         _ensure_plugins_loaded()
         from agent.web_search_registry import list_providers
 
-        names = sorted(p.name for p in list_providers())
-        assert names == [
+        names = {p.name for p in list_providers()}
+        # A floor, not a snapshot: new bundled providers (deepseek, ...) must
+        # not break this; the originals must keep registering.
+        assert names >= {
             "brave-free",
             "ddgs",
             "exa",
@@ -84,7 +87,7 @@ class TestBundledPluginsRegister:
             "searxng",
             "tavily",
             "xai",
-        ]
+        }
 
     @pytest.mark.parametrize(
         "plugin_name,expected_search,expected_extract",

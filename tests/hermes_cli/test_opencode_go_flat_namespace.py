@@ -23,8 +23,17 @@ Two bugs this exercises:
 
 from unittest.mock import patch
 
+import pytest
+
 from hermes_cli.model_normalize import normalize_model_for_provider
 from hermes_cli.model_switch import switch_model
+
+
+@pytest.fixture(autouse=True)
+def _offline_models_dev(monkeypatch):
+    """Keep this file independent of what the live models.dev registry
+    currently lists (it adds, renames and replaces models over time)."""
+    monkeypatch.setattr("agent.models_dev.fetch_models_dev", lambda force_refresh=False: {})
 
 
 # Live catalog opencode-go currently returns from /v1/models (snapshot).
@@ -126,9 +135,16 @@ def _run_switch(raw_input: str, **extra):
         # For other providers, return empty so tests don't depend on them.
         return []
 
+    # validate_requested_model also probes the provider's live /v1/models
+    # (fetch_api_models) and auto-corrects near-misses against what it returns;
+    # serve the same fixed snapshot so the result doesn't depend on whatever
+    # the live endpoint lists today (or on network access at all).
     with patch(
         "hermes_cli.model_switch.list_provider_models",
         side_effect=fake_list_provider_models,
+    ), patch(
+        "hermes_cli.models.fetch_api_models",
+        return_value=list(_OPENCODE_GO_LIVE),
     ):
         return switch_model(raw_input=raw_input, **defaults)
 

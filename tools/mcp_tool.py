@@ -1568,12 +1568,22 @@ class MCPServerTask:
             return
 
         async with self._refresh_lock:
+            # A list_changed notification can land while the server is between
+            # sessions (reconnect/teardown): there is nothing to ask right now,
+            # and the reconnect registers the full tool list itself.
+            if self.session is None:
+                logger.debug("MCP server '%s': no live session, skipping tool refresh", self.name)
+                return
+
             # Capture old tool names for change diff
             old_tool_names = set(self._registered_tool_names)
 
             # 1. Fetch current tool list from server
             async with self._rpc_lock:
-                tools_result = await self.session.list_tools()
+                session = self.session
+                if session is None:
+                    return
+                tools_result = await session.list_tools()
             new_mcp_tools = tools_result.tools if hasattr(tools_result, "tools") else []
 
             # 2. Re-register with fresh tool list. Avoid nuke-and-repave for

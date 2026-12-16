@@ -76,6 +76,31 @@ class TestRefreshTools:
             assert server._registered_tool_names == ["mcp_live_srv_new_tool"]
 
 
+class TestRefreshWithoutSession:
+    @pytest.mark.asyncio
+    async def test_refresh_between_sessions_is_a_quiet_no_op(self):
+        """list_changed during a reconnect (session is None) must not raise or
+        touch the registry; the reconnect re-registers the tools itself."""
+        server = MCPServerTask("between_srv")
+        server._refresh_lock = asyncio.Lock()
+        server._config = {}
+        server._registered_tool_names = ["mcp_between_srv_kept"]
+        server.session = None
+
+        registry = ToolRegistry()
+        registry.register(
+            name="mcp_between_srv_kept", toolset="mcp-between_srv", schema={},
+            handler=lambda x: x, check_fn=lambda: True, is_async=False,
+            description="", emoji="",
+        )
+
+        with patch("tools.registry.registry", registry):
+            await server._refresh_tools()
+
+        assert server._registered_tool_names == ["mcp_between_srv_kept"]
+        assert "mcp_between_srv_kept" in registry.get_all_tool_names()
+
+
 class TestMessageHandler:
     """Tests for MCPServerTask._make_message_handler dispatch."""
 

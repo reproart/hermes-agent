@@ -811,6 +811,11 @@ class Task:
     # set the env var. Lets clients render a per-session board without
     # relying on tenant + time-window heuristics.
     session_id: Optional[str] = None
+    # The ONE chat that belongs to this card (desktop "open chat from card").
+    # Distinct from ``session_id`` above, which records where the card was
+    # created from; this is where the work on it happens. NULL until the
+    # user first opens the card's chat.
+    chat_session_id: Optional[str] = None
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> "Task":
@@ -885,6 +890,9 @@ class Task:
             ),
             session_id=(
                 row["session_id"] if "session_id" in keys else None
+            ),
+            chat_session_id=(
+                row["chat_session_id"] if "chat_session_id" in keys else None
             ),
         )
 
@@ -1047,7 +1055,9 @@ CREATE TABLE IF NOT EXISTS tasks (
     -- for tasks created from the CLI, dashboard, or any path that doesn't
     -- set the env var. Indexed so per-session list queries stay cheap on
     -- larger boards.
-    session_id           TEXT
+    session_id           TEXT,
+    -- The card's own chat (one chat per card); see Task.chat_session_id.
+    chat_session_id      TEXT
 );
 
 CREATE TABLE IF NOT EXISTS task_links (
@@ -1701,6 +1711,11 @@ def _migrate_add_optional_columns(conn: sqlite3.Connection) -> None:
         # creation path that doesn't set the env var (CLI, dashboard).
         _add_column_if_missing(
             conn, "tasks", "session_id", "session_id TEXT"
+        )
+
+    if "chat_session_id" not in cols:
+        _add_column_if_missing(
+            conn, "tasks", "chat_session_id", "chat_session_id TEXT"
         )
 
     # Indexes over additive ``tasks`` columns must be created after the
@@ -2413,6 +2428,26 @@ def assign_task(conn: sqlite3.Connection, task_id: str, profile: Optional[str]) 
         else:
             conn.execute("UPDATE tasks SET assignee = ? WHERE id = ?", (profile, task_id))
         _append_event(conn, task_id, "assigned", {"assignee": profile})
+        return True
+
+
+def set_task_chat_session(
+    conn: sqlite3.Connection, task_id: str, chat_session_id: Optional[str]
+) -> bool:
+    """Bind (or, with a falsy id, unbind) the card's own chat session.
+
+    Returns False when the task does not exist. Pure bookkeeping: it never
+    touches status or assignee, so it is safe on a running task.
+    """
+    chat_session_id = (chat_session_id or "").strip() or None
+    with write_txn(conn):
+        cur = conn.execute(
+            "UPDATE tasks SET chat_session_id = ? WHERE id = ?",
+            (chat_session_id, task_id),
+        )
+        if cur.rowcount == 0:
+            return False
+        _append_event(conn, task_id, "chat_linked", {"chat_session_id": chat_session_id})
         return True
 
 

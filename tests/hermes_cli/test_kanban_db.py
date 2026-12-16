@@ -31,6 +31,28 @@ def kanban_home(tmp_path, monkeypatch):
 # Schema / init
 # ---------------------------------------------------------------------------
 
+def test_set_task_chat_session_roundtrip(kanban_home):
+    with kb.connect() as conn:
+        tid = kb.create_task(conn, title="card")
+        assert kb.get_task(conn, tid).chat_session_id is None
+        assert kb.set_task_chat_session(conn, tid, " abc ") is True
+        assert kb.get_task(conn, tid).chat_session_id == "abc"
+        assert kb.set_task_chat_session(conn, tid, None) is True
+        assert kb.get_task(conn, tid).chat_session_id is None
+        assert kb.set_task_chat_session(conn, "nope", "abc") is False
+
+
+def test_chat_session_id_column_is_added_to_older_boards(kanban_home):
+    """A board created before the column existed gains it on next open."""
+    with kb.connect() as conn:
+        tid = kb.create_task(conn, title="old")
+        conn.execute("ALTER TABLE tasks DROP COLUMN chat_session_id")
+    kb.init_db()
+    with kb.connect() as conn:
+        assert kb.set_task_chat_session(conn, tid, "s1") is True
+        assert kb.get_task(conn, tid).chat_session_id == "s1"
+
+
 def test_init_db_is_idempotent(kanban_home):
     # Second call should not error or drop data.
     with kb.connect() as conn:

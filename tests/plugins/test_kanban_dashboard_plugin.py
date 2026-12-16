@@ -437,6 +437,34 @@ def test_patch_reassign(client):
     assert r.json()["task"]["assignee"] == "b"
 
 
+def test_patch_links_and_unlinks_card_chat(client):
+    """One chat per card: the link is plain bookkeeping and round-trips."""
+    t = client.post("/api/plugins/kanban/tasks", json={"title": "x"}).json()["task"]
+    assert t["chat_session_id"] is None
+
+    r = client.patch(f"/api/plugins/kanban/tasks/{t['id']}", json={"chat_session_id": "sess-1"})
+    assert r.status_code == 200
+    assert r.json()["task"]["chat_session_id"] == "sess-1"
+    # Survives a re-read from the board, and did not disturb status/assignee.
+    got = client.get(f"/api/plugins/kanban/tasks/{t['id']}").json()["task"]
+    assert got["chat_session_id"] == "sess-1"
+    assert got["status"] == t["status"] and got["assignee"] == t["assignee"]
+
+    r = client.patch(f"/api/plugins/kanban/tasks/{t['id']}", json={"chat_session_id": ""})
+    assert r.json()["task"]["chat_session_id"] is None
+
+
+def test_patch_unassign_makes_card_mine(client):
+    """An empty assignee clears it: the card stays on the board but no
+    worker will be dispatched for it ("for me" cards)."""
+    t = client.post(
+        "/api/plugins/kanban/tasks", json={"title": "x", "assignee": "a"},
+    ).json()["task"]
+    r = client.patch(f"/api/plugins/kanban/tasks/{t['id']}", json={"assignee": ""})
+    assert r.status_code == 200
+    assert r.json()["task"]["assignee"] is None
+
+
 def test_patch_priority_and_edit(client):
     t = client.post("/api/plugins/kanban/tasks", json={"title": "x"}).json()["task"]
     r = client.patch(

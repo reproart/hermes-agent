@@ -816,6 +816,8 @@ class UpdateTaskBody(BaseModel):
     # complete --summary ... --metadata ...``.
     summary: Optional[str] = None
     metadata: Optional[dict] = None
+    # The card's own chat session. Empty string unlinks it.
+    chat_session_id: Optional[str] = None
 
 
 @router.patch("/tasks/{task_id}")
@@ -894,6 +896,10 @@ def update_task(task_id: str, payload: UpdateTaskBody, board: Optional[str] = Qu
                     status_code=409,
                     detail=f"status transition to {s!r} not valid from current state",
                 )
+
+        # --- chat link ----------------------------------------------------
+        if payload.chat_session_id is not None:
+            kanban_db.set_task_chat_session(conn, task_id, payload.chat_session_id)
 
         # --- priority -----------------------------------------------------
         if payload.priority is not None:

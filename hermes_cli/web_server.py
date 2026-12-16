@@ -4219,6 +4219,75 @@ async def validate_provider_credential(body: EnvVarUpdate, request: Request):
     return {"ok": False, "reachable": True, "message": f"Provider returned HTTP {resp.status_code} for this key."}
 
 
+class CustomProviderBody(BaseModel):
+    name: str
+    base_url: str
+    # None keeps the stored key; a value stores it in .env (referenced by key_env).
+    api_key: Optional[str] = None
+    # None keeps the configured models; a list replaces them.
+    models: Optional[List[str]] = None
+    # True for "Add": refuse to overwrite an existing provider of that name.
+    create: bool = False
+    profile: Optional[str] = None
+
+
+@app.get("/api/custom-providers")
+async def list_custom_providers(profile: Optional[str] = None):
+    """Named OpenAI-compatible endpoints from ``custom_providers`` (keys are never returned)."""
+    from hermes_cli import custom_providers as cp
+
+    with _profile_scope(profile):
+        return {"providers": cp.list_entries(load_config(), load_env())}
+
+
+@app.put("/api/custom-providers")
+async def save_custom_provider_entry(body: CustomProviderBody, profile: Optional[str] = None):
+    from hermes_cli import custom_providers as cp
+
+    try:
+        with _profile_scope(body.profile or profile):
+            cfg = load_config()
+            result = cp.upsert_entry(
+                cfg,
+                name=body.name,
+                base_url=body.base_url,
+                api_key=body.api_key,
+                models=body.models,
+                create=body.create,
+            )
+            # Key first: a config entry must never point at a key_env that was not written.
+            if result["env_key"]:
+                save_env_value(result["env_key"], result["env_value"] or "")
+            save_config(cfg)
+            return {"ok": True, "slug": result["slug"], "providers": cp.list_entries(cfg, load_env())}
+    except cp.CustomProviderError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except ValueError as exc:  # save_env_value: invalid / denylisted variable name
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception:
+        _log.exception("PUT /api/custom-providers failed")
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@app.delete("/api/custom-providers/{name}")
+async def delete_custom_provider_entry(name: str, profile: Optional[str] = None):
+    from hermes_cli import custom_providers as cp
+
+    try:
+        with _profile_scope(profile):
+            cfg = load_config()
+            env_key = cp.remove_entry(cfg, name)
+            save_config(cfg)
+            if env_key:
+                remove_env_value(env_key)
+            return {"ok": True, "providers": cp.list_entries(cfg, load_env())}
+    except KeyError:
+        raise HTTPException(status_code=404, detail=f'No custom provider named "{name}".')
+    except Exception:
+        _log.exception("DELETE /api/custom-providers failed")
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
 @app.delete("/api/env")
 async def remove_env_var(body: EnvVarDelete, profile: Optional[str] = None):
     try:

@@ -23,7 +23,7 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass
-from typing import List, NamedTuple, Optional
+from typing import Dict, List, NamedTuple, Optional
 
 from hermes_cli.providers import (
     ProviderDef,
@@ -1311,6 +1311,11 @@ def list_authenticated_providers(
     # https://coding-intl.dashscope.aliyuncs.com/v1 collides with the built-in
     # alibaba-coding-plan row when DASHSCOPE_API_KEY is present). Fixes #16970.
     _builtin_endpoints: set = set()
+    # url -> env vars that authenticate that built-in. A custom entry on the same URL with its
+    # OWN credential (e.g. a second account on api.openai.com) is not a shadow of the built-in
+    # row, so it stays visible (``key_env`` naming a different variable); one with no credential,
+    # an inline key or the built-in's own variable is still hidden (#16970).
+    _builtin_endpoint_envs: Dict[str, set] = {}
 
     def _norm_url(url: str) -> str:
         return str(url or "").strip().rstrip("/").lower()
@@ -1336,6 +1341,9 @@ def list_authenticated_providers(
         normed = _norm_url(url)
         if normed:
             _builtin_endpoints.add(normed)
+            _builtin_endpoint_envs.setdefault(normed, set()).update(
+                getattr(pcfg, "api_key_env_vars", ()) or ()
+            )
 
     def _has_fast_aws_sdk_signal() -> bool:
         """Return True when explicit AWS auth config is present.
@@ -1955,6 +1963,7 @@ def list_authenticated_providers(
                     "api_key": api_key,
                     "models": [],
                     "discover_models": discover,
+                    "key_env": key_env,
                 }
             else:
                 if api_key and not groups[group_key].get("api_key"):
@@ -2030,7 +2039,10 @@ def list_authenticated_providers(
             # auth wiring, and canonical slug — keep it and hide the shadow.
             _grp_url_norm = _pair_key[1]
             if _grp_url_norm and _grp_url_norm in _builtin_endpoints:
-                continue
+                _builtin_envs = _builtin_endpoint_envs.get(_grp_url_norm, set())
+                _own_key_env = bool(grp.get("key_env")) and grp["key_env"] not in _builtin_envs
+                if not _own_key_env:
+                    continue
             # Live model discovery from custom provider endpoints (matches
             # Section 3 behavior for user ``providers:`` entries).
             # Also probes when no api_key is set (e.g. local llama.cpp /

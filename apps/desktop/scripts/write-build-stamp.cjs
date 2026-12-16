@@ -28,6 +28,7 @@
  */
 
 const fs = require("fs")
+const { ciBranch } = require("./stamp-branch.cjs")
 const path = require("path")
 const { execSync } = require("child_process")
 
@@ -69,7 +70,7 @@ function normalizeRepoSlug(value) {
 function fromCI() {
   const sha = process.env.GITHUB_SHA
   if (!sha) return null
-  const branch = process.env.GITHUB_REF_NAME || process.env.GITHUB_HEAD_REF || null
+  const branch = ciBranch()
   return {
     commit: sha,
     branch: branch,

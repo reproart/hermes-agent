@@ -7867,6 +7867,20 @@ def _finalize_update_output(state):
             pass
 
 
+def _tracking_refspec(branch: str) -> str:
+    """Fetch refspec that (re)creates ``origin/<branch>`` whatever the clone's
+    configured refspec is.
+
+    A bare ``git fetch origin <branch>`` only updates ``origin/<branch>`` when
+    the remote's fetch refspec covers it. Single-branch / pinned-commit
+    checkouts (what the desktop installer makes) don't, so the fetch used to
+    "work" while ``origin/<branch>`` never appeared and every later
+    ``checkout -B <branch> origin/<branch>`` or version compare failed or
+    compared against nothing. Still scoped to the one branch.
+    """
+    return f"+refs/heads/{branch}:refs/remotes/origin/{branch}"
+
+
 def _resolve_update_branch(args) -> str:
     """Normalize ``args.branch`` into a non-empty branch name.
 
@@ -7943,7 +7957,7 @@ def _cmd_update_check(branch: str = "main", *, branch_explicit: bool = False):
             # Fallback to origin if upstream doesn't exist
             print("→ Fetching from origin...")
             fetch_result = subprocess.run(
-                git_cmd + ["fetch", "origin", branch],
+                git_cmd + ["fetch", "origin", _tracking_refspec(branch)],
                 cwd=PROJECT_ROOT,
                 capture_output=True,
                 text=True,
@@ -7957,7 +7971,7 @@ def _cmd_update_check(branch: str = "main", *, branch_explicit: bool = False):
         # Non-default branch: compare against origin/<branch> directly.
         print("→ Fetching from origin...")
         fetch_result = subprocess.run(
-            git_cmd + ["fetch", "origin", branch],
+            git_cmd + ["fetch", "origin", _tracking_refspec(branch)],
             cwd=PROJECT_ROOT,
             capture_output=True,
             text=True,
@@ -8674,7 +8688,7 @@ def _cmd_update_impl(args, gateway_mode: bool):
 
         print("→ Fetching updates...")
         fetch_result = subprocess.run(
-            git_cmd + ["fetch", "origin", branch],
+            git_cmd + ["fetch", "origin", _tracking_refspec(branch)],
             cwd=PROJECT_ROOT,
             capture_output=True,
             text=True,

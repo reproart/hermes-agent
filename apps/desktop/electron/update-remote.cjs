@@ -47,7 +47,26 @@ function isOfficialSshRemote(url) {
   return isSshRemote(url) && canonicalGitHubRemote(url) === OFFICIAL_REPO_CANONICAL
 }
 
+// Fetch refspec that (re)creates the remote-tracking ref for `branch`.
+//
+// A bare `git fetch origin <branch>` only updates `origin/<branch>` when the
+// remote's configured fetch refspec covers it. Checkouts made by pinning a
+// commit (the desktop installer does this) have no such refspec, so the fetch
+// "succeeds" and `origin/<branch>` never exists. Spelling the refspec out makes
+// the check independent of how the checkout was cloned.
+function trackingRefspec(branch) {
+  return `+refs/heads/${branch}:refs/remotes/origin/${branch}`
+}
+
+const COMMIT_SHA_RE = /^[0-9a-f]{40}$/i
+
+function isCommitSha(value) {
+  return COMMIT_SHA_RE.test(String(value || '').trim())
+}
+
 module.exports = {
+  trackingRefspec,
+  isCommitSha,
   OFFICIAL_REPO_HTTPS_URL,
   OFFICIAL_REPO_CANONICAL,
   canonicalGitHubRemote,

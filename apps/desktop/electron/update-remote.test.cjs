@@ -22,8 +22,10 @@ const {
   OFFICIAL_REPO_HTTPS_URL,
   OFFICIAL_REPO_CANONICAL,
   canonicalGitHubRemote,
+  isCommitSha,
   isSshRemote,
-  isOfficialSshRemote
+  isOfficialSshRemote,
+  trackingRefspec
 } = require('./update-remote.cjs')
 
 test('canonicalGitHubRemote normalizes SSH and HTTPS forms to the same value', () => {
@@ -75,4 +77,20 @@ test('isOfficialSshRemote does NOT match forks, other hosts, or HTTPS', () => {
 test('OFFICIAL_REPO_HTTPS_URL canonicalizes to OFFICIAL_REPO_CANONICAL', () => {
   // Invariant: the URL we substitute in must be the same repo we detect.
   assert.equal(canonicalGitHubRemote(OFFICIAL_REPO_HTTPS_URL), OFFICIAL_REPO_CANONICAL)
+})
+
+test('trackingRefspec names one branch and writes its remote-tracking ref explicitly', () => {
+  // A pinned / single-branch checkout has no refspec covering the branch, so a
+  // bare `git fetch origin main` never creates origin/main; this does.
+  assert.equal(trackingRefspec('main'), '+refs/heads/main:refs/remotes/origin/main')
+  assert.ok(!trackingRefspec('feature/x').includes('*'), 'scoped to one branch, never a wildcard')
+})
+
+test('isCommitSha only accepts a full 40-hex id (an unresolved ref is an empty string)', () => {
+  assert.equal(isCommitSha('a'.repeat(40)), true)
+  assert.equal(isCommitSha(`${'A1'.repeat(20)}\n`), true)
+  assert.equal(isCommitSha(''), false)
+  assert.equal(isCommitSha('origin/main'), false)
+  assert.equal(isCommitSha('abc123'), false)
+  assert.equal(isCommitSha(undefined), false)
 })

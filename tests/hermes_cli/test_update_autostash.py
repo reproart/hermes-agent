@@ -383,6 +383,9 @@ def test_discard_lockfile_churn_restores_lock_when_package_json_clean(tmp_path):
 # Update uses .[all] with fallback to .
 # ---------------------------------------------------------------------------
 
+_MAIN_REFSPEC = "+refs/heads/main:refs/remotes/origin/main"
+
+
 def _setup_update_mocks(monkeypatch, tmp_path):
     """Common setup for cmd_update tests."""
     (tmp_path / ".git").mkdir()
@@ -407,7 +410,7 @@ def test_cmd_update_retries_optional_extras_individually_when_all_fails(monkeypa
 
     def fake_run(cmd, **kwargs):
         recorded.append(cmd)
-        if cmd == ["git", "fetch", "origin", "main"]:
+        if cmd == ["git", "fetch", "origin", _MAIN_REFSPEC]:
             return SimpleNamespace(stdout="", stderr="", returncode=0)
         if cmd == ["git", "rev-parse", "--abbrev-ref", "HEAD"]:
             return SimpleNamespace(stdout="main\n", stderr="", returncode=0)
@@ -456,7 +459,7 @@ def test_cmd_update_succeeds_with_extras(monkeypatch, tmp_path):
 
     def fake_run(cmd, **kwargs):
         recorded.append(cmd)
-        if cmd == ["git", "fetch", "origin", "main"]:
+        if cmd == ["git", "fetch", "origin", _MAIN_REFSPEC]:
             return SimpleNamespace(stdout="", stderr="", returncode=0)
         if cmd == ["git", "rev-parse", "--abbrev-ref", "HEAD"]:
             return SimpleNamespace(stdout="main\n", stderr="", returncode=0)
@@ -700,7 +703,9 @@ def test_cmd_update_fetch_is_scoped_to_target_branch(monkeypatch, tmp_path):
     hermes_main.cmd_update(SimpleNamespace())
 
     fetch_calls = [c for c in recorded if "fetch" in c]
-    assert fetch_calls == [["git", "fetch", "origin", "main"]]
+    # One fetch, naming the branch's refspec explicitly so `origin/main` exists
+    # even on single-branch / pinned-commit checkouts (no configured refspec).
+    assert fetch_calls == [["git", "fetch", "origin", _MAIN_REFSPEC]]
     assert ["git", "fetch", "origin"] not in recorded
 
 

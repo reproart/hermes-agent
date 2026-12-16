@@ -44,7 +44,7 @@ const { readWindowsUserEnvVar } = require('./windows-user-env.cjs')
 const { readDirForIpc } = require('./fs-read-dir.cjs')
 const { gitRootForIpc } = require('./git-root.cjs')
 const { worktreesForIpc } = require('./git-worktrees.cjs')
-const { OFFICIAL_REPO_HTTPS_URL, isOfficialSshRemote } = require('./update-remote.cjs')
+const { OFFICIAL_REPO_HTTPS_URL, isCommitSha, isOfficialSshRemote, trackingRefspec } = require('./update-remote.cjs')
 const { runRebuildWithRetry } = require('./update-rebuild.cjs')
 const {
   buildPosixCleanupScript,
@@ -1537,7 +1537,7 @@ async function checkUpdates() {
     }
   }
 
-  const fetched = await runGit(['fetch', '--quiet', 'origin', branch], { cwd: updateRoot })
+  const fetched = await runGit(['fetch', '--quiet', 'origin', trackingRefspec(branch)], { cwd: updateRoot })
   if (fetched.code !== 0) {
     return {
       supported: true,
@@ -1558,7 +1558,20 @@ async function checkUpdates() {
     git(['rev-parse', '--abbrev-ref', 'HEAD'])
   ])
 
-  const behind = Number.parseInt(countStr, 10) || 0
+  // `git()` above discards exit codes, so a ref that failed to resolve shows up
+  // as an empty string. Never read that as "0 commits behind / up to date".
+  if (!isCommitSha(targetSha) || !Number.isInteger(Number.parseInt(countStr, 10))) {
+    return {
+      supported: true,
+      branch,
+      error: 'fetch-failed',
+      message: `Could not resolve origin/${branch} after fetching it.`,
+      hermesRoot: updateRoot,
+      fetchedAt: Date.now()
+    }
+  }
+
+  const behind = Number.parseInt(countStr, 10)
   const commits = behind > 0 ? await readCommitLog(updateRoot, branch) : []
 
   return {

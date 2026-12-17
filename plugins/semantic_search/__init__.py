@@ -12,7 +12,19 @@ from .cli import register_cli, semantic_command
 from .tool import SEMANTIC_SEARCH_SCHEMA, check_semantic_search, handle_semantic_search
 
 
+def _register_session_search() -> None:
+    """Add meaning-based hits to session_search (a no-op until the model is installed)."""
+    try:
+        from tools.session_search_tool import register_result_augmenter
+
+        from .sessions import augment
+    except Exception:  # noqa: BLE001 — session_search must keep working if this cannot load
+        return
+    register_result_augmenter(augment)
+
+
 def register(ctx) -> None:
+    _register_session_search()
     ctx.register_tool(
         name="semantic_search",
         toolset="semantic_search",

@@ -4416,3 +4416,34 @@ class TestListCronJobRuns:
         detail = " ".join(row[-1] for row in plan)
         assert "USING INDEX" in detail or "USING COVERING INDEX" in detail, detail
         assert "idx_sessions_source" in detail, detail
+
+
+class TestMessagesForIndexing:
+    """Side-index helpers used by the semantic_search plugin."""
+
+    def test_returns_only_plain_user_and_assistant_text_after_the_cursor(self, db):
+        db.create_session("s", "cli")
+        first = db.append_message("s", "user", "a message that is long enough")
+        db.append_message("s", "user", "short")
+        db.append_message("s", "tool", "tool output that is long enough", tool_name="t")
+        db.append_message("s", "assistant", "an answer that is long enough")
+
+        rows = db.messages_for_indexing(0)
+        assert [r["content"] for r in rows] == ["a message that is long enough", "an answer that is long enough"]
+        assert [r["id"] for r in db.messages_for_indexing(first)] == [rows[1]["id"]]
+        assert len(db.messages_for_indexing(0, limit=1)) == 1
+        assert db.max_message_id() >= rows[1]["id"]
+
+    def test_search_rows_by_ids_match_the_fts_row_shape_and_honour_filters(self, db):
+        db.create_session("s", "cli")
+        db.create_session("hidden", "subagent")
+        mid = db.append_message("s", "user", "find this message by its id please")
+        hid = db.append_message("hidden", "user", "a hidden subagent message here")
+
+        rows = db.search_rows_by_ids([mid, hid, 99999], exclude_sources=["subagent"])
+        assert [r["id"] for r in rows] == [mid]
+        row = rows[0]
+        assert {"session_id", "role", "snippet", "timestamp", "source", "model", "session_started"} <= set(row)
+        assert row["snippet"].startswith("find this")
+        assert db.search_rows_by_ids([mid], role_filter=["assistant"]) == []
+        assert db.search_rows_by_ids([]) == []

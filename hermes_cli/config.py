@@ -2018,6 +2018,8 @@ DEFAULT_CONFIG = {
     "semantic_search": {
         "model_dir": "",
         "folders": [],
+        # Also match past conversations by meaning in session_search (needs the model).
+        "sessions": True,
     },
 
     # Curator — background skill maintenance.

@@ -31,7 +31,7 @@ support.
 
 import json
 import logging
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Callable, Dict, List, Optional, Union
 
 # Sources that are excluded from session browsing/searching by default.
 # Third-party integrations tag their sessions with HERMES_SESSION_SOURCE=tool;
@@ -391,6 +391,19 @@ def _scroll(
     return json.dumps(response, ensure_ascii=False)
 
 
+# Extension point: a plugin can add hits that FTS5 cannot find (the semantic_search plugin adds
+# matches by meaning). Each callable gets keyword arguments ``db, query, role_filter,
+# exclude_sources, limit, results`` and returns the full list of result rows (same shape as
+# ``SessionDB.search_messages`` rows, best first) or None to leave ``results`` as they are.
+_RESULT_AUGMENTERS: List[Callable[..., Optional[List[Dict[str, Any]]]]] = []
+
+
+def register_result_augmenter(fn: Callable[..., Optional[List[Dict[str, Any]]]]) -> None:
+    """Idempotent: registering the same callable twice keeps one copy."""
+    if fn not in _RESULT_AUGMENTERS:
+        _RESULT_AUGMENTERS.append(fn)
+
+
 def _discover(
     db,
     query: str,
@@ -414,6 +427,23 @@ def _discover(
     except Exception as e:
         logging.error("FTS5 search failed: %s", e, exc_info=True)
         return tool_error(f"Search failed: {e}", success=False)
+
+    # A temporal sort is an explicit request for FTS5 order; augmenters rank by relevance only.
+    if _RESULT_AUGMENTERS and not sort:
+        for augment in list(_RESULT_AUGMENTERS):
+            try:
+                augmented = augment(
+                    db=db,
+                    query=query,
+                    role_filter=role_list,
+                    exclude_sources=list(_HIDDEN_SESSION_SOURCES),
+                    limit=50,
+                    results=raw_results,
+                )
+                if augmented is not None:
+                    raw_results = augmented
+            except Exception:
+                logging.warning("session_search result augmenter failed", exc_info=True)
 
     if not raw_results:
         return json.dumps({

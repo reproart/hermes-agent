@@ -25,7 +25,7 @@ from pathlib import Path
 
 from agent.memory_manager import sanitize_context
 from hermes_constants import get_hermes_home
-from typing import Any, Callable, Dict, List, Optional, Tuple, TypeVar
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, TypeVar
 
 logger = logging.getLogger(__name__)
 
@@ -3384,6 +3384,70 @@ class SessionDB:
     def _count_cjk(cls, text: str) -> int:
         """Count CJK characters in text."""
         return sum(1 for ch in text if cls._is_cjk_codepoint(ord(ch)))
+
+    def messages_for_indexing(
+        self,
+        after_id: int = 0,
+        limit: int = 2000,
+        roles: Sequence[str] = ("user", "assistant"),
+        min_chars: int = 12,
+    ) -> List[Dict[str, Any]]:
+        """Plain-text messages with ``id > after_id`` (oldest first), for building a side index
+        (e.g. embeddings) next to the FTS5 one. Rewound rows and empty/short ones are skipped."""
+        role_placeholders = ",".join("?" for _ in roles)
+        with self._lock:
+            rows = self._conn.execute(
+                f"""
+                SELECT id, content FROM messages
+                WHERE id > ? AND active = 1 AND role IN ({role_placeholders})
+                  AND content IS NOT NULL AND length(content) >= ?
+                ORDER BY id LIMIT ?
+                """,
+                (int(after_id), *roles, int(min_chars), int(limit)),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def max_message_id(self) -> int:
+        with self._lock:
+            row = self._conn.execute("SELECT COALESCE(MAX(id), 0) AS m FROM messages").fetchone()
+        return int(row["m"])
+
+    def search_rows_by_ids(
+        self,
+        ids: Sequence[int],
+        exclude_sources: List[str] = None,
+        role_filter: List[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """Messages by id in the row shape :meth:`search_messages` returns (the ``snippet`` is the
+        start of the message, as there is no FTS match to highlight). Rewound rows, filtered-out
+        roles/sources and ids that no longer exist are left out."""
+        ids = [int(i) for i in ids]
+        if not ids:
+            return []
+        where = ["m.active = 1", f"m.id IN ({','.join('?' for _ in ids)})"]
+        params: list = list(ids)
+        if exclude_sources:
+            where.append(f"s.source NOT IN ({','.join('?' for _ in exclude_sources)})")
+            params.extend(exclude_sources)
+        if role_filter:
+            where.append(f"m.role IN ({','.join('?' for _ in role_filter)})")
+            params.extend(role_filter)
+        with self._lock:
+            rows = self._conn.execute(
+                f"""
+                SELECT m.id, m.session_id, m.role, m.content, m.timestamp, m.tool_name,
+                       s.source, s.model, s.started_at AS session_started
+                FROM messages m JOIN sessions s ON s.id = m.session_id
+                WHERE {" AND ".join(where)}
+                """,
+                params,
+            ).fetchall()
+        out = []
+        for row in rows:
+            item = dict(row)
+            item["snippet"] = (item.get("content") or "")[:200]
+            out.append(item)
+        return out
 
     def search_messages(
         self,

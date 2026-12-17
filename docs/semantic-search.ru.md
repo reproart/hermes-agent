@@ -17,7 +17,16 @@ hermes semantic install
 ## Как пользоваться
 
 - В приложении: **Notes → ✨**, затем обычный запрос в строке поиска.
-- Агент вызывает `semantic_search(query, path?, limit?)`. Без `path` ищет в рабочей папке — в чате направления это папка заметок направления.
+- Агент вызывает `semantic_search(query, path?, limit?)`. Без `path`: в чате направления — папка заметок направления (рабочая папка); в обычном чате — ваша **библиотека заметок** из `semantic_search.folders`; `path: "library"` — все папки библиотеки сразу.
+- Библиотека задаётся в `config.yaml` (или Settings → Config, поле `semantic_search.folders`, пути через запятую):
+
+  ```yaml
+  semantic_search:
+    folders:
+      - ~/Library/Mobile Documents/27N4MQEA55~pro~writer/Documents
+  ```
+
+  Папки без заметок и недоступные (iCloud не примонтирован) пропускаются, ответ называет их в `skipped`.
 - В терминале:
 
 ```bash

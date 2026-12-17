@@ -20,15 +20,16 @@ _TERMINAL_CWD_SENTINELS = frozenset({"", ".", "./", "auto", "cwd"})
 SEMANTIC_SEARCH_SCHEMA = {
     "name": "semantic_search",
     "description": (
-        "Search a folder of notes (.md/.txt) by meaning and keywords, in any language. Returns the best "
-        "matching sections with file paths. Searches the working directory unless `path` is given. "
-        "Use it to find notes by topic; use search_files for exact strings."
+        "Search the user's notes (.md/.txt) by meaning and keywords, in any language. Returns the best "
+        "matching sections with file paths (open one with read_file). Searches the working directory when "
+        "it is a notes folder, otherwise the user's configured notes library. `path` picks a folder; "
+        "\"library\" means all configured notes folders. Use search_files for exact strings."
     ),
     "parameters": {
         "type": "object",
         "properties": {
             "query": {"type": "string", "description": "What to look for, as a question or phrase."},
-            "path": {"type": "string", "description": "Folder to search (default: working directory)."},
+            "path": {"type": "string", "description": "Folder to search, or \"library\" (default: automatic)."},
             "limit": {"type": "integer", "description": "Max results (default 6, max 20)."},
         },
         "required": ["query"],
@@ -63,6 +64,50 @@ def resolve_folder(path: Optional[str]) -> Path:
     return candidate
 
 
+LIBRARY = "library"
+
+
+def configured_folders() -> list[Path]:
+    """``semantic_search.folders`` from config.yaml: the user's notes library (e.g. an iA Writer folder)."""
+    try:
+        from hermes_cli.config import load_config
+
+        raw = (load_config().get("semantic_search") or {}).get("folders") or []
+    except Exception:  # noqa: BLE001 — a broken config must not break the tool
+        return []
+    if isinstance(raw, str):
+        raw = [raw]
+    folders: list[Path] = []
+    for item in raw if isinstance(raw, list) else []:
+        if isinstance(item, str) and item.strip():
+            folders.append(Path(item.strip()).expanduser())
+    return folders
+
+
+def _inside(folder: Path, parent: Path) -> bool:
+    try:
+        folder.resolve().relative_to(parent.resolve())
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def target_folders(path: Optional[str]) -> list[Path]:
+    """Folders to search. An explicit ``path`` wins; ``"library"`` is every configured folder;
+    otherwise the working directory when it is (inside) a notes folder or none is configured,
+    else the configured library."""
+    text = (path or "").strip()
+    library = configured_folders()
+    if text.lower() == LIBRARY:
+        return library or [default_folder()]
+    if text:
+        return [resolve_folder(text)]
+    cwd = default_folder()
+    if not library or any(_inside(cwd, folder) for folder in library):
+        return [cwd]
+    return library
+
+
 def search_folder(folder: Path, query: str, limit: int = hybrid.DEFAULT_TOP_K) -> dict:
     """Sync the index of *folder* and search it. Raises FileNotFoundError / NotADirectoryError."""
     if not folder.exists():
@@ -81,6 +126,39 @@ def search_folder(folder: Path, query: str, limit: int = hybrid.DEFAULT_TOP_K) -
     return out
 
 
+def search_folders(folders: list[Path], query: str, limit: int = hybrid.DEFAULT_TOP_K) -> dict:
+    """Search several folders and merge the hits (best cosine first). A folder that cannot be
+    searched (iCloud not mounted, deleted) is reported in ``skipped`` instead of failing the call."""
+    if len(folders) == 1:
+        return search_folder(folders[0], query, limit)
+    merged: list[dict] = []
+    stats: list[dict] = []
+    skipped: list[str] = []
+    for folder in folders:
+        try:
+            one = search_folder(folder, query, limit)
+        except (FileNotFoundError, NotADirectoryError):
+            skipped.append(str(folder))
+            continue
+        merged.extend(one["results"])
+        stats.append(one["index"])
+    merged.sort(key=lambda r: ((r.get("relevance") or 0.0), r.get("score") or 0.0), reverse=True)
+    out: dict = {
+        "query": query,
+        "results": merged[: max(1, min(limit, 20))],
+        "index": {
+            "folders": len(stats),
+            "files": sum(i["files"] for i in stats),
+            "chunks": sum(i["chunks"] for i in stats),
+        },
+    }
+    if skipped:
+        out["skipped"] = skipped
+    if not out["results"]:
+        out["note"] = "Nothing relevant found."
+    return out
+
+
 def handle_semantic_search(args: dict, **_kw) -> str:
     query = str((args or {}).get("query") or "").strip()
     if not query:
@@ -90,7 +168,7 @@ def handle_semantic_search(args: dict, **_kw) -> str:
     except (TypeError, ValueError):
         limit = hybrid.DEFAULT_TOP_K
     try:
-        return tool_result(search_folder(resolve_folder((args or {}).get("path")), query, limit))
+        return tool_result(search_folders(target_folders((args or {}).get("path")), query, limit))
     except (FileNotFoundError, NotADirectoryError) as exc:
         return tool_error(str(exc))
     except Exception as exc:  # noqa: BLE001

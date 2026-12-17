@@ -26,7 +26,7 @@ On macOS the first access to iCloud Drive may prompt for permission (System Sett
 
 ## How to Run
 
-1. Find the library. Use `terminal`: `ls ~/Library/Mobile\ Documents | grep -i writer`.
+1. Find the library (if `semantic_search.folders` is set in `config.yaml` it is already known to `semantic_search`). Use `terminal`: `ls ~/Library/Mobile\ Documents | grep -i writer`.
 2. Typical folders under `~/Library/Mobile Documents/`:
    - `27N4MQEA55~pro~writer/Documents/` — iA Writer's current library.
    - `74ZAFF46HB~jp~informationarchitects~Writer/Documents/` — an older library, if present.
@@ -36,7 +36,7 @@ On macOS the first access to iCloud Drive may prompt for permission (System Sett
 
 - List notes: `search_files` with `target='files'` and the library path; newest first is not guaranteed, so check modification times with `terminal` (`ls -lt`) when recency matters.
 - Search text: `search_files` over the library path.
-- Search by meaning ("notes about X", any language): `semantic_search` with `path` set to the library or direction folder. It exists only after the user ran `hermes semantic install`; without it, fall back to `search_files`.
+- Search by meaning ("notes about X", any language): `semantic_search`. With no `path` it searches the direction's notes folder (when the working directory is one) or the user's library from `semantic_search.folders`; `path` set to `library` searches every configured folder. Open a hit with `read_file`. The tool exists only after the model is installed (Notes → ✨ or `hermes semantic install`); without it, fall back to `search_files`.
 - Read: `read_file` on the absolute path.
 - Create: `write_file` with a `.md` name that matches the title. Check the name is free first.
 - Append: `patch` or read-then-`write_file`; never truncate a note you did not read.

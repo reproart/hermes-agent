@@ -2013,8 +2013,11 @@ DEFAULT_CONFIG = {
     # model is a download cache shared by all profiles; leave model_dir empty to
     # use <default HERMES_HOME>/models/potion-multilingual-128M. Install it with
     # `hermes semantic install` — the semantic_search tool appears only then.
+    # `folders` is the user's notes library (e.g. an iA Writer folder): the agent's
+    # semantic_search tool searches it when the working directory is not a notes folder.
     "semantic_search": {
         "model_dir": "",
+        "folders": [],
     },
 
     # Curator — background skill maintenance.

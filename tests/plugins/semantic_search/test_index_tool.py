@@ -158,3 +158,55 @@ def test_plugin_registers_a_gated_tool_and_cli():
     plugin.register(ctx)
     assert [t["name"] for t in ctx.tools] == ["semantic_search"] and ctx.tools[0]["check_fn"]
     assert ctx.cli[0]["name"] == "semantic"
+
+
+# -- the user's notes library (semantic_search.folders) -----------------------------------------
+
+@pytest.fixture
+def library(tmp_path, installed_tiny_model, monkeypatch):
+    """Two library folders and a project folder that is NOT part of the library."""
+    first, second, project = tmp_path / "ia" / "Work", tmp_path / "ia" / "Home", tmp_path / "project"
+    for folder in (first, second, project):
+        folder.mkdir(parents=True)
+    (first / "car.md").write_text("# Car\n## Oil\nChange oil and filter in the engine.\n", encoding="utf-8")
+    (second / "food.md").write_text("# Food\n## Borscht\nCook beet soup recipe.\n", encoding="utf-8")
+    (project / "code.md").write_text("# Code\nGalaxy telescope orbit star.\n", encoding="utf-8")
+    monkeypatch.setattr(tool_mod, "configured_folders", lambda: [first, second])
+    return first, second, project
+
+
+def test_target_folders_prefers_cwd_inside_the_library_else_the_whole_library(library, monkeypatch):
+    first, second, project = library
+
+    monkeypatch.setenv("TERMINAL_CWD", str(first))
+    assert tool_mod.target_folders(None) == [first]  # a direction chat: its own notes folder
+
+    monkeypatch.setenv("TERMINAL_CWD", str(project))
+    assert tool_mod.target_folders(None) == [first, second]  # an ordinary chat: the library
+    assert tool_mod.target_folders("library") == [first, second]
+    assert tool_mod.target_folders(str(project)) == [project]  # an explicit path always wins
+
+
+def test_without_a_library_the_working_directory_is_searched(installed_tiny_model, tmp_path, monkeypatch):
+    monkeypatch.setattr(tool_mod, "configured_folders", lambda: [])
+    monkeypatch.setenv("TERMINAL_CWD", str(tmp_path))
+    assert tool_mod.target_folders(None) == [tmp_path]
+    assert tool_mod.target_folders("library") == [tmp_path]
+
+
+def test_library_search_merges_folders_and_reports_unavailable_ones(library, monkeypatch):
+    first, second, project = library
+    monkeypatch.setenv("TERMINAL_CWD", str(project))
+
+    out = json.loads(tool_mod.handle_semantic_search({"query": "soup recipe"}))
+    assert out["results"][0]["file"] == "food.md" and out["results"][0]["path"] == str(second / "food.md")
+    assert out["index"]["folders"] == 2 and out["index"]["files"] == 2
+
+    out = json.loads(tool_mod.handle_semantic_search({"query": "engine oil"}))
+    assert out["results"][0]["file"] == "car.md"
+    assert all(r["file"] != "code.md" for r in out["results"])  # the project folder is not in the library
+
+    gone = second.parent / "Missing"
+    monkeypatch.setattr(tool_mod, "configured_folders", lambda: [first, gone])
+    out = json.loads(tool_mod.handle_semantic_search({"query": "engine oil"}))
+    assert out["results"][0]["file"] == "car.md" and out["skipped"] == [str(gone)]

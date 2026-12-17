@@ -54,6 +54,14 @@ def semantic_command(args) -> int:
     if command == "status":
         print(f"model:     {model_mod.MODEL_ID} ({'installed' if model_mod.is_installed(directory) else 'not installed — run `hermes semantic install`'})")
         print(f"location:  {directory}")
+        from .tool import configured_folders
+
+        folders = configured_folders()
+        if folders:
+            for folder in folders:
+                print(f"library:   {folder}{'' if folder.is_dir() else '  (not found)'}")
+        else:
+            print("library:   not set (semantic_search.folders in config.yaml)")
         root = index_mod.semantic_root()
         count = 0
         if root.is_dir():

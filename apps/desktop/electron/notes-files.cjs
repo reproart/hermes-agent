@@ -225,6 +225,58 @@ async function openNoteForIpc(filePath, options = {}) {
   return error ? { ok: false, error } : { ok: true, app: 'default' }
 }
 
+// Editing is only offered for notes this size or smaller (the same bound the search index uses).
+const NOTE_EDIT_MAX_BYTES = 2 * 1024 * 1024
+
+/**
+ * The full text of a note for the editor. Line endings are normalised to `\n` (a textarea does
+ * that anyway) and the original style is reported as `eol`, so a CRLF file is written back as
+ * CRLF. Never truncates: a note too big to edit is an error, not a silently cut text.
+ */
+async function readNoteTextForIpc(filePath, options = {}) {
+  const real = await resolveNoteForIpc(filePath, options)
+  const fsImpl = options.fs || fs
+  const stat = await fsImpl.promises.stat(real)
+
+  if (stat.size > NOTE_EDIT_MAX_BYTES) {
+    throw new Error(`This note is too large to edit here (${Math.round(stat.size / 1024)} KB).`)
+  }
+
+  const raw = await fsImpl.promises.readFile(real, 'utf8')
+  const eol = raw.includes('\r\n') ? 'crlf' : 'lf'
+
+  return { text: eol === 'crlf' ? raw.replace(/\r\n/g, '\n') : raw, eol, mtimeMs: stat.mtimeMs, size: stat.size }
+}
+
+/**
+ * Write the editor's text back. `expectedMtimeMs` is the modification time the editor loaded (or
+ * last saved): if the file changed on disk since (iCloud sync, iA Writer, the agent), nothing is
+ * written and `conflict: true` is returned so the UI can ask instead of overwriting.
+ */
+async function writeNoteTextForIpc(filePath, text, expectedMtimeMs, eol, options = {}) {
+  if (typeof text !== 'string') {
+    throw new Error('Note text must be a string.')
+  }
+
+  const real = await resolveNoteForIpc(filePath, options)
+  const fsImpl = options.fs || fs
+  const data = eol === 'crlf' ? text.replace(/\r?\n/g, '\r\n') : text
+
+  if (Buffer.byteLength(data, 'utf8') > NOTE_EDIT_MAX_BYTES) {
+    throw new Error('This note is too large to save from here.')
+  }
+
+  const before = await fsImpl.promises.stat(real)
+
+  if (Number.isFinite(expectedMtimeMs) && Math.abs(before.mtimeMs - expectedMtimeMs) > 1) {
+    return { ok: false, conflict: true, mtimeMs: before.mtimeMs }
+  }
+
+  await fsImpl.promises.writeFile(real, data, 'utf8')
+
+  return { ok: true, mtimeMs: (await fsImpl.promises.stat(real)).mtimeMs }
+}
+
 async function revealNoteForIpc(filePath, options = {}) {
   const real = await resolveNoteForIpc(filePath, options)
 
@@ -233,4 +285,13 @@ async function revealNoteForIpc(filePath, options = {}) {
   return { ok: true }
 }
 
-module.exports = { NOTE_EXTENSIONS, extractTags, isNoteName, listNotesForIpc, openNoteForIpc, revealNoteForIpc }
+module.exports = {
+  NOTE_EXTENSIONS,
+  extractTags,
+  isNoteName,
+  listNotesForIpc,
+  openNoteForIpc,
+  readNoteTextForIpc,
+  revealNoteForIpc,
+  writeNoteTextForIpc
+}

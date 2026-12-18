@@ -4380,6 +4380,30 @@ def semantic_search_run(body: SemanticSearchBody, profile: Optional[str] = None)
             raise HTTPException(status_code=500, detail="Internal server error")
 
 
+class NoteAiBody(BaseModel):
+    text: str
+    command: Optional[str] = None
+    instruction: Optional[str] = None
+    profile: Optional[str] = None
+
+
+@app.post("/api/notes/ai")
+def run_note_ai(body: NoteAiBody, profile: Optional[str] = None):
+    """Run a note-editing command (spelling, style, structure, auto-format or a custom
+    instruction) over some text with the profile's model. Nothing is written anywhere: the
+    desktop shows the result as a diff and applies it only when accepted."""
+    from hermes_cli import note_ai
+
+    try:
+        with _profile_scope(body.profile or profile):
+            return note_ai.run(body.text, command=body.command, instruction=body.instruction)
+    except note_ai.NoteAiError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        _log.exception("POST /api/notes/ai failed")
+        raise HTTPException(status_code=502, detail=f"The model request failed: {exc}") from exc
+
+
 @app.delete("/api/env")
 async def remove_env_var(body: EnvVarDelete, profile: Optional[str] = None):
     try:

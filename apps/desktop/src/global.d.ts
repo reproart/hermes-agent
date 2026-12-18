@@ -74,6 +74,15 @@ declare global {
         list: (dir: string) => Promise<HermesNotesList>
         open: (path: string, app?: 'default' | 'ia-writer') => Promise<{ app?: string; error?: string; ok: boolean }>
         reveal: (path: string) => Promise<{ ok: boolean }>
+        /** The full text (LF line endings) for editing; rejects when the note is too large. */
+        read: (path: string) => Promise<HermesNoteText>
+        /** Writes the text back unless the file changed since `expectedMtimeMs` (then `conflict`). */
+        write: (
+          path: string,
+          text: string,
+          expectedMtimeMs: number,
+          eol: 'crlf' | 'lf'
+        ) => Promise<{ conflict?: boolean; mtimeMs: number; ok: boolean }>
       }
       gitRoot?: (path: string) => Promise<string | null>
       // Resolve git-worktree identity for a batch of session cwds, reading git's
@@ -495,6 +504,13 @@ export interface HermesNoteFile {
   size: number
   /** Lowercased `#tags` found in the text (without the `#`). */
   tags: string[]
+}
+
+export interface HermesNoteText {
+  eol: 'crlf' | 'lf'
+  mtimeMs: number
+  size: number
+  text: string
 }
 
 export interface HermesNotesList {

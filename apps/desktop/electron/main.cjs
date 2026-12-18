@@ -42,7 +42,13 @@ const { fetchMarketplaceThemes, searchMarketplaceThemes } = require('./vscode-ma
 const { buildDesktopBackendEnv, normalizeHermesHomeRoot } = require('./backend-env.cjs')
 const { readWindowsUserEnvVar } = require('./windows-user-env.cjs')
 const { readDirForIpc } = require('./fs-read-dir.cjs')
-const { listNotesForIpc, openNoteForIpc, revealNoteForIpc } = require('./notes-files.cjs')
+const {
+  listNotesForIpc,
+  openNoteForIpc,
+  readNoteTextForIpc,
+  revealNoteForIpc,
+  writeNoteTextForIpc
+} = require('./notes-files.cjs')
 const { gitRootForIpc } = require('./git-root.cjs')
 const { worktreesForIpc } = require('./git-worktrees.cjs')
 const { OFFICIAL_REPO_HTTPS_URL, isCommitSha, isOfficialSshRemote, trackingRefspec } = require('./update-remote.cjs')
@@ -6061,6 +6067,12 @@ ipcMain.handle('hermes:notes:open', async (_event, filePath, app) =>
 )
 
 ipcMain.handle('hermes:notes:reveal', async (_event, filePath) => revealNoteForIpc(filePath, { shell }))
+
+ipcMain.handle('hermes:notes:read', async (_event, filePath) => readNoteTextForIpc(filePath))
+
+ipcMain.handle('hermes:notes:write', async (_event, filePath, text, expectedMtimeMs, eol) =>
+  writeNoteTextForIpc(filePath, text, expectedMtimeMs, eol)
+)
 
 ipcMain.handle('hermes:fs:gitRoot', async (_event, startPath) => gitRootForIpc(startPath))
 

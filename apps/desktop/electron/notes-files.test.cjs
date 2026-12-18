@@ -4,7 +4,15 @@ const os = require('node:os')
 const path = require('node:path')
 const test = require('node:test')
 
-const { extractTags, isNoteName, listNotesForIpc, openNoteForIpc, revealNoteForIpc } = require('./notes-files.cjs')
+const {
+  extractTags,
+  isNoteName,
+  listNotesForIpc,
+  openNoteForIpc,
+  readNoteTextForIpc,
+  revealNoteForIpc,
+  writeNoteTextForIpc
+} = require('./notes-files.cjs')
 
 function notesDir() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-notes-test-'))
@@ -210,6 +218,52 @@ test('listNotes attaches tags, and re-reads a note only after it changed', async
     first = await listNotesForIpc(t.dir)
 
     assert.deepEqual(first.notes.find(n => n.name === 'a.txt').tags, ['two', 'three'])
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('readNoteText returns the full text with LF endings and remembers CRLF', async () => {
+  const t = notesDir()
+
+  try {
+    const lf = t.write('a.md', 'one\ntwo\n')
+    const crlf = t.write('b.txt', 'one\r\ntwo\r\n')
+
+    assert.deepEqual(
+      { ...(await readNoteTextForIpc(lf)), mtimeMs: 0 },
+      { text: 'one\ntwo\n', eol: 'lf', mtimeMs: 0, size: 8 }
+    )
+    assert.equal((await readNoteTextForIpc(crlf)).text, 'one\ntwo\n')
+    assert.equal((await readNoteTextForIpc(crlf)).eol, 'crlf')
+    await assert.rejects(readNoteTextForIpc(t.write('c.png', 'x')), /note files/)
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('writeNoteText saves, keeps CRLF, and refuses to overwrite a file that changed on disk', async () => {
+  const t = notesDir()
+
+  try {
+    const file = t.write('a.md', 'old\r\n')
+    const loaded = await readNoteTextForIpc(file)
+
+    const saved = await writeNoteTextForIpc(file, 'new line\nsecond\n', loaded.mtimeMs, loaded.eol)
+    assert.equal(saved.ok, true)
+    assert.equal(fs.readFileSync(file, 'utf8'), 'new line\r\nsecond\r\n')
+
+    // someone else edits the file after we saved
+    fs.writeFileSync(file, 'edited elsewhere')
+    fs.utimesSync(file, new Date('2031-01-01'), new Date('2031-01-01'))
+
+    const conflict = await writeNoteTextForIpc(file, 'mine', saved.mtimeMs, 'lf')
+    assert.equal(conflict.ok, false)
+    assert.equal(conflict.conflict, true)
+    assert.equal(fs.readFileSync(file, 'utf8'), 'edited elsewhere')
+
+    await assert.rejects(writeNoteTextForIpc(t.write('x.sh', 'x'), 'x', 0, 'lf'), /note files/)
+    await assert.rejects(writeNoteTextForIpc(file, 42, 0, 'lf'), /string/)
   } finally {
     t.cleanup()
   }

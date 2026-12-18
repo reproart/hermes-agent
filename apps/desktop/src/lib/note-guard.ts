@@ -78,6 +78,7 @@ export function checkNoteEdit(original: string, result: string): NoteWarning[] {
   }
 
   const linksOf = (text: string) => [...matches(text, URL), ...matches(text, MD_LINK_TARGET, 1)]
+
   const links = missingFrom(
     linksOf(original).map(l => l.replace(/[.,;:]+$/, '')),
     linksOf(result).map(l => l.replace(/[.,;:]+$/, ''))
@@ -99,6 +100,7 @@ export function checkNoteEdit(original: string, result: string): NoteWarning[] {
 
   const codeOf = (text: string) =>
     [...matches(text, FENCED), ...matches(text.replace(FENCED, ' '), INLINE_CODE)].map(c => c.trim())
+
   const code = missingFrom(codeOf(original), codeOf(result))
 
   if (code.length) {

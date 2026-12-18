@@ -1571,6 +1571,58 @@ export interface Translations {
     title: string
   }
   directionNotes: {
+    editor: {
+      accept: string
+      aiMenu: string
+      applyToNote: string
+      applyToSelection: string
+      autoformat: string
+      bold: string
+      checkSpelling: string
+      codeBlock: string
+      commandName: string
+      conflict: string
+      customInstruction: string
+      customPlaceholder: string
+      deleteCommand: string
+      diffSkipped: (count: number) => string
+      done: string
+      edit: string
+      failed: string
+      heading: string
+      improveStyle: string
+      italic: string
+      list: string
+      model: (name: string) => string
+      noChanges: string
+      readFailed: string
+      reject: string
+      reviewing: string
+      run: string
+      running: (done: number, total: number) => string
+      save: string
+      saveAsCommand: string
+      saveFailed: string
+      saved: string
+      showPreview: string
+      hidePreview: string
+      stop: string
+      stopped: string
+      structure: string
+      syncScroll: string
+      truncated: string
+      unsaved: string
+      unsavedConfirm: string
+      warnings: {
+        code: (items: string) => string
+        empty: string
+        length: (percent: number) => string
+        links: (items: string) => string
+        numbers: (items: string) => string
+        tags: (items: string) => string
+      }
+      yourCommands: string
+    }
     changeFolder: string
     clearFilter: string
     filterByTag: string

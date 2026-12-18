@@ -54,6 +54,7 @@ export function prefixLines(text: string, from: number, to: number, prefix: stri
   const end = lineEnd(text, to > from && text[to - 1] === '\n' ? to - 1 : to)
   const lines = text.slice(start, end).split('\n')
   const all = lines.every(line => line.startsWith(prefix) || line.trim() === '')
+
   const next = lines
     .map(line => (line.trim() === '' ? line : all ? line.slice(prefix.length) : `${prefix}${line}`))
     .join('\n')
@@ -67,6 +68,7 @@ export function toggleHeading(text: string, from: number, to: number): TextEdit 
   const end = lineEnd(text, to)
   const lines = text.slice(start, end).split('\n')
   const all = lines.every(line => /^#{1,6}\s/.test(line) || line.trim() === '')
+
   const next = lines
     .map(line =>
       line.trim() === '' ? line : all ? line.replace(/^#{1,6}\s+/, '') : `## ${line.replace(/^#{1,6}\s+/, '')}`

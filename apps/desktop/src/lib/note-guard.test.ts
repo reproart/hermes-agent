@@ -8,6 +8,7 @@ describe('checkNoteEdit', () => {
   it('accepts a faithful edit', () => {
     const original =
       'claw esp32 #ai #embs\nsee https://example.com/a and [doc](https://x.test/d), 12 items on 2026-01-05\n`code`'
+
     const result =
       'Claw ESP32 #ai #embs\n\nSee https://example.com/a and [doc](https://x.test/d), 12 items on 2026-01-05.\n\n`code`'
 

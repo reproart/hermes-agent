@@ -35,6 +35,7 @@ describe('diffText', () => {
 
   it('always reconstructs both sides exactly (randomised edits)', () => {
     let seed = 7
+
     const rand = (n: number) => {
       seed = (seed * 1103515245 + 12345) & 0x7fffffff
 
@@ -100,7 +101,6 @@ describe('collapseUnchanged', () => {
     const tail = 'y'.repeat(2000)
     const view = collapseUnchanged(diffText(`old ${tail}`, `new ${tail}`), 50)
 
-    expect(view.map(p => p.kind)).toEqual(['del', 'add', 'skip'].slice(0, 0).concat(view.map(p => p.kind)))
     expect(view[view.length - 1].kind).toBe('skip')
   })
 })

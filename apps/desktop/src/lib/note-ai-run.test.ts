@@ -34,6 +34,7 @@ describe('runNoteAi', () => {
       text: chunk.trim(),
       truncated: false
     })
+
     const text = `${'a '.repeat(100)}\n\n${'b '.repeat(100)}\n`
 
     expect((await runNoteAi({ call: trimming, maxChars: 260, text })).text).toBe(text)
@@ -41,11 +42,13 @@ describe('runNoteAi', () => {
 
   it('stops between pieces when aborted', async () => {
     const controller = new AbortController()
+
     const call = vi.fn(async (chunk: string) => {
       controller.abort()
 
       return upper(chunk)
     })
+
     const text = `${'a '.repeat(100)}\n\n${'b '.repeat(100)}`
 
     await expect(runNoteAi({ call, maxChars: 260, signal: controller.signal, text })).rejects.toMatchObject({
@@ -57,6 +60,7 @@ describe('runNoteAi', () => {
   it('reports which piece failed or was cut off', async () => {
     const text = `${'a '.repeat(100)}\n\n${'b '.repeat(100)}`
     let n = 0
+
     const flaky = async (chunk: string): Promise<NoteAiAnswer> => {
       if (++n === 2) {
         throw new Error('rate limited')

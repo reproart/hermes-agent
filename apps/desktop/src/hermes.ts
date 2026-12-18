@@ -405,6 +405,27 @@ export function searchNotesByMeaning(path: string, query: string, limit = 20): P
   })
 }
 
+export interface NoteAiResponse {
+  model: string
+  text: string
+  truncated: boolean
+}
+
+/** One model command over some note text. `command` is a built-in id; `instruction` a custom one. */
+export function runNoteAiCommand(input: {
+  command?: string
+  instruction?: string
+  text: string
+}): Promise<NoteAiResponse> {
+  return window.hermesDesktop.api<NoteAiResponse>({
+    ...profileScoped(),
+    path: '/api/notes/ai',
+    method: 'POST',
+    body: input,
+    timeoutMs: 200_000
+  })
+}
+
 export function listCustomProviders(): Promise<{ providers: CustomProvider[] }> {
   return window.hermesDesktop.api<{ providers: CustomProvider[] }>({
     ...profileScoped(),

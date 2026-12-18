@@ -81,6 +81,7 @@ export function splitNoteBlocks(markdown: string): NoteBlock[] {
 
   for (const block of raw) {
     const previous = merged[merged.length - 1]
+
     const continues =
       previous && isListStart(previous.text) && (isListStart(block.text) || /^\s{2,}\S/.test(block.text))
 

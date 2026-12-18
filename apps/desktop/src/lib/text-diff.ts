@@ -156,15 +156,25 @@ export function collapseUnchanged(parts: readonly DiffPart[], keep = 240): ViewP
     const hasBefore = parts[0] !== part
     const hasAfter = parts[parts.length - 1] !== part
     const out: ViewPart[] = []
+    // Cut at word boundaries so a shown fragment never starts or ends mid-word.
+    const headEnd = hasBefore ? Math.max(part.text.lastIndexOf(' ', keep), part.text.lastIndexOf('\n', keep), 0) : 0
+    const tailRaw = part.text.length - keep
+
+    const tailSpace = Math.min(
+      ...[part.text.indexOf(' ', tailRaw), part.text.indexOf('\n', tailRaw)].filter(i => i >= 0),
+      part.text.length
+    )
+
+    const tailStart = hasAfter ? tailSpace : part.text.length
 
     if (hasBefore) {
-      out.push({ kind: 'same', text: part.text.slice(0, keep) })
+      out.push({ kind: 'same', text: part.text.slice(0, headEnd) })
     }
 
-    out.push({ count: part.text.length - (hasBefore ? keep : 0) - (hasAfter ? keep : 0), kind: 'skip' })
+    out.push({ count: tailStart - headEnd, kind: 'skip' })
 
     if (hasAfter) {
-      out.push({ kind: 'same', text: part.text.slice(-keep) })
+      out.push({ kind: 'same', text: part.text.slice(tailStart) })
     }
 
     return out

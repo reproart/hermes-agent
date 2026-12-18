@@ -20,6 +20,7 @@ import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
 import { PageSearchShell } from '../page-search-shell'
 import type { SetStatusbarItemGroup } from '../shell/statusbar-controls'
 
+import { NoteEditor } from './note-editor'
 import { SemanticResultList, SemanticSetup, useSemanticResults } from './semantic-results'
 import { NotesTagFilter } from './tag-filter'
 
@@ -44,6 +45,7 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
   const [query, setQuery] = useState('')
   const [chipTags, setChipTags] = useState<string[]>([])
   const [semantic, setSemantic] = useState(false)
+  const [editing, setEditing] = useState(false)
   const semanticStatus = useStore($semanticStatus)
   const [selected, setSelected] = useState<HermesNoteFile | null>(null)
   const profile = normalizeProfileKey(newChatProfile ?? gatewayProfile)
@@ -173,10 +175,10 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
       <div
         className={cn(
           'grid h-full min-h-0',
-          selected ? 'grid-cols-[minmax(13rem,17rem)_minmax(0,1fr)]' : 'grid-cols-1'
+          selected && !editing ? 'grid-cols-[minmax(13rem,17rem)_minmax(0,1fr)]' : 'grid-cols-1'
         )}
       >
-        <div className="min-h-0 overflow-y-auto px-3 pb-6">
+        <div className={cn('min-h-0 overflow-y-auto px-3 pb-6', editing && 'hidden')}>
           {!dir && (
             <div className="mx-auto flex max-w-md flex-col items-start gap-2 pt-10">
               <p className="text-sm text-(--ui-text-secondary)">{copy.hint}</p>
@@ -256,7 +258,17 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
           {state.truncated && <p className="pt-2 text-xs text-(--ui-text-tertiary)">{copy.truncated}</p>}
         </div>
 
-        {selected && <NotePreview act={act} file={selected} onClose={() => setSelected(null)} />}
+        {selected &&
+          (editing ? (
+            <NoteEditor
+              file={selected}
+              key={selected.path}
+              onClose={() => setEditing(false)}
+              onSaved={() => void loadNotes(profile)}
+            />
+          ) : (
+            <NotePreview act={act} file={selected} onClose={() => setSelected(null)} onEdit={() => setEditing(true)} />
+          ))}
       </div>
     </PageSearchShell>
   )
@@ -270,11 +282,13 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
 function NotePreview({
   act,
   file,
-  onClose
+  onClose,
+  onEdit
 }: {
   act: (run: () => Promise<{ error?: string; ok: boolean }>) => void
   file: HermesNoteFile
   onClose: () => void
+  onEdit: () => void
 }) {
   const copy = useI18n().t.directionNotes
   const [state, setState] = useState<{ error?: string; text?: string; truncated?: boolean }>({})
@@ -308,10 +322,13 @@ function NotePreview({
           <h2 className="truncate text-sm font-semibold">{file.name}</h2>
           {file.folder && <p className="truncate text-[0.6875rem] text-(--ui-text-tertiary)">{file.folder}</p>}
         </div>
+        <Button onClick={onEdit} size="xs" variant="secondary">
+          {copy.editor.edit}
+        </Button>
         <Button
           onClick={() => act(() => window.hermesDesktop.notes.open(file.path, 'ia-writer'))}
           size="xs"
-          variant="secondary"
+          variant="ghost"
         >
           {copy.openInWriter}
         </Button>

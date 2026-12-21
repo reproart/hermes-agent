@@ -4365,6 +4365,12 @@ class APIServerAdapter(BasePlatformAdapter):
                 register_task_routes(self._app, self)
             except Exception:  # noqa: BLE001 — the rest of the API must still start
                 logger.warning("[%s] task routes unavailable", self.name, exc_info=True)
+            try:
+                from gateway.platforms.api_notes import register_note_routes
+
+                register_note_routes(self._app, self)
+            except Exception:  # noqa: BLE001
+                logger.warning("[%s] note routes unavailable", self.name, exc_info=True)
             # Store the adapter after native routes are registered. Local Hermes-Relay
             # bootstrap shims use this key as a feature-detection hook; registering
             # native routes first lets those shims no-op instead of shadowing the

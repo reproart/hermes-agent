@@ -185,6 +185,19 @@ curl -s -X DELETE $URL/v1/debug/requests -H "$AUTH"
 
 Если эндпоинт выключен, ответ `404 debug_off` с подсказкой, как его включить.
 
+## Проверка работающего API
+
+Скрипт `scripts/local_api_smoke.py` (только стандартная библиотека) проходит по запущенному API и печатает PASS/FAIL по каждой проверке: ответ `/health`, отказ без токена и с чужим `Host`, доски, карточки, заметки, отладочный эндпоинт, создание сессии.
+
+```bash
+python3 scripts/local_api_smoke.py            # только чтение, ничего не меняет
+python3 scripts/local_api_smoke.py --chat     # + один ход агента (несколько токенов)
+python3 scripts/local_api_smoke.py --write    # + карточка «API smoke test» (создаётся и закрывается) и заметка с таким именем
+python3 scripts/local_api_smoke.py --config ~/.hermes/profiles/embs/api.json   # другой профиль
+```
+
+Адрес и токен берутся из `~/.hermes/api.json` (или `$HERMES_HOME/api.json`). Код возврата 0, если все проверки прошли.
+
 ## Безопасность
 
 - Токен даёт агенту выполнять команды на вашем компьютере. Относитесь к нему как к паролю: он лежит в `~/.hermes/.env` и `api.json` (права `0600`).

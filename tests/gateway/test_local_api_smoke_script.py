@@ -73,6 +73,7 @@ def test_the_smoke_script_passes_against_a_real_server(live_server, tmp_path, mo
     failed = [r for r in results if not r[1]]
     assert not failed, failed
     names = [r[0] for r in results]
+    assert "DELETE /api/sessions/{id} (clean up)" in names
     assert "POST /v1/tasks (create a card)" in names and "POST /v1/notes (create a note)" in names
     assert (notes / "API smoke test.md").read_text(encoding="utf-8").endswith("#smoke\n")
 

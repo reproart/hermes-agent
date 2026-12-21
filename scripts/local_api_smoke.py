@@ -117,6 +117,11 @@ def run(client: Client, *, chat: bool = False, write: bool = False, log: Callabl
         reply = ((payload or {}).get("message") or {}).get("content") if isinstance(payload, dict) else None
         check("agent answers a message", status == 200 and bool(reply), f"HTTP {status}: {_err(payload)}" if not reply else reply.strip()[:80])
 
+    if session_id:
+        # Leave no empty "session" behind in the user's chat list.
+        status, _ = client.call("DELETE", f"/api/sessions/{session_id}")
+        check("DELETE /api/sessions/{id} (clean up)", status == 200, f"HTTP {status}")
+
     if write:
         status, payload = client.call("POST", "/v1/tasks", {"board": "default", "title": "API smoke test", "owner": "me"})
         task = payload.get("task") if isinstance(payload, dict) else None

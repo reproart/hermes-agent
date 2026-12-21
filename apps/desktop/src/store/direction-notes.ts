@@ -55,6 +55,16 @@ export async function syncNotesLibrary(profile: string, dir: string, action: 'ad
   }
 }
 
+/**
+ * Register every remembered notes folder (all profiles) with its backend. Run when the app connects,
+ * so the agent knows the library in a chat started without ever opening Notes in this session.
+ */
+export function syncAllNotesLibraries() {
+  for (const [profile, dir] of Object.entries($notesDirs.get())) {
+    void syncNotesLibrary(profile, dir)
+  }
+}
+
 export function setDirectionNotesDir(profile: string, dir: null | string) {
   const next = { ...$notesDirs.get() }
   const key = directionBoardSlug(profile)

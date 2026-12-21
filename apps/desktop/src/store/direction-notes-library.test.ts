@@ -52,3 +52,19 @@ describe("notes folder and the agent's notes library", () => {
     expect(setSemanticLibraryFolder).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('syncAllNotesLibraries', () => {
+  it('registers the remembered folder of every profile', async () => {
+    window.localStorage.setItem(
+      'hermes:direction:notes-dirs:v1',
+      JSON.stringify({ default: '/n/Default', work: '/n/Work' })
+    )
+    const { syncAllNotesLibraries } = await import('./direction-notes')
+
+    syncAllNotesLibraries()
+
+    await vi.waitFor(() => expect(setSemanticLibraryFolder).toHaveBeenCalledTimes(2))
+    expect(setSemanticLibraryFolder).toHaveBeenCalledWith('default', '/n/Default', 'add')
+    expect(setSemanticLibraryFolder).toHaveBeenCalledWith('work', '/n/Work', 'add')
+  })
+})

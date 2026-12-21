@@ -23,6 +23,7 @@ import {
 } from '../lib/session-source'
 import { latestSessionTodos } from '../lib/todos'
 import { setCronFocusJobId, setCronJobs } from '../store/cron'
+import { syncAllNotesLibraries } from '../store/direction-notes'
 import {
   $panesFlipped,
   $pinnedSessionIds,
@@ -846,9 +847,13 @@ export function DesktopController() {
     handleGatewayEvent: handleDesktopGatewayEvent,
     onConnectionReady: c => {
       connectionRef.current = c
+      // The agent's notes library comes from the notes folders chosen in Notes: register them now,
+      // not only when the Notes page happens to be opened.
+      syncAllNotesLibraries()
     },
     onGatewayReady: g => {
       gatewayRef.current = g
+      syncAllNotesLibraries() // a no-op for folders already registered; retries one that failed
     },
     refreshHermesConfig,
     refreshSessions

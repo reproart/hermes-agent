@@ -130,7 +130,8 @@ def run(client: Client, *, chat: bool = False, write: bool = False, log: Callabl
             status, _ = client.call("POST", f"/v1/tasks/{task['id']}/comments?board=default", {"text": "created by local_api_smoke.py", "author": "smoke"})
             check("POST /v1/tasks/{id}/comments", status == 201, f"HTTP {status}")
             status, payload = client.call("PATCH", f"/v1/tasks/{task['id']}?board=default", {"status": "done"})
-            check("PATCH /v1/tasks/{id} (mark done)", status == 200 and (payload.get("task") or {}).get("status") == "done", f"HTTP {status}: {_err(payload)}")
+            closed = status == 200 and (payload.get("task") or {}).get("status") == "done"
+            check("PATCH /v1/tasks/{id} (mark done)", closed, f"HTTP {status}" if closed else f"HTTP {status}: {_err(payload)}")
         status, payload = client.call("POST", "/v1/notes", {"title": "API smoke test", "text": "Created by scripts/local_api_smoke.py. You can delete this note.", "tags": ["smoke"]})
         if status == 404 and isinstance(payload, dict) and payload["error"].get("code") == "no_library":
             check("POST /v1/notes", True, "skipped: no notes library configured")

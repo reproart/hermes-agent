@@ -571,6 +571,39 @@ else:
     cors_middleware = None  # type: ignore[assignment]
 
 
+_LOOPBACK_HOSTNAMES = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+def _request_hostname(host_header: str) -> str:
+    """The hostname part of a Host header (port and IPv6 brackets removed, lowercased)."""
+    value = (host_header or "").strip().lower()
+    if value.startswith("["):
+        return value[1:].split("]", 1)[0]
+    return value.rsplit(":", 1)[0] if value.count(":") == 1 else value
+
+
+if AIOHTTP_AVAILABLE:
+    @web.middleware
+    async def loopback_host_middleware(request, handler):
+        """On a loopback-only bind, answer only requests addressed to a loopback name.
+
+        A web page can make the browser resolve its own hostname to 127.0.0.1 (DNS rebinding) and
+        then talk to this server as if same-origin; such a request still carries the attacker's
+        hostname in ``Host``. Rejecting it keeps the page out even if it learned the key. Binds
+        that are reachable from the network (containers, proxies) are not affected.
+        """
+        adapter = request.app.get("api_server_adapter")
+        if adapter is not None and not is_network_accessible(adapter._host):
+            if _request_hostname(request.headers.get("Host", "")) not in _LOOPBACK_HOSTNAMES:
+                return web.json_response(
+                    {"error": {"message": "Host not allowed", "type": "invalid_request_error", "code": "host_not_allowed"}},
+                    status=403,
+                )
+        return await handler(request)
+else:
+    loopback_host_middleware = None  # type: ignore[assignment]
+
+
 def _openai_error(message: str, err_type: str = "invalid_request_error", param: str = None, code: str = None) -> Dict[str, Any]:
     """OpenAI-style error envelope."""
     return {
@@ -4235,6 +4268,46 @@ class APIServerAdapter(BasePlatformAdapter):
     # BasePlatformAdapter interface
     # ------------------------------------------------------------------
 
+    # -- discovery file ---------------------------------------------------------------------
+
+    @staticmethod
+    def discovery_file_path() -> Path:
+        from hermes_constants import get_hermes_home
+
+        return get_hermes_home() / "api.json"
+
+    def _write_discovery_file(self) -> None:
+        """Tell local programs where the API is and how to authenticate (0600, like the .env).
+
+        ``pid`` lets a reader tell a live server from a stale file left by a crash.
+        """
+        try:
+            path = self.discovery_file_path()
+            host = "127.0.0.1" if self._host in ("0.0.0.0", "::") else self._host
+            payload = {
+                "url": f"http://{host}:{self._port}",
+                "port": self._port,
+                "token": self._api_key,
+                "pid": os.getpid(),
+                "docs": "https://github.com/reproart/hermes-agent/blob/main/docs/local-api.ru.md",
+            }
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".json.tmp")
+            fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(payload, handle, indent=2)
+            os.replace(tmp, path)
+        except Exception:  # noqa: BLE001 — a convenience file must never stop the server
+            logger.debug("Could not write the API discovery file", exc_info=True)
+
+    def _remove_discovery_file(self) -> None:
+        try:
+            path = self.discovery_file_path()
+            if path.exists() and json.loads(path.read_text(encoding="utf-8")).get("pid") == os.getpid():
+                path.unlink()
+        except Exception:  # noqa: BLE001
+            logger.debug("Could not remove the API discovery file", exc_info=True)
+
     async def connect(self) -> bool:
         """Start the aiohttp web server."""
         if not AIOHTTP_AVAILABLE:
@@ -4242,7 +4315,7 @@ class APIServerAdapter(BasePlatformAdapter):
             return False
 
         try:
-            mws = [mw for mw in (cors_middleware, body_limit_middleware, security_headers_middleware) if mw is not None]
+            mws = [mw for mw in (loopback_host_middleware, cors_middleware, body_limit_middleware, security_headers_middleware) if mw is not None]
             self._app = web.Application(middlewares=mws, client_max_size=MAX_REQUEST_BYTES)
             assert self._app is not None
             self._app.router.add_get("/health", self._handle_health)
@@ -4286,6 +4359,12 @@ class APIServerAdapter(BasePlatformAdapter):
             self._app.router.add_get("/v1/runs/{run_id}/events", self._handle_run_events)
             self._app.router.add_post("/v1/runs/{run_id}/approval", self._handle_run_approval)
             self._app.router.add_post("/v1/runs/{run_id}/stop", self._handle_stop_run)
+            try:
+                from gateway.platforms.api_tasks import register_task_routes
+
+                register_task_routes(self._app, self)
+            except Exception:  # noqa: BLE001 — the rest of the API must still start
+                logger.warning("[%s] task routes unavailable", self.name, exc_info=True)
             # Store the adapter after native routes are registered. Local Hermes-Relay
             # bootstrap shims use this key as a feature-detection hook; registering
             # native routes first lets those shims no-op instead of shadowing the
@@ -4345,6 +4424,7 @@ class APIServerAdapter(BasePlatformAdapter):
             await self._site.start()
 
             self._mark_connected()
+            self._write_discovery_file()
             logger.info(
                 "[%s] API server listening on http://%s:%d (model: %s)",
                 self.name, self._host, self._port, self._model_name,
@@ -4368,6 +4448,7 @@ class APIServerAdapter(BasePlatformAdapter):
         (OSError: [Errno 24] Too many open files, #37011).
         """
         self._mark_disconnected()
+        self._remove_discovery_file()
         if self._response_store is not None:
             try:
                 self._response_store.close()

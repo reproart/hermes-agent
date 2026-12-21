@@ -273,7 +273,32 @@ export const zh: Translations = {
       mcp: 'MCP',
       archivedChats: '已归档对话',
       about: '关于',
+      localApi: '本地 API',
       notifications: '通知'
+    },
+    localApi: {
+      copy: '复制',
+      docs: '参考文档',
+      example: '示例',
+      exampleTail: 'API 发来的消息和卡片与应用内使用同一个智能体，包括其工具和记忆。',
+      fileHint: '每个请求都必须携带它。本机程序也可从下面的文件读取地址和令牌。新令牌会使旧令牌失效。',
+      intro:
+        '本机上的程序（脚本、快捷指令、邮件规则）可通过 127.0.0.1 上的 HTTP 接口与智能体对话并管理卡片。默认关闭，需要下面的令牌，并在 Hermes 网关运行时可用。',
+      networkWarning: '服务器被设置为在本机以外监听（API_SERVER_HOST）。请妥善保管令牌。',
+      newToken: '新令牌',
+      newTokenConfirm: '生成新令牌？使用旧令牌的程序将停止工作。',
+      port: '端口',
+      portApply: '应用',
+      restartButton: '重启网关',
+      restartNeeded: '更改将在网关重启后生效。',
+      saveFailed: '无法更改本地 API',
+      statusNoGateway: '已开启，但网关未运行',
+      statusOff: '已关闭',
+      statusOn: url => `正在监听 ${url}`,
+      statusStarting: '启动中…',
+      title: '本地 API',
+      toggle: '开启本地 API',
+      token: '令牌'
     },
     notifications: {
       title: '通知',

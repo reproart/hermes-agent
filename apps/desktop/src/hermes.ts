@@ -13,6 +13,7 @@ import type {
   CronJobCreatePayload,
   CronJobUpdates,
   CustomProvider,
+  LocalApiState,
   ElevenLabsVoicesResponse,
   EnvVarInfo,
   HermesConfig,
@@ -69,6 +70,7 @@ export type {
   CronJobSchedule,
   CronJobUpdates,
   CustomProvider,
+  LocalApiState,
   ElevenLabsVoice,
   ElevenLabsVoicesResponse,
   EnvVarInfo,
@@ -394,6 +396,32 @@ export function setSemanticLibraryFolder(
     path: '/api/semantic-search/library',
     method: 'POST',
     body: { action, path, profile }
+  })
+}
+
+export function getLocalApi(): Promise<LocalApiState> {
+  return window.hermesDesktop.api<LocalApiState>({ ...profileScoped(), path: '/api/local-api' })
+}
+
+export function setLocalApi(input: {
+  enabled?: boolean
+  port?: number
+  rotate_token?: boolean
+}): Promise<LocalApiState> {
+  return window.hermesDesktop.api<LocalApiState>({
+    ...profileScoped(),
+    path: '/api/local-api',
+    method: 'PUT',
+    body: input
+  })
+}
+
+/** Start the gateway, or restart it when it is running, so it reads the new settings. */
+export function applyLocalApi(): Promise<{ name: string; ok: boolean; pid: number }> {
+  return window.hermesDesktop.api<{ name: string; ok: boolean; pid: number }>({
+    ...profileScoped(),
+    path: '/api/local-api/apply',
+    method: 'POST'
   })
 }
 

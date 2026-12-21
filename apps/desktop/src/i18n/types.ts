@@ -216,7 +216,31 @@ export interface Translations {
       mcp: string
       archivedChats: string
       about: string
+      localApi: string
       notifications: string
+    }
+    localApi: {
+      copy: string
+      docs: string
+      example: string
+      exampleTail: string
+      fileHint: string
+      intro: string
+      networkWarning: string
+      newToken: string
+      newTokenConfirm: string
+      port: string
+      portApply: string
+      restartButton: string
+      restartNeeded: string
+      saveFailed: string
+      statusNoGateway: string
+      statusOff: string
+      statusOn: (url: string) => string
+      statusStarting: string
+      title: string
+      toggle: string
+      token: string
     }
     notifications: {
       title: string

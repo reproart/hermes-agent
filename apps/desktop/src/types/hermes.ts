@@ -98,6 +98,20 @@ export interface OAuthPollResponse {
   status: 'approved' | 'denied' | 'error' | 'expired' | 'pending'
 }
 
+export interface LocalApiState {
+  default_port: number
+  discovery_file: string
+  docs: string
+  enabled: boolean
+  gateway_running: boolean
+  host: string
+  listening: boolean
+  loopback_only: boolean
+  port: number
+  token: string
+  url: string
+}
+
 export interface SemanticStatus {
   download_mb: number
   error: null | string

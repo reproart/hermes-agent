@@ -277,7 +277,33 @@ export const en: Translations = {
       mcp: 'MCP',
       archivedChats: 'Archived Chats',
       about: 'About',
+      localApi: 'Local API',
       notifications: 'Notifications'
+    },
+    localApi: {
+      copy: 'Copy',
+      docs: 'The reference',
+      example: 'Example',
+      exampleTail: 'Messages and cards from the API go through the same agent as in the app, with its tools and memory.',
+      fileHint:
+        'Every request must carry it. Programs on this computer can also read the address and token from the file below. A new token stops the old one.',
+      intro:
+        'A program on this computer (a script, Shortcuts, an email rule) can talk to the agent and manage cards through an HTTP interface on 127.0.0.1. It is off by default, needs the token below, and works while the Hermes gateway is running.',
+      networkWarning: 'The server is set to listen beyond this computer (API_SERVER_HOST). Keep the token secret.',
+      newToken: 'New token',
+      newTokenConfirm: 'Make a new token? Programs using the old one will stop working.',
+      port: 'Port',
+      portApply: 'Apply',
+      restartButton: 'Restart gateway',
+      restartNeeded: 'Changes take effect after the gateway restarts.',
+      saveFailed: 'Could not change the Local API',
+      statusNoGateway: 'ON, BUT THE GATEWAY IS NOT RUNNING',
+      statusOff: 'OFF',
+      statusOn: url => `LISTENING ON ${url}`,
+      statusStarting: 'STARTING…',
+      title: 'Local API',
+      toggle: 'Turn on the local API',
+      token: 'Token'
     },
     notifications: {
       title: 'Notifications',

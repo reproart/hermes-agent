@@ -11,6 +11,7 @@
 | Веб-поиск и загрузка страниц через DeepSeek | Settings → Providers → API keys + `config.yaml` | правка `config.yaml` |
 | Напоминания у карточек | карточка → **Set reminder** | один раз настроить доставку (`hermes gateway setup`) |
 | Меньше токенов на запрос | — | `hermes tools …`, `config.yaml` |
+| Local API (скрипты, письма, карточки снаружи) | Settings → **Local API** | не нужна (подробно: `local-api.ru.md`) |
 | Обновление | Settings → About → **Check now** | не нужна |
 
 Команды `hermes …` выполняйте в обычном Терминале на той машине, где установлен Hermes. Если команда не найдена, откройте новое окно Терминала (PATH обновляется при запуске оболочки).

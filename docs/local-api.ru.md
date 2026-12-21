@@ -1,0 +1,109 @@
+# Local API Hermes
+
+HTTP-интерфейс на `127.0.0.1`, через который программа на этом компьютере (скрипт, «Быстрые команды» macOS, правило почты, Raycast) может **поговорить с агентом** и **управлять карточками направлений** (создавать, смотреть состояние, закрывать, комментировать).
+
+Это API шлюза Hermes (`hermes gateway`): он работает, пока шлюз запущен, и не зависит от открытого окна приложения.
+
+- **По умолчанию выключен.** Включается в **Settings → Local API** (там же порт, токен и статус) или переменными `API_SERVER_ENABLED=true`, `API_SERVER_KEY=…` в `~/.hermes/.env` и `hermes gateway`.
+- **Только этот компьютер, только с токеном.** Сервер слушает `127.0.0.1`. Каждый запрос должен нести токен. Запросы с `Origin` страницы браузера отклоняются (если вы не разрешили его в `API_SERVER_CORS_ORIGINS`), а на loopback-привязке отклоняются и запросы с чужим `Host` (защита от DNS rebinding).
+- **Агент тот же, что в приложении:** те же инструменты, память, модель профиля. Ограничьте инструменты для автоматизации сами, если нужно (`hermes tools`).
+
+## Адрес и токен
+
+Settings → Local API показывает оба. Программа может прочитать их из файла `~/.hermes/api.json` (права `0600`, пишется при запуске сервера, удаляется при остановке):
+
+```json
+{ "url": "http://127.0.0.1:8642", "port": 8642, "token": "…", "pid": 12345, "docs": "…" }
+```
+
+Если `pid` не запущенный процесс, файл устарел. Порт по умолчанию **8642**, меняется в настройках. У каждого профиля свой `api.json`.
+
+```bash
+URL=$(python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/.hermes/api.json')))['url'])")
+TOKEN=$(python3 -c "import json,os;print(json.load(open(os.path.expanduser('~/.hermes/api.json')))['token'])")
+curl -s $URL/v1/tasks -H "Authorization: Bearer $TOKEN"
+```
+
+Запросы с телом: `Content-Type: application/json`.
+
+## Ошибки
+
+```json
+{ "error": { "message": "…", "type": "invalid_request_error", "code": "not_found" } }
+```
+
+`401` нет или неверный токен · `403` чужой `Origin` или `Host` · `400` неверное тело или параметр · `404` нет карточки или доски · `409` конфликт · `501` на машине нет зависимостей дашборда (fastapi) для задач.
+
+## Карточки (tasks)
+
+Карточка — это задача доски направления; доска называется как профиль (`default`, `embs`, …). `owner`: `agent` — назначена профилю, её берёт исполнитель; `me` — ваша, исполнителя нет. Поведение (статусы, комментарии, приоритет) то же, что на доске в приложении.
+
+| Запрос | Что делает |
+|---|---|
+| `GET /v1/boards` | список досок |
+| `GET /v1/tasks?board=&status=&owner=&limit=` | карточки доски (`board` по умолчанию `default`; закрытые тоже в списке) |
+| `POST /v1/tasks` | создать: `{title, body?, board?, owner? ("me"/"agent"), priority?, idempotency_key?}` → `201 {task}` |
+| `GET /v1/tasks/{id}?board=` | карточка и комментарии |
+| `PATCH /v1/tasks/{id}?board=` | изменить: `{status? ("todo","ready","done",…), owner?, priority?, title?, body?, summary?}` |
+| `POST /v1/tasks/{id}/comments?board=` | комментарий: `{text, author?}` |
+
+`idempotency_key` защищает от дублей: повторный запрос с тем же ключом возвращает ту же карточку (удобно для писем и вебхуков, которые могут прийти дважды).
+
+```bash
+# добавить карточку себе
+curl -s $URL/v1/tasks -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"board":"embs","title":"Заказать банковскую карточку","owner":"me"}'
+
+# поручить агенту (исполнитель подхватит, пока шлюз запущен)
+curl -s $URL/v1/tasks -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"board":"embs","title":"Разобрать входящие за неделю","owner":"agent","priority":2}'
+
+# что открыто у агента
+curl -s "$URL/v1/tasks?board=embs&owner=agent&status=running" -H "Authorization: Bearer $TOKEN"
+
+# закрыть карточку
+curl -s -X PATCH "$URL/v1/tasks/t_abc123?board=embs" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"status":"done"}'
+```
+
+## Чат с агентом
+
+Существующие эндпоинты шлюза (сессии сохраняются в базе Hermes и видны в списке чатов приложения):
+
+| Запрос | Что делает |
+|---|---|
+| `POST /api/sessions` | создать сессию: `{title?}` → `{session_id…}` |
+| `POST /api/sessions/{id}/chat` | один ход агента, ответ сразу: `{message}` → `{message:{content}}` |
+| `POST /api/sessions/{id}/chat/stream` | то же потоком (SSE) |
+| `GET /api/sessions/{id}/messages` | история |
+| `POST /v1/runs`, `GET /v1/runs/{id}/events` | долгий запуск с событиями и подтверждениями |
+| `POST /v1/chat/completions`, `/v1/responses` | совместимо с OpenAI |
+
+### Пример: разбор входящего письма
+
+Правило почты или скрипт отдаёт агенту письмо и получает решение; результат можно сразу превратить в карточку.
+
+```bash
+SESSION=$(curl -s $URL/api/sessions -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"title":"Входящие письма"}' | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('session_id') or d['id'])")
+
+curl -s $URL/api/sessions/$SESSION/chat -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d "$(python3 - <<'PY'
+import json
+mail = "От: бухгалтерия@example.com\nТема: Счёт за ноябрь\n\nПросим оплатить счёт до 20 декабря."
+print(json.dumps({"message": "Разбери письмо. Нужно ли действие и до какого срока? Ответь одной строкой.\n\n" + mail}))
+PY
+)"
+
+# если нужно действие: карточка, с ключом, чтобы повтор письма не создал дубль
+curl -s $URL/v1/tasks -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"board":"default","title":"Оплатить счёт бухгалтерии до 20.12","owner":"me","idempotency_key":"mail-<message-id>"}'
+```
+
+Для регулярной обработки заведите отдельную сессию (или по сессии на письмо) и не используйте одну сессию бесконечно: история растёт и дорожает.
+
+## Безопасность
+
+- Токен даёт агенту выполнять команды на вашем компьютере. Относитесь к нему как к паролю: он лежит в `~/.hermes/.env` и `api.json` (права `0600`).
+- **New token** в настройках меняет токен; программы со старым перестают работать, шлюз нужно перезапустить (кнопка рядом).
+- Не меняйте `API_SERVER_HOST` на не-loopback без необходимости: это выставляет сервер в сеть (в настройках появится предупреждение).

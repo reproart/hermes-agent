@@ -9,6 +9,7 @@ export type SettingsView =
   | 'gateway'
   | 'keys'
   | 'mcp'
+  | 'local-api'
   | 'notifications'
   | 'providers'
   | 'sessions'

@@ -4352,6 +4352,107 @@ async def semantic_search_install(profile: Optional[str] = None):
         return _semantic_status_payload()
 
 
+# -- Local API (the gateway's API server, managed from the desktop Settings) -----------------
+
+_LOCAL_API_DEFAULT_PORT = 8642
+_LOCAL_API_DOCS = "https://github.com/reproart/hermes-agent/blob/main/docs/local-api.ru.md"
+
+
+def _local_api_state() -> Dict[str, Any]:
+    """The API server's settings (from .env of the scoped profile) and whether it is answering."""
+    import httpx
+    from gateway.status import get_running_pid
+
+    env = load_env()
+    enabled = str(env.get("API_SERVER_ENABLED", "")).strip().lower() in {"true", "1", "yes"}
+    try:
+        port = int(env.get("API_SERVER_PORT") or _LOCAL_API_DEFAULT_PORT)
+    except ValueError:
+        port = _LOCAL_API_DEFAULT_PORT
+    host = (env.get("API_SERVER_HOST") or "127.0.0.1").strip() or "127.0.0.1"
+    token = str(env.get("API_SERVER_KEY") or "")
+    listening = False
+    try:
+        with httpx.Client(timeout=httpx.Timeout(1.0)) as client:
+            listening = client.get(f"http://127.0.0.1:{port}/health").status_code == 200
+    except Exception:  # noqa: BLE001 — not listening is the normal "off" answer
+        listening = False
+    return {
+        "enabled": enabled,
+        "host": host,
+        "port": port,
+        "default_port": _LOCAL_API_DEFAULT_PORT,
+        "token": token,
+        "url": f"http://127.0.0.1:{port}",
+        "loopback_only": host in {"127.0.0.1", "localhost", "::1"},
+        "gateway_running": bool(get_running_pid()),
+        "listening": listening,
+        "discovery_file": str(get_hermes_home() / "api.json"),
+        "docs": _LOCAL_API_DOCS,
+    }
+
+
+class LocalApiBody(BaseModel):
+    enabled: Optional[bool] = None
+    port: Optional[int] = None
+    rotate_token: bool = False
+    profile: Optional[str] = None
+
+
+@app.get("/api/local-api")
+def get_local_api(profile: Optional[str] = None):
+    with _profile_scope(profile):
+        return _local_api_state()
+
+
+@app.put("/api/local-api")
+def set_local_api(body: LocalApiBody, profile: Optional[str] = None):
+    """Turn the API server on/off, change its port, make or rotate the key. Settings are read when
+    the gateway starts, so the UI follows up with ``POST /api/local-api/apply``."""
+    import secrets
+
+    if body.port is not None and not (1024 <= body.port <= 65535):
+        raise HTTPException(status_code=400, detail="port must be between 1024 and 65535")
+    with _profile_scope(body.profile or profile):
+        env = load_env()
+        if body.enabled is True:
+            save_env_value("API_SERVER_ENABLED", "true")
+            # The server refuses to start without a key; make one the first time.
+            if not env.get("API_SERVER_KEY") or body.rotate_token:
+                save_env_value("API_SERVER_KEY", secrets.token_urlsafe(24))
+            if not env.get("API_SERVER_HOST"):
+                save_env_value("API_SERVER_HOST", "127.0.0.1")
+        elif body.enabled is False:
+            save_env_value("API_SERVER_ENABLED", "false")
+        elif body.rotate_token:
+            save_env_value("API_SERVER_KEY", secrets.token_urlsafe(24))
+        if body.port is not None:
+            save_env_value("API_SERVER_PORT", str(body.port))
+        return _local_api_state()
+
+
+@app.post("/api/local-api/apply")
+def apply_local_api(profile: Optional[str] = None):
+    """Make the gateway pick the settings up: start it, or restart it when it is already running."""
+    from gateway.status import get_running_pid
+
+    with _profile_scope(profile):
+        running = bool(get_running_pid())
+    try:
+        if running:
+            proc, _reused = _spawn_gateway_restart(profile)
+            name = "gateway-restart"
+        else:
+            proc = _spawn_hermes_action(_gateway_subcommand(profile, "start"), "gateway-start")
+            name = "gateway-start"
+    except HTTPException:
+        raise
+    except Exception as exc:
+        _log.exception("Local API apply failed")
+        raise HTTPException(status_code=500, detail=f"Could not start the gateway: {exc}")
+    return {"ok": True, "pid": proc.pid, "name": name}
+
+
 class SemanticLibraryBody(BaseModel):
     path: str
     action: str = "add"  # "add" | "remove"

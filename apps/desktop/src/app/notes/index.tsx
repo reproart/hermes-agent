@@ -332,9 +332,21 @@ function NotePreview({
         >
           {copy.openInWriter}
         </Button>
-        <CopyButton buttonSize="xs" disabled={state.text === undefined} label={copy.copyText} text={state.text ?? ''} />
-        <Button onClick={() => act(() => window.hermesDesktop.notes.reveal(file.path))} size="xs" variant="ghost">
-          {copy.reveal}
+        <CopyButton
+          appearance="icon"
+          buttonSize="icon-xs"
+          disabled={state.text === undefined}
+          label={copy.copyText}
+          text={state.text ?? ''}
+        />
+        <Button
+          aria-label={copy.reveal}
+          onClick={() => act(() => window.hermesDesktop.notes.reveal(file.path))}
+          size="icon-xs"
+          title={copy.reveal}
+          variant="ghost"
+        >
+          <Codicon name="folder-opened" size="0.875rem" />
         </Button>
         <Button
           aria-label={copy.closePreview}

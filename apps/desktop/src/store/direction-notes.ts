@@ -1,6 +1,7 @@
 import { atom } from 'nanostores'
 
 import type { HermesNoteFile } from '@/global'
+import { setSemanticLibraryFolder } from '@/hermes'
 import { directionBoardSlug } from '@/lib/direction-cards'
 
 /**
@@ -28,9 +29,36 @@ export const $notesDirs = atom<Record<string, string>>(readDirs())
 export const directionNotesDir = (profile: null | string | undefined): null | string =>
   $notesDirs.get()[directionBoardSlug(profile)] || null
 
+/** Folders already registered with the backend this session (so opening Notes does not repeat it). */
+const registered = new Set<string>()
+
+/**
+ * Tell the profile's backend about the notes folder, so the agent's `semantic_search` finds these
+ * notes in any chat (otherwise it only knows its working directory). Best-effort: the notes page
+ * works without it.
+ */
+export async function syncNotesLibrary(profile: string, dir: string, action: 'add' | 'remove' = 'add') {
+  const key = `${profile}\n${dir}`
+
+  if (action === 'add' && registered.has(key)) {
+    return
+  }
+
+  try {
+    await setSemanticLibraryFolder(profile, dir, action)
+
+    if (action === 'add') {
+      registered.add(key)
+    }
+  } catch {
+    // The backend may be unreachable or too old; the next open of Notes retries.
+  }
+}
+
 export function setDirectionNotesDir(profile: string, dir: null | string) {
   const next = { ...$notesDirs.get() }
   const key = directionBoardSlug(profile)
+  const previous = next[key]
 
   if (dir) {
     next[key] = dir
@@ -44,6 +72,15 @@ export function setDirectionNotesDir(profile: string, dir: null | string) {
     window.localStorage.setItem(KEY, JSON.stringify(next))
   } catch {
     // Not persisted; still applies for this run.
+  }
+
+  if (previous && previous !== dir) {
+    registered.delete(`${profile}\n${previous}`)
+    void syncNotesLibrary(profile, previous, 'remove')
+  }
+
+  if (dir) {
+    void syncNotesLibrary(profile, dir, 'add')
   }
 }
 

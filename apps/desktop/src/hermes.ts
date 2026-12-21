@@ -381,6 +381,22 @@ export function setEnvVar(key: string, value: string): Promise<{ ok: boolean }> 
   })
 }
 
+/**
+ * Add or remove a folder in the profile's notes library (`semantic_search.folders`), which the
+ * agent's `semantic_search` tool searches when its working directory is not a notes folder.
+ */
+export function setSemanticLibraryFolder(
+  profile: string,
+  path: string,
+  action: 'add' | 'remove'
+): Promise<{ folders: string[] }> {
+  return window.hermesDesktop.api<{ folders: string[] }>({
+    path: '/api/semantic-search/library',
+    method: 'POST',
+    body: { action, path, profile }
+  })
+}
+
 export function getSemanticStatus(): Promise<SemanticStatus> {
   return window.hermesDesktop.api<SemanticStatus>({ ...profileScoped(), path: '/api/semantic-search/status' })
 }

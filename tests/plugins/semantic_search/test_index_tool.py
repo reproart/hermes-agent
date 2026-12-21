@@ -191,7 +191,36 @@ def test_without_a_library_the_working_directory_is_searched(installed_tiny_mode
     monkeypatch.setattr(tool_mod, "configured_folders", lambda: [])
     monkeypatch.setenv("TERMINAL_CWD", str(tmp_path))
     assert tool_mod.target_folders(None) == [tmp_path]
-    assert tool_mod.target_folders("library") == [tmp_path]
+    with pytest.raises(tool_mod.NoNotesFolder, match="library"):
+        tool_mod.target_folders("library")  # nothing configured: ask for a path instead of guessing
+
+
+def test_the_home_directory_is_never_searched_implicitly(installed_tiny_model, tmp_path, monkeypatch):
+    """A chat started in the home directory used to index thousands of unrelated files and return
+    plausible-looking noise. Without a library or a notes folder it now says what to do."""
+    monkeypatch.setattr(tool_mod, "configured_folders", lambda: [])
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+    monkeypatch.setenv("TERMINAL_CWD", str(tmp_path))
+
+    out = json.loads(tool_mod.handle_semantic_search({"query": "politics"}))
+    assert "error" in out and "path" in out["error"] and "Notes" in out["error"]
+
+    # an explicit path is still honoured
+    (tmp_path / "n").mkdir()
+    (tmp_path / "n" / "a.md").write_text("# Food\nCook beet soup recipe.\n", encoding="utf-8")
+    ok = json.loads(tool_mod.handle_semantic_search({"query": "soup recipe", "path": str(tmp_path / "n")}))
+    assert ok["results"][0]["file"] == "a.md"
+
+
+def test_a_truncated_index_is_reported_to_the_model(installed_tiny_model, tmp_path, monkeypatch):
+    from plugins.semantic_search import index as index_mod
+
+    monkeypatch.setattr(index_mod, "MAX_FILES", 2)
+    for n in range(4):
+        (tmp_path / f"f{n}.md").write_text("# Food\nCook beet soup recipe.\n", encoding="utf-8")
+
+    out = json.loads(tool_mod.handle_semantic_search({"query": "soup recipe", "path": str(tmp_path)}))
+    assert "incomplete" in out["warning"]
 
 
 def test_library_search_merges_folders_and_reports_unavailable_ones(library, monkeypatch):

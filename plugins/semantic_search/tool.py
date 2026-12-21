@@ -10,7 +10,7 @@ from typing import Optional
 from tools.registry import tool_error, tool_result
 
 from . import hybrid
-from .index import Index
+from .index import MAX_FILES, Index
 from .model import get_model, is_installed
 
 logger = logging.getLogger(__name__)
@@ -22,8 +22,9 @@ SEMANTIC_SEARCH_SCHEMA = {
     "description": (
         "Search the user's notes (.md/.txt) by meaning and keywords, in any language. Returns the best "
         "matching sections with file paths (open one with read_file). Searches the working directory when "
-        "it is a notes folder, otherwise the user's configured notes library. `path` picks a folder; "
-        "\"library\" means all configured notes folders. Use search_files for exact strings."
+        "it is a notes folder, otherwise the user's configured notes library (if none is configured and the "
+        "working directory is not a notes folder, pass `path`). `path` picks a folder; \"library\" means all "
+        "configured notes folders. Use search_files for exact strings."
     ),
     "parameters": {
         "type": "object",
@@ -92,6 +93,20 @@ def _inside(folder: Path, parent: Path) -> bool:
         return False
 
 
+class NoNotesFolder(ValueError):
+    """Nothing sensible to search (the message tells the model what to do next)."""
+
+
+def _too_broad(folder: Path) -> bool:
+    """The home directory, the filesystem root, or anything above home: not a notes folder."""
+    try:
+        resolved = folder.resolve()
+        home = Path.home().resolve()
+    except OSError:
+        return False
+    return resolved == home or resolved == resolved.parent or _inside(home, resolved)
+
+
 def target_folders(path: Optional[str]) -> list[Path]:
     """Folders to search. An explicit ``path`` wins; ``"library"`` is every configured folder;
     otherwise the working directory when it is (inside) a notes folder or none is configured,
@@ -99,13 +114,26 @@ def target_folders(path: Optional[str]) -> list[Path]:
     text = (path or "").strip()
     library = configured_folders()
     if text.lower() == LIBRARY:
-        return library or [default_folder()]
+        if library:
+            return library
+        raise NoNotesFolder(
+            "No notes library is configured. Ask the user where their notes are and pass it as `path`, or "
+            "have them choose a notes folder in the Notes page (or set semantic_search.folders in config.yaml)."
+        )
     if text:
         return [resolve_folder(text)]
     cwd = default_folder()
-    if not library or any(_inside(cwd, folder) for folder in library):
+    if library and any(_inside(cwd, folder) for folder in library):
         return [cwd]
-    return library
+    if library:
+        return library
+    if _too_broad(cwd):
+        raise NoNotesFolder(
+            "No notes folder is set up, and the working directory is not a notes folder, so there is "
+            "nothing to search. Ask the user where their notes are and pass it as `path`, or have them "
+            "choose a notes folder in the Notes page (or set semantic_search.folders in config.yaml)."
+        )
+    return [cwd]
 
 
 def search_folder(folder: Path, query: str, limit: int = hybrid.DEFAULT_TOP_K) -> dict:
@@ -118,6 +146,11 @@ def search_folder(folder: Path, query: str, limit: int = hybrid.DEFAULT_TOP_K) -
     index = Index.load(folder.resolve()).sync(model)
     results = index.search(model, query, limit)
     out = {"query": query, "results": results, "index": index.stats()}
+    if index.scan_info.truncated:
+        out["warning"] = (
+            f"Only the first {MAX_FILES} note files of this folder are indexed, so results may be incomplete; "
+            "pass a narrower `path` (a subfolder) for a complete search."
+        )
     if not results:
         out["note"] = (
             "Nothing relevant found." if index.chunks
@@ -134,6 +167,7 @@ def search_folders(folders: list[Path], query: str, limit: int = hybrid.DEFAULT_
     merged: list[dict] = []
     stats: list[dict] = []
     skipped: list[str] = []
+    warnings: list[str] = []
     for folder in folders:
         try:
             one = search_folder(folder, query, limit)
@@ -142,6 +176,8 @@ def search_folders(folders: list[Path], query: str, limit: int = hybrid.DEFAULT_
             continue
         merged.extend(one["results"])
         stats.append(one["index"])
+        if one.get("warning"):
+            warnings.append(f"{folder}: {one['warning']}")
     merged.sort(key=lambda r: ((r.get("relevance") or 0.0), r.get("score") or 0.0), reverse=True)
     out: dict = {
         "query": query,
@@ -154,6 +190,8 @@ def search_folders(folders: list[Path], query: str, limit: int = hybrid.DEFAULT_
     }
     if skipped:
         out["skipped"] = skipped
+    if warnings:
+        out["warning"] = " ".join(warnings)
     if not out["results"]:
         out["note"] = "Nothing relevant found."
     return out
@@ -169,7 +207,7 @@ def handle_semantic_search(args: dict, **_kw) -> str:
         limit = hybrid.DEFAULT_TOP_K
     try:
         return tool_result(search_folders(target_folders((args or {}).get("path")), query, limit))
-    except (FileNotFoundError, NotADirectoryError) as exc:
+    except (FileNotFoundError, NotADirectoryError, NoNotesFolder) as exc:
         return tool_error(str(exc))
     except Exception as exc:  # noqa: BLE001
         logger.warning("semantic_search failed", exc_info=True)

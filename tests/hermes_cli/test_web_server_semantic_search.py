@@ -115,3 +115,27 @@ def test_search_finds_notes_by_meaning(client, model_dir, tmp_path):
 
     assert client.post("/api/semantic-search/search", json={"path": str(notes), "query": "  "}).status_code == 400
     assert client.post("/api/semantic-search/search", json={"path": str(notes / "nope"), "query": "x"}).status_code == 404
+
+
+def test_library_endpoint_adds_and_removes_folders_idempotently(client):
+    from hermes_cli.config import load_config
+
+    add = client.post("/api/semantic-search/library", json={"path": "/Users/me/Notes", "action": "add"})
+    assert add.status_code == 200 and add.json()["folders"] == ["/Users/me/Notes"]
+
+    # adding again (or with a trailing slash) keeps one entry
+    client.post("/api/semantic-search/library", json={"path": "/Users/me/Notes/", "action": "add"})
+    client.post("/api/semantic-search/library", json={"path": "/Users/me/Other", "action": "add"})
+    assert load_config()["semantic_search"]["folders"] == ["/Users/me/Notes", "/Users/me/Other"]
+
+    gone = client.post("/api/semantic-search/library", json={"path": "/Users/me/Notes", "action": "remove"})
+    assert gone.json()["folders"] == ["/Users/me/Other"]
+    assert client.post("/api/semantic-search/library", json={"path": "/nowhere", "action": "remove"}).json()["folders"] == ["/Users/me/Other"]
+
+    # the rest of the section survives
+    assert "model_dir" in load_config()["semantic_search"]
+
+
+def test_library_endpoint_validates_input(client):
+    assert client.post("/api/semantic-search/library", json={"path": "  ", "action": "add"}).status_code == 400
+    assert client.post("/api/semantic-search/library", json={"path": "/x", "action": "drop"}).status_code == 400

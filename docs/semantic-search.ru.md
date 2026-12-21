@@ -18,7 +18,7 @@ hermes semantic install
 
 - В приложении: **Notes → ✨**, затем обычный запрос в строке поиска.
 - Агент вызывает `semantic_search(query, path?, limit?)`. Без `path`: в чате направления — папка заметок направления (рабочая папка); в обычном чате — ваша **библиотека заметок** из `semantic_search.folders`; `path: "library"` — все папки библиотеки сразу.
-- Библиотека задаётся в `config.yaml` (или Settings → Config, поле `semantic_search.folders`, пути через запятую):
+- Папка, выбранная в **Notes**, попадает в библиотеку автоматически. Библиотека также задаётся в `config.yaml` (или Settings → Config, поле `semantic_search.folders`, пути через запятую):
 
   ```yaml
   semantic_search:

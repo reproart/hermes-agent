@@ -4352,6 +4352,41 @@ async def semantic_search_install(profile: Optional[str] = None):
         return _semantic_status_payload()
 
 
+class SemanticLibraryBody(BaseModel):
+    path: str
+    action: str = "add"  # "add" | "remove"
+    profile: Optional[str] = None
+
+
+@app.post("/api/semantic-search/library")
+def semantic_search_library(body: SemanticLibraryBody, profile: Optional[str] = None):
+    """Add or remove a folder in ``semantic_search.folders`` (the notes library the agent searches
+    when its working directory is not a notes folder). Idempotent; used by the desktop when the
+    user picks or removes a notes folder, so the agent can find those notes in any chat."""
+    if body.action not in ("add", "remove"):
+        raise HTTPException(status_code=400, detail='action must be "add" or "remove"')
+    path = str(Path(body.path.strip()).expanduser()).rstrip("/") if body.path.strip() else ""
+    if not path:
+        raise HTTPException(status_code=400, detail="path is required")
+    with _profile_scope(body.profile or profile):
+        cfg = load_config()
+        section = cfg.get("semantic_search")
+        section = dict(section) if isinstance(section, dict) else {}
+        raw = section.get("folders")
+        folders = [str(f) for f in raw if isinstance(f, str) and f.strip()] if isinstance(raw, list) else []
+        normalized = [str(Path(f).expanduser()).rstrip("/") for f in folders]
+        if body.action == "add" and path not in normalized:
+            folders.append(path)
+        elif body.action == "remove" and path in normalized:
+            folders = [f for f, n in zip(folders, normalized) if n != path]
+        else:
+            return {"folders": folders}
+        section["folders"] = folders
+        cfg["semantic_search"] = section
+        save_config(cfg)
+        return {"folders": folders}
+
+
 class SemanticSearchBody(BaseModel):
     path: str
     query: str

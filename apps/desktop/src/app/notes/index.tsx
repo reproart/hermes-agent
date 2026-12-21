@@ -11,7 +11,14 @@ import { directionBoardSlug } from '@/lib/direction-cards'
 import { FileText } from '@/lib/icons'
 import { filterNotes, parseNotesQuery, tagCounts } from '@/lib/notes-filter'
 import { cn } from '@/lib/utils'
-import { $notes, $notesDirs, chooseNotesFolder, loadNotes, setDirectionNotesDir } from '@/store/direction-notes'
+import {
+  $notes,
+  $notesDirs,
+  chooseNotesFolder,
+  loadNotes,
+  setDirectionNotesDir,
+  syncNotesLibrary
+} from '@/store/direction-notes'
 import { notifyError } from '@/store/notifications'
 import { $activeGatewayProfile, $newChatProfile, normalizeProfileKey } from '@/store/profile'
 import { $semanticStatus, refreshSemanticStatus } from '@/store/semantic-search'
@@ -53,6 +60,11 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
 
   useEffect(() => {
     void loadNotes(profile)
+
+    // A folder chosen before the agent learned about it (older versions) is registered now.
+    if (dir) {
+      void syncNotesLibrary(profile, dir)
+    }
   }, [profile, dir])
 
   useRefreshHotkey(() => void loadNotes(profile))

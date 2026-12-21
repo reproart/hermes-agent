@@ -126,6 +126,8 @@ export function LocalApiSettings() {
 
   const example = `curl -s ${state.url}/v1/tasks \\\n  -H "Authorization: Bearer ${token}"`
 
+  const debugExample = `curl -s "${state.url}/v1/debug/last-request?view=summary" \\\n  -H "Authorization: Bearer ${token}"`
+
   return (
     <SettingsContent>
       <div className="grid gap-4 py-2">
@@ -216,6 +218,17 @@ export function LocalApiSettings() {
               </code>
             </div>
 
+            <div className="grid gap-1">
+              <label className="flex items-center gap-3 text-sm">
+                <Switch
+                  checked={state.debug_endpoint}
+                  onCheckedChange={on => void run(() => setLocalApi({ debug_endpoint: on }), false)}
+                />
+                {copy.debugEndpoint}
+              </label>
+              <p className="text-xs text-(--ui-text-tertiary)">{copy.debugEndpointHint}</p>
+            </div>
+
             {pending && (
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-(--ui-text-secondary)">{copy.restartNeeded}</span>
@@ -230,6 +243,14 @@ export function LocalApiSettings() {
               <pre className="overflow-x-auto rounded-md bg-(--ui-bg-quaternary) px-3 py-2 font-mono text-xs">
                 {example}
               </pre>
+              {state.debug_endpoint && (
+                <>
+                  <span className="mt-2 text-sm font-medium">{copy.debugExample}</span>
+                  <pre className="overflow-x-auto rounded-md bg-(--ui-bg-quaternary) px-3 py-2 font-mono text-xs">
+                    {debugExample}
+                  </pre>
+                </>
+              )}
               <p className="text-xs text-(--ui-text-tertiary)">
                 {copy.exampleTail}{' '}
                 <a

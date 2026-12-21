@@ -282,6 +282,10 @@ export const en: Translations = {
     },
     localApi: {
       copy: 'Copy',
+      debugEndpoint: 'Developer endpoint: the last requests sent to the model',
+      debugEndpointHint:
+        'GET /v1/debug/last-request shows what really went to the model: the messages with the per-request additions, and the tools. Requests are kept in memory only while this is on, and the gateway must restart for the change to apply.',
+      debugExample: 'Developer endpoint example',
       docs: 'The reference',
       example: 'Example',
       exampleTail: 'Messages and cards from the API go through the same agent as in the app, with its tools and memory.',

@@ -4387,6 +4387,7 @@ def _local_api_state() -> Dict[str, Any]:
         "loopback_only": host in {"127.0.0.1", "localhost", "::1"},
         "gateway_running": bool(get_running_pid()),
         "listening": listening,
+        "debug_endpoint": bool((load_config().get("local_api") or {}).get("debug_endpoint", False)),
         "discovery_file": str(get_hermes_home() / "api.json"),
         "docs": _LOCAL_API_DOCS,
     }
@@ -4396,6 +4397,8 @@ class LocalApiBody(BaseModel):
     enabled: Optional[bool] = None
     port: Optional[int] = None
     rotate_token: bool = False
+    # The developer endpoint (last requests sent to the model); read when the gateway starts.
+    debug_endpoint: Optional[bool] = None
     profile: Optional[str] = None
 
 
@@ -4428,6 +4431,13 @@ def set_local_api(body: LocalApiBody, profile: Optional[str] = None):
             save_env_value("API_SERVER_KEY", secrets.token_urlsafe(24))
         if body.port is not None:
             save_env_value("API_SERVER_PORT", str(body.port))
+        if body.debug_endpoint is not None:
+            cfg = load_config()
+            section = cfg.get("local_api")
+            section = dict(section) if isinstance(section, dict) else {}
+            section["debug_endpoint"] = bool(body.debug_endpoint)
+            cfg["local_api"] = section
+            save_config(cfg)
         return _local_api_state()
 
 

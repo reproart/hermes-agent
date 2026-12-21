@@ -1,0 +1,7 @@
+name: debug-requests
+version: 1.0.0
+description: "Keeps the last requests this process sent to the model (messages, tools) in memory for the Local API's developer endpoint. Off unless local_api.debug_endpoint is true."
+author: Hermes Agent
+kind: backend
+hooks:
+  - pre_api_request

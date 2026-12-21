@@ -128,6 +128,61 @@ curl -s $URL/v1/tasks -H "Authorization: Bearer $TOKEN" -H 'Content-Type: applic
 
 Для регулярной обработки заведите отдельную сессию (или по сессии на письмо) и не используйте одну сессию бесконечно: история растёт и дорожает.
 
+## Отладка: что на самом деле ушло модели
+
+Нужна, когда надо понять, откуда берутся токены: какой системный промпт, сколько схем инструментов, что добавилось к запросу (память, контекстные файлы). Работает по запросам **процесса шлюза** (API, Telegram, cron…); чаты, начатые в окне приложения, идут через другой процесс и сюда не попадают.
+
+- **Выключено по умолчанию.** Включается в Settings → Local API (тумблер «Developer endpoint») или `local_api.debug_endpoint: true` в `config.yaml`, затем **перезапуск шлюза** (кнопка в карточке). Пока выключено, запросы не копируются и ничего не стоит.
+- Последние 10 запросов хранятся **только в памяти**, на диск не пишутся; при перезапуске шлюза исчезают. В ответе скрыты секреты, а встроенные картинки заменены пометкой.
+
+| Запрос | Что делает |
+|---|---|
+| `GET /v1/debug/last-request?n=1&view=full` | последние `n` запросов (1–10, новые первыми). `view=full` (по умолчанию): `messages` как отправлены, `tools`, `parameters` и `summary`; `view=summary`: только размеры |
+| `DELETE /v1/debug/requests` | забыть всё: `{"cleared": N}` |
+
+`summary` — это числа счёта: `messages.count` и `by_role`, `system_prompt_chars`, `tools.count`/`chars`/`names`, `total_chars`, `approx_input_tokens`.
+
+### Полный пример
+
+```bash
+# 0. Один раз: Settings → Local API → включить, затем тумблер
+#    «Developer endpoint…» и «Restart gateway».
+
+# 1. Адрес и токен из файла обнаружения (у каждого профиля свой api.json)
+CFG="$HOME/.hermes/api.json"
+URL=$(python3 -c "import json;print(json.load(open('$CFG'))['url'])")
+TOKEN=$(python3 -c "import json;print(json.load(open('$CFG'))['token'])")
+AUTH="Authorization: Bearer $TOKEN"
+
+# 2. Сделать запрос агенту: без него нечего смотреть
+SESSION=$(curl -s $URL/api/sessions -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"title":"debug"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['session']['id'])")
+curl -s $URL/api/sessions/$SESSION/chat -H "$AUTH" -H 'Content-Type: application/json' \
+  -d '{"message":"Привет, что ты умеешь?"}'
+
+# 3. Размеры последнего запроса
+curl -s "$URL/v1/debug/last-request?view=summary" -H "$AUTH" | python3 -m json.tool
+
+# 4. Весь запрос: сохранить и посмотреть по частям
+curl -s "$URL/v1/debug/last-request" -H "$AUTH" > last-request.json
+python3 - <<'PY'
+import json
+r = json.load(open("last-request.json"))["requests"][0]
+print("model:", r["model"], "| session:", r["session_id"])
+print("system prompt:", r["summary"]["system_prompt_chars"], "chars")
+print("tools:", r["summary"]["tools"]["count"], "schemas,", r["summary"]["tools"]["chars"], "chars")
+for t in sorted(r["tools"], key=lambda t: -len(json.dumps(t)))[:5]:
+    print("  ", t["function"]["name"], len(json.dumps(t)), "chars")
+print("--- system prompt (first 400 chars) ---")
+print(next(m["content"] for m in r["messages"] if m["role"] == "system")[:400])
+PY
+
+# 5. Забыть записанное
+curl -s -X DELETE $URL/v1/debug/requests -H "$AUTH"
+```
+
+Если эндпоинт выключен, ответ `404 debug_off` с подсказкой, как его включить.
+
 ## Безопасность
 
 - Токен даёт агенту выполнять команды на вашем компьютере. Относитесь к нему как к паролю: он лежит в `~/.hermes/.env` и `api.json` (права `0600`).

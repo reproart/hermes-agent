@@ -99,6 +99,7 @@ export interface OAuthPollResponse {
 }
 
 export interface LocalApiState {
+  debug_endpoint: boolean
   default_port: number
   discovery_file: string
   docs: string

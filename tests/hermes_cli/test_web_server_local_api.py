@@ -83,3 +83,12 @@ def test_apply_starts_the_gateway_when_it_is_not_running_and_restarts_it_otherwi
     monkeypatch.setattr("gateway.status.get_running_pid", lambda *a, **k: 123)
     assert client.post("/api/local-api/apply").json()["name"] == "gateway-restart"
     assert [c[0] for c in calls] == ["start", "restart"]
+
+
+def test_developer_endpoint_setting_is_off_by_default_and_saved_in_config(client):
+    from hermes_cli.config import load_config
+
+    assert client.get("/api/local-api").json()["debug_endpoint"] is False
+    on = client.put("/api/local-api", json={"debug_endpoint": True}).json()
+    assert on["debug_endpoint"] is True and load_config()["local_api"]["debug_endpoint"] is True
+    assert client.put("/api/local-api", json={"debug_endpoint": False}).json()["debug_endpoint"] is False

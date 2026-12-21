@@ -16,6 +16,7 @@ vi.mock('@/hermes', () => ({
 vi.mock('@/store/notifications', () => ({ notify: vi.fn(), notifyError: vi.fn() }))
 
 const state = (patch: Partial<LocalApiState> = {}): LocalApiState => ({
+  debug_endpoint: false,
   default_port: 8642,
   discovery_file: '/h/.hermes/api.json',
   docs: 'https://example.test/docs',
@@ -123,6 +124,24 @@ describe('LocalApiSettings', () => {
     fireEvent.click(apply)
     await waitFor(() => expect(setLocalApi).toHaveBeenCalledWith({ port: 47831 }))
     await waitFor(() => expect(applyLocalApi).toHaveBeenCalled())
+  })
+
+  it('the developer endpoint is a separate switch that needs a gateway restart and shows its own example', async () => {
+    getLocalApi.mockResolvedValue(state({ enabled: true, listening: true, token: 'tok-9' }))
+    setLocalApi.mockResolvedValue(state({ debug_endpoint: true, enabled: true, listening: true, token: 'tok-9' }))
+    await open()
+
+    expect(screen.queryByText('Developer endpoint example')).toBeNull()
+
+    const switches = await screen.findAllByRole('switch')
+
+    fireEvent.click(switches[switches.length - 1])
+
+    await waitFor(() => expect(setLocalApi).toHaveBeenCalledWith({ debug_endpoint: true }))
+    expect(applyLocalApi).not.toHaveBeenCalled()
+    expect(await screen.findByText('Changes take effect after the gateway restarts.')).toBeTruthy()
+    expect(screen.getByText('Developer endpoint example')).toBeTruthy()
+    expect(screen.getByText(/v1\/debug\/last-request\?view=summary/)).toBeTruthy()
   })
 
   it('says so when it is on but the gateway is not running, and warns about a network bind', async () => {

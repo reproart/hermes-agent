@@ -221,6 +221,9 @@ export interface Translations {
     }
     localApi: {
       copy: string
+      debugEndpoint: string
+      debugEndpointHint: string
+      debugExample: string
       docs: string
       example: string
       exampleTail: string

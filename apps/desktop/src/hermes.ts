@@ -404,6 +404,7 @@ export function getLocalApi(): Promise<LocalApiState> {
 }
 
 export function setLocalApi(input: {
+  debug_endpoint?: boolean
   enabled?: boolean
   port?: number
   rotate_token?: boolean

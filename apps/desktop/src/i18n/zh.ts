@@ -278,6 +278,10 @@ export const zh: Translations = {
     },
     localApi: {
       copy: '复制',
+      debugEndpoint: '开发者接口：最近发送给模型的请求',
+      debugEndpointHint:
+        'GET /v1/debug/last-request 显示实际发送给模型的内容：包含每次请求附加内容的消息，以及工具。开启期间请求只保存在内存中，更改需重启网关后生效。',
+      debugExample: '开发者接口示例',
       docs: '参考文档',
       example: '示例',
       exampleTail: 'API 发来的消息和卡片与应用内使用同一个智能体，包括其工具和记忆。',

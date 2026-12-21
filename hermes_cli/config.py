@@ -2009,6 +2009,13 @@ DEFAULT_CONFIG = {
         "write_approval": False,
     },
 
+    # Local API (the gateway's API server, managed in Settings -> Local API).
+    # `debug_endpoint` adds GET /v1/debug/last-request: the last requests sent to the model,
+    # kept in memory only. Read when the gateway starts.
+    "local_api": {
+        "debug_endpoint": False,
+    },
+
     # Semantic search over notes (plugins/semantic_search). The local embedding
     # model is a download cache shared by all profiles; leave model_dir empty to
     # use <default HERMES_HOME>/models/potion-multilingual-128M. Install it with

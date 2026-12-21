@@ -98,7 +98,7 @@ curl -s $URL/v1/notes/append -H "Authorization: Bearer $TOKEN" -H 'Content-Type:
 
 | Запрос | Что делает |
 |---|---|
-| `POST /api/sessions` | создать сессию: `{title?}` → `201 {session:{id,…}}` |
+| `POST /api/sessions` | создать сессию: `{title?}` → `201 {session:{id,…}}`; `title` должен быть уникальным (иначе `400 invalid_title`), без него сессия создаётся без названия |
 | `POST /api/sessions/{id}/chat` | один ход агента, ответ сразу: `{message}` → `{message:{content}}` |
 | `POST /api/sessions/{id}/chat/stream` | то же потоком (SSE) |
 | `GET /api/sessions/{id}/messages` | история |
@@ -110,6 +110,7 @@ curl -s $URL/v1/notes/append -H "Authorization: Bearer $TOKEN" -H 'Content-Type:
 Правило почты или скрипт отдаёт агенту письмо и получает решение; результат можно сразу превратить в карточку.
 
 ```bash
+# сессию создайте один раз и запомните id (название должно быть уникальным: повтор того же title даёт 400 invalid_title)
 SESSION=$(curl -s $URL/api/sessions -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"title":"Входящие письма"}' | python3 -c "import sys,json;d=json.load(sys.stdin);print(d['session']['id'])")
 
@@ -156,7 +157,8 @@ AUTH="Authorization: Bearer $TOKEN"
 
 # 2. Сделать запрос агенту: без него нечего смотреть
 SESSION=$(curl -s $URL/api/sessions -H "$AUTH" -H 'Content-Type: application/json' \
-  -d '{"title":"debug"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['session']['id'])")
+  -d '{}' | python3 -c "import sys,json;print(json.load(sys.stdin)['session']['id'])")
+echo "session: $SESSION"   # пусто? запустите тот же curl с -i: в теле будет причина (токен, шлюз, заголовок)
 curl -s $URL/api/sessions/$SESSION/chat -H "$AUTH" -H 'Content-Type: application/json' \
   -d '{"message":"Привет, что ты умеешь?"}'
 

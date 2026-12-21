@@ -72,7 +72,7 @@ curl -s -X PATCH "$URL/v1/tasks/t_abc123?board=embs" -H "Authorization: Bearer $
 
 | Запрос | Что делает |
 |---|---|
-| `POST /api/sessions` | создать сессию: `{title?}` → `{session_id…}` |
+| `POST /api/sessions` | создать сессию: `{title?}` → `201 {session:{id,…}}` |
 | `POST /api/sessions/{id}/chat` | один ход агента, ответ сразу: `{message}` → `{message:{content}}` |
 | `POST /api/sessions/{id}/chat/stream` | то же потоком (SSE) |
 | `GET /api/sessions/{id}/messages` | история |
@@ -85,7 +85,7 @@ curl -s -X PATCH "$URL/v1/tasks/t_abc123?board=embs" -H "Authorization: Bearer $
 
 ```bash
 SESSION=$(curl -s $URL/api/sessions -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"title":"Входящие письма"}' | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('session_id') or d['id'])")
+  -d '{"title":"Входящие письма"}' | python3 -c "import sys,json;d=json.load(sys.stdin);print(d['session']['id'])")
 
 curl -s $URL/api/sessions/$SESSION/chat -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d "$(python3 - <<'PY'

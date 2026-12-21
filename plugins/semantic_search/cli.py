@@ -34,6 +34,17 @@ def _install_progress(name: str, done: int, total: int) -> None:
     sys.stderr.flush()
 
 
+def _size_mb(directory: Path) -> str:
+    total = 0
+    for item in directory.rglob("*"):
+        try:
+            if item.is_file():
+                total += item.stat().st_size
+        except OSError:
+            continue
+    return f"{total / 1e6:.1f} MB"
+
+
 def semantic_command(args) -> int:
     command = getattr(args, "semantic_command", None) or "status"
     directory = model_mod.configured_model_dir()
@@ -63,17 +74,40 @@ def semantic_command(args) -> int:
         else:
             print("library:   not set (semantic_search.folders in config.yaml)")
         root = index_mod.semantic_root()
+        in_library = set()
+        for folder in folders:
+            try:
+                in_library.add(folder.resolve())
+            except OSError:
+                pass
         count = 0
+        stale = False
         if root.is_dir():
             for meta in sorted(root.glob("*/meta.json")):
                 try:
                     data = json.loads(meta.read_text(encoding="utf-8"))
-                    print(f"index:     {data.get('folder')}  ({len(data.get('files', {}))} files)")
-                    count += 1
                 except (OSError, ValueError):
                     continue
+                folder = Path(str(data.get("folder") or ""))
+                try:
+                    known = folder.resolve() in in_library
+                except OSError:
+                    known = False
+                note = "" if known or not in_library else "  <- not in the library"
+                stale = stale or bool(note)
+                print(f"index:     {folder}  ({len(data.get('files', {}))} files, {_size_mb(meta.parent)}){note}")
+                count += 1
+            for state in sorted(root.glob("sessions-*/state.json")):
+                try:
+                    last = int(json.loads(state.read_text(encoding="utf-8")).get("last_id") or 0)
+                except (OSError, ValueError):
+                    continue
+                print(f"sessions:  past chats indexed up to message #{last} ({_size_mb(state.parent)})")
+                count += 1
         if not count:
             print("index:     none yet")
+        if stale:
+            print("hint:      remove an index you do not need with `hermes semantic clear <folder>` (it is only a cache)")
         return 0
 
     if command == "clear":

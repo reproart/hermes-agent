@@ -239,3 +239,30 @@ def test_library_search_merges_folders_and_reports_unavailable_ones(library, mon
     monkeypatch.setattr(tool_mod, "configured_folders", lambda: [first, gone])
     out = json.loads(tool_mod.handle_semantic_search({"query": "engine oil"}))
     assert out["results"][0]["file"] == "car.md" and out["skipped"] == [str(gone)]
+
+
+def test_the_tool_does_not_expose_the_ordering_score(installed_tiny_model, notes):
+    out = json.loads(tool_mod.handle_semantic_search({"query": "soup recipe", "path": str(notes)}))
+    assert out["results"] and all("score" not in r and "relevance" in r for r in out["results"])
+
+
+def test_status_flags_indexes_outside_the_library_and_shows_sizes(installed_tiny_model, notes, tmp_path, monkeypatch, capsys):
+    from types import SimpleNamespace
+
+    from plugins.semantic_search import cli, sessions
+
+    other = tmp_path / "elsewhere"
+    other.mkdir()
+    (other / "a.md").write_text("# A\nCook beet soup recipe.\n", encoding="utf-8")
+    model = get_model()
+    index_mod.Index.load(notes).sync(model)
+    index_mod.Index.load(other).sync(model)
+    monkeypatch.setattr(tool_mod, "configured_folders", lambda: [notes])
+
+    assert cli.semantic_command(SimpleNamespace(semantic_command="status")) == 0
+    lines = capsys.readouterr().out.splitlines()
+    mine = next(line for line in lines if str(notes) in line and line.startswith("index:"))
+    stray = next(line for line in lines if str(other) in line and line.startswith("index:"))
+    assert "not in the library" not in mine and "MB" in mine
+    assert "not in the library" in stray
+    assert any(line.startswith("hint:") for line in lines)

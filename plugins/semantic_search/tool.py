@@ -206,7 +206,12 @@ def handle_semantic_search(args: dict, **_kw) -> str:
     except (TypeError, ValueError):
         limit = hybrid.DEFAULT_TOP_K
     try:
-        return tool_result(search_folders(target_folders((args or {}).get("path")), query, limit))
+        out = search_folders(target_folders((args or {}).get("path")), query, limit)
+        # `score` only orders the hits (it is 1.0 for the first one whatever the query); a model
+        # reading it as relevance misreports weak matches as strong. `relevance` is the real signal.
+        for hit in out.get("results", []):
+            hit.pop("score", None)
+        return tool_result(out)
     except (FileNotFoundError, NotADirectoryError, NoNotesFolder) as exc:
         return tool_error(str(exc))
     except Exception as exc:  # noqa: BLE001

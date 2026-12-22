@@ -41,6 +41,7 @@ import { OverlayMain, OverlayNewButton, OverlaySidebar, OverlaySplitLayout } fro
 import { OverlayView } from '../overlays/overlay-view'
 import type { SetStatusbarItemGroup } from '../shell/statusbar-controls'
 
+import { BlueprintGallery } from './blueprint-gallery'
 import { jobState, jobTitle, STATE_DOT } from './job-state'
 
 const DEFAULT_DELIVER = 'local'
@@ -213,6 +214,14 @@ function scheduleSummary(option: ScheduleOption, expr: string, c: Translations['
   return c.scheduleHints[option.value] ?? ''
 }
 
+// "Every day at 8:00" where the schedule is one of the common shapes, the raw expression otherwise.
+function jobScheduleText(job: CronJob, c: Translations['cron']): string {
+  const expr = jobScheduleExpr(job)
+  const option = scheduleOptionForExpr(expr)
+
+  return (option.value !== 'custom' && scheduleSummary(option, expr, c)) || jobScheduleDisplay(job)
+}
+
 function formatTime(iso?: null | string): string {
   if (!iso) {
     return '—'
@@ -261,6 +270,7 @@ export function CronView({ onClose, onOpenSession, setStatusbarItemGroup: _setSt
   // row exists. Cleared after the scroll fires.
   const pendingScrollRef = useRef<null | string>(null)
   const focusJobId = useStore($cronFocusJobId)
+  const [browsing, setBrowsing] = useState(false)
 
   const [editor, setEditor] = useState<EditorState>({ mode: 'closed' })
   const [pendingDelete, setPendingDelete] = useState<CronJob | null>(null)
@@ -291,6 +301,7 @@ export function CronView({ onClose, onOpenSession, setStatusbarItemGroup: _setSt
     const match = jobs.find(job => job.id === focusJobId || jobName(job) === focusJobId)
 
     if (match) {
+      setBrowsing(false)
       setSelectedJobId(match.id)
       pendingScrollRef.current = match.id
     }
@@ -323,6 +334,16 @@ export function CronView({ onClose, onOpenSession, setStatusbarItemGroup: _setSt
   }, [selectedJob])
 
   const totalCount = jobs.length
+  // With no jobs yet, the ready-made ones are the best thing to show.
+  const showGallery = browsing || totalCount === 0
+
+  function handleBlueprintCreated(job: CronJob) {
+    updateCronJobs(rows => [...rows, job])
+    setQuery('')
+    setBrowsing(false)
+    setSelectedJobId(job.id)
+    notify({ kind: 'success', title: c.created, message: truncate(jobTitle(job), 60) })
+  }
 
   async function handlePauseResume(job: CronJob) {
     setBusyJobId(job.id)
@@ -410,6 +431,7 @@ export function CronView({ onClose, onOpenSession, setStatusbarItemGroup: _setSt
         <OverlaySplitLayout>
           <OverlaySidebar>
             <OverlayNewButton label={c.newCron} onClick={() => setEditor({ mode: 'create' })} />
+            <OverlayNewButton icon="sparkle" label={c.blueprints.open} onClick={() => setBrowsing(true)} />
             {totalCount > 0 && (
               <SearchField
                 aria-label={c.search}
@@ -421,11 +443,14 @@ export function CronView({ onClose, onOpenSession, setStatusbarItemGroup: _setSt
             )}
             {visibleJobs.map(job => (
               <CronJobListRow
-                active={selectedJob?.id === job.id}
+                active={!showGallery && selectedJob?.id === job.id}
                 c={c}
                 job={job}
                 key={job.id}
-                onSelect={() => setSelectedJobId(job.id)}
+                onSelect={() => {
+                  setBrowsing(false)
+                  setSelectedJobId(job.id)
+                }}
               />
             ))}
             {visibleJobs.length === 0 && (
@@ -436,7 +461,9 @@ export function CronView({ onClose, onOpenSession, setStatusbarItemGroup: _setSt
           </OverlaySidebar>
 
           <OverlayMain className="px-0">
-            {selectedJob ? (
+            {showGallery ? (
+              <BlueprintGallery onCreated={handleBlueprintCreated} />
+            ) : selectedJob ? (
               <CronJobDetail
                 busy={busyJobId === selectedJob.id}
                 c={c}
@@ -451,7 +478,7 @@ export function CronView({ onClose, onOpenSession, setStatusbarItemGroup: _setSt
               <div className="grid h-full place-items-center px-6 py-12 text-center text-sm text-muted-foreground">
                 <div>
                   <Clock className="mx-auto size-6 text-muted-foreground/60" />
-                  <p className="mt-3">{totalCount === 0 ? c.emptyDescNew : c.emptyDescSearch}</p>
+                  <p className="mt-3">{c.emptyDescSearch}</p>
                 </div>
               </div>
             )}
@@ -519,7 +546,7 @@ function CronJobListRow({
         />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{jobTitle(job)}</span>
       </span>
-      <span className="truncate pl-3.5 text-[0.66rem] text-muted-foreground">{jobScheduleDisplay(job)}</span>
+      <span className="truncate pl-3.5 text-[0.66rem] text-muted-foreground">{jobScheduleText(job, c)}</span>
     </button>
   )
 }
@@ -565,7 +592,7 @@ function CronJobDetail({
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.7rem] text-muted-foreground">
                   <span className="inline-flex items-center gap-1">
                     <Clock className="size-3" />
-                    {jobScheduleDisplay(job)}
+                    {jobScheduleText(job, c)}
                   </span>
                   <span>
                     {c.last} {formatTime(job.last_run_at)}

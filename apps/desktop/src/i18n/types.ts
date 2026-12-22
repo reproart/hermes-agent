@@ -157,6 +157,9 @@ export interface Translations {
       turnDoneBody: string
       turnErrorTitle: string
       backgroundDoneTitle: string
+      cronDoneTitle: (job: string) => string
+      cronFailedTitle: (job: string) => string
+      cronOpen: string
       backgroundFailedTitle: string
     }
   }
@@ -298,7 +301,7 @@ export interface Translations {
       enableAllDesc: string
       focusedHint: string
       kinds: Record<
-        'approval' | 'backgroundDone' | 'input' | 'turnDone' | 'turnError',
+        'approval' | 'backgroundDone' | 'cronDone' | 'input' | 'turnDone' | 'turnError',
         { label: string; description: string }
       >
       test: string
@@ -909,6 +912,17 @@ export interface Translations {
   }
 
   cron: {
+    blueprints: {
+      failedLoad: string
+      intro: string
+      open: string
+      required: (field: string) => string
+      /** Catalog texts by their English text; a missing one is shown in English. */
+      terms: Record<string, string>
+      title: string
+      turnOn: string
+      where: string
+    }
     close: string
     search: string
     loading: string
@@ -925,7 +939,6 @@ export interface Translations {
     topOfHour: string
     everyHourAt: (minute: string) => string
     newCron: string
-    emptyDescNew: string
     emptyDescSearch: string
     emptyTitleNew: string
     emptyTitleSearch: string

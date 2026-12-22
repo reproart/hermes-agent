@@ -121,15 +121,18 @@ CATALOG: List[AutomationBlueprint] = [
     AutomationBlueprint(
         key="morning-brief",
         title="Morning briefing",
-        description="A short daily briefing: today's calendar, weather, and "
-        "anything urgent waiting on you.",
+        description="A short daily briefing: cards that are overdue or due "
+        "today, and what is new in your feeds.",
         category="daily",
         schedule_template="{minute} {hour} * * *",
         prompt_template=(
-            "Produce a concise morning briefing for the user: today's calendar "
-            "events, the local weather, and any urgent items. Keep it short and "
-            "scannable. If no data sources are connected, give a brief "
-            "good-morning with the date and offer to connect calendar/email."
+            "Produce a concise morning briefing for the user from the tools you "
+            "have: cards on their task board that are overdue or due today, what "
+            "is stuck, today's calendar events, and at most three noteworthy new "
+            "items from their feeds. Start with the one thing that matters most "
+            "today. Keep it short and scannable. Leave out a section when you "
+            "have no tool or data for it, without mentioning it, and never "
+            "invent events or tasks. Change nothing on the board."
         ),
         slots=[_TIME("08:00"), _DELIVER],
         tags=("daily", "briefing"),
@@ -173,8 +176,11 @@ CATALOG: List[AutomationBlueprint] = [
         schedule_template="{minute} {hour} * * {dow}",
         prompt_template=(
             "Produce a weekly review for the user: what was accomplished this "
-            "week, still-open items, and next week's calendar. Pull from "
-            "connected sources. Keep it tight."
+            "week (including the cards closed on their task board), what is "
+            "overdue or stuck, and what is coming up next week. Use the tools you "
+            "have, leave out what you have no data for, and never invent items. "
+            "End with up to three suggestions for next week. Keep it tight and "
+            "change nothing on the board."
         ),
         slots=[
             _TIME("18:00"),
@@ -190,13 +196,14 @@ CATALOG: List[AutomationBlueprint] = [
     AutomationBlueprint(
         key="workday-start",
         title="Workday start reminder",
-        description="A weekday nudge with your agenda and top priorities.",
+        description="A weekday nudge with your top priorities.",
         category="daily",
         schedule_template="{minute} {hour} * * 1-5",
         prompt_template=(
-            "Give the user a brief weekday start-of-day nudge: today's calendar "
-            "and the 1-3 highest-priority things to focus on, inferred from "
-            "recent context and any task tools. Encouraging, short, one message."
+            "Give the user a brief weekday start-of-day nudge: the 1-3 "
+            "highest-priority things to focus on, from the cards on their task "
+            "board (overdue and due first) and today's calendar if you can read "
+            "it. Do not invent tasks. Encouraging, short, one message."
         ),
         slots=[_TIME("09:00"), _DELIVER],
         tags=("daily", "focus"),
@@ -224,16 +231,16 @@ CATALOG: List[AutomationBlueprint] = [
     AutomationBlueprint(
         key="evening-winddown",
         title="Evening wind-down",
-        description="An end-of-day check-in: tomorrow's calendar at a glance "
-        "and anything you should prep tonight.",
+        description="An end-of-day check-in: what got done, what is due "
+        "tomorrow, and anything you should prep tonight.",
         category="daily",
         schedule_template="{minute} {hour} * * *",
         prompt_template=(
-            "Give the user a short evening wind-down: tomorrow's calendar, any "
-            "early commitments to prep for, and one gentle nudge to wrap up "
-            "loose ends from today. Keep it calm and brief — one message. If no "
-            "calendar is connected, just offer a friendly sign-off and the "
-            "weather for tomorrow."
+            "Give the user a short evening wind-down from the tools you have: "
+            "cards closed today, cards due tomorrow, tomorrow's calendar, and "
+            "one gentle nudge to wrap up a loose end. Keep it calm and brief — "
+            "one message. Leave out what you have no data for and do not invent "
+            "anything. If there is nothing at all, just a friendly sign-off."
         ),
         slots=[_TIME("21:00"), _DELIVER],
         tags=("daily", "evening"),

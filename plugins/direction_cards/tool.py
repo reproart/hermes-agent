@@ -5,6 +5,9 @@ through the dashboard plugin's own functions, like the Local API, so a card beha
 
 A chat opened from a card is linked to it (``tasks.chat_session_id``), so ``card_id`` may be left out there. Context
 compression continues a chat under a new session id; the link is therefore looked up through the session's ancestors.
+
+The main profile is where the user looks at everything (the review chat, scheduled briefings), so there ``list`` and
+``show`` cover every direction. Changing a card stays with its own direction.
 """
 
 from __future__ import annotations
@@ -13,6 +16,7 @@ import logging
 import os
 import sqlite3
 import time
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from tools.registry import tool_error, tool_result
@@ -30,7 +34,7 @@ CARDS_SCHEMA = {
     "description": (
         "The user's task board for this direction (what they call cards, tasks or the board). A chat may belong to "
         "one card: its first message then ends with \"Card: <id>\", and card_id can be omitted for that card. "
-        "list: open cards. show: description, comments and files of a card; do this first when working on one. "
+        "list: open cards; in the main profile those of every direction, each with its direction. show: description, comments and files of a card; do this first when working on one. "
         "create: a new card (title). update: change title, body, due or owner. comment: record a result, decision or link "
         "on the card (text). done: close the card with a short summary of the outcome (text), only once the user "
         "confirms or asked you to finish it. reopen: undo done. "
@@ -67,8 +71,36 @@ def _board() -> str:
     return get_active_profile_name().lower()
 
 
+def _boards(own: str) -> List[str]:
+    """The boards this profile may read: its own, and for the main profile every direction's."""
+    from hermes_cli import kanban_db
+
+    if own != kanban_db.DEFAULT_BOARD:
+        return [own]
+    slugs = [str(entry["slug"]) for entry in kanban_db.list_boards(include_archived=False)]
+    return [slug for slug in slugs if kanban_db.kanban_db_path(board=slug).exists()]
+
+
+def _has_card(path: Path, where: str, *params: str) -> bool:
+    if not path.exists():
+        return False
+    conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)
+    try:
+        return conn.execute(f"SELECT 1 FROM tasks WHERE {where} LIMIT 1", params).fetchone() is not None
+    finally:
+        conn.close()
+
+
+def _board_of(card_id: str, own: str) -> str:
+    """The readable board that holds the card; the own one when none does, so that its refusal is what the model sees."""
+    from hermes_cli import kanban_db
+
+    boards = sorted(_boards(own), key=lambda slug: slug != own)
+    return next((b for b in boards if _has_card(kanban_db.kanban_db_path(board=b), "id = ?", card_id)), own)
+
+
 def check_cards() -> bool:
-    """True when the direction's board has a card. Read-only, cheap, never raises.
+    """True when a board this profile reads has a card. Read-only, cheap, never raises.
 
     Never for a dispatcher worker: it has its own ``kanban_*`` tools, scoped to its one task.
     """
@@ -77,14 +109,7 @@ def check_cards() -> bool:
     try:
         from hermes_cli import kanban_db
 
-        path = kanban_db.kanban_db_path(board=_board())
-        if not path.exists():
-            return False
-        conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=2)
-        try:
-            return conn.execute("SELECT 1 FROM tasks WHERE status != 'archived' LIMIT 1").fetchone() is not None
-        finally:
-            conn.close()
+        return any(_has_card(kanban_db.kanban_db_path(board=b), "status != 'archived'") for b in _boards(_board()))
     except Exception:  # noqa: BLE001 — availability checks must never raise
         return False
 
@@ -124,6 +149,10 @@ def _linked_card(board: str, session_id: Optional[str]) -> Optional[str]:
     return None
 
 
+def _closed_at(task: Dict[str, Any]) -> bool:
+    return task.get("status") in CLOSED and bool(task.get("completed_at"))
+
+
 def _view(task: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "id": task.get("id"),
@@ -131,6 +160,7 @@ def _view(task: Dict[str, Any]) -> Dict[str, Any]:
         "status": task.get("status"),
         "owner": "agent" if (task.get("assignee") or "").strip() else "me",
         **({"due": task["due_date"]} if task.get("due_date") else {}),
+        **({"closed": time.strftime("%Y-%m-%d", time.localtime(task["completed_at"]))} if _closed_at(task) else {}),
     }
 
 
@@ -159,17 +189,32 @@ def _show(api: Any, board: str, card_id: str, this_chat: bool) -> Dict[str, Any]
     return out
 
 
-def _list(api: Any, board: str, include_done: bool, linked: Optional[str]) -> Dict[str, Any]:
+def _tasks(api: Any, board: str) -> List[Dict[str, Any]]:
     data = api.get_board(
         tenant=None, include_archived=False, board=board, workflow_template_id=None, current_step_key=None
     )
-    tasks = [task for column in data.get("columns", []) for task in column.get("tasks", [])]
+    return [task for column in data.get("columns", []) for task in column.get("tasks", [])]
+
+
+def _list(api: Any, board: str, include_done: bool, linked: Optional[str]) -> Dict[str, Any]:
+    boards = _boards(board)
+    everywhere = boards not in ([], [board])
+    tasks = [{**task, "direction": b} for b in boards for task in _tasks(api, b)]
     if not include_done:
         tasks = [task for task in tasks if task.get("status") not in CLOSED]
-    tasks.sort(key=lambda task: (task.get("status") in CLOSED, -(task.get("priority") or 0)))
+    # Only the first MAX_LIST are shown: open before closed, then what is due soonest, or was closed last.
+    tasks.sort(
+        key=lambda task: (
+            task.get("status") in CLOSED,
+            -(task.get("completed_at") or 0) if task.get("status") in CLOSED else 0,
+            task.get("due_date") or "~",
+            -(task.get("priority") or 0),
+        )
+    )
     # The date lets the model tell what is overdue: a long chat only knows the day it started.
     today = time.strftime("%Y-%m-%d")
-    out: Dict[str, Any] = {"board": board, "today": today, "total": len(tasks), "cards": [_view(task) for task in tasks[:MAX_LIST]]}
+    out: Dict[str, Any] = {"board": board, "today": today, "total": len(tasks)}
+    out["cards"] = [{**_view(task), **({"direction": task["direction"]} if everywhere else {})} for task in tasks[:MAX_LIST]]
     if linked:
         out["this_chat_card"] = linked
     return out
@@ -210,8 +255,11 @@ def _run(args: Dict[str, Any], session_id: Optional[str]) -> Dict[str, Any]:
     card_id = str(args.get("card_id") or "").strip() or linked
     if not card_id:
         raise CardError("This chat does not belong to a card. Pass card_id (find it with action=list).")
+    home = _board_of(card_id, board)
     if action == "show":
-        return _show(api, board, card_id, card_id == linked)
+        return {**_show(api, home, card_id, card_id == linked), **({"direction": home} if home != board else {})}
+    if home != board:
+        raise CardError(f"This card belongs to the direction {home!r}. It can be changed in a chat of that direction.")
 
     task = _get(api, board, card_id)["task"]
     if action == "comment":

@@ -24,6 +24,7 @@ import {
 } from '../lib/session-source'
 import { latestSessionTodos } from '../lib/todos'
 import { setCronFocusJobId, setCronJobs } from '../store/cron'
+import { watchCronResults } from '../store/cron-results'
 import { syncAllNotesLibraries } from '../store/direction-notes'
 import {
   $panesFlipped,
@@ -300,6 +301,9 @@ export function DesktopController() {
 
     return () => unsubscribe?.()
   }, [navigate, runtimeIdByStoredSessionIdRef])
+
+  // Results of scheduled jobs: nobody is watching when they finish.
+  useEffect(() => watchCronResults(sessionId => navigate(sessionRoute(sessionId))), [navigate])
 
   // Notification action button (Approve/Reject) — resolve in place, no navigation.
   useEffect(() => {

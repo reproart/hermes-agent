@@ -9,6 +9,8 @@ import type {
   AuxiliaryModelsResponse,
   BackendUpdateCheckResponse,
   ConfigSchemaResponse,
+  CronBlueprint,
+  CronBlueprintPayload,
   CronJob,
   CronJobCreatePayload,
   CronJobUpdates,
@@ -740,6 +742,22 @@ export async function getCronJobRuns(jobId: string, limit = 20): Promise<Session
 export function createCronJob(body: CronJobCreatePayload): Promise<CronJob> {
   return window.hermesDesktop.api<CronJob>({
     path: '/api/cron/jobs',
+    method: 'POST',
+    body
+  })
+}
+
+export async function getCronBlueprints(): Promise<CronBlueprint[]> {
+  const { blueprints } = await window.hermesDesktop.api<{ blueprints: CronBlueprint[] }>({
+    path: '/api/cron/blueprints'
+  })
+
+  return blueprints
+}
+
+export function instantiateCronBlueprint(body: CronBlueprintPayload): Promise<CronJob> {
+  return window.hermesDesktop.api<CronJob>({
+    path: '/api/cron/blueprints/instantiate',
     method: 'POST',
     body
   })

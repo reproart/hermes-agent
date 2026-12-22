@@ -2887,6 +2887,12 @@ class TestNewEndpoints:
         assert (job.get("schedule_display") or "").strip() == "30 7 * * *" or \
             (job.get("schedule", {}) or {}).get("expr") == "30 7 * * *"
 
+    def test_blueprint_instantiate_takes_a_name_and_a_language(self):
+        body = {"blueprint": "morning-brief", "values": {"deliver": "local"}, "name": "Утро", "language": "Russian"}
+        job = self.client.post("/api/cron/blueprints/instantiate", json=body).json()
+        assert job["name"] == "Утро"
+        assert job["prompt"].endswith("Write to the user in Russian.")
+
     def test_blueprint_instantiate_unknown_404(self):
         resp = self.client.post(
             "/api/cron/blueprints/instantiate",

@@ -1,5 +1,6 @@
 import { defineFieldCopy } from '@/app/settings/field-copy'
 
+import { BLUEPRINT_TERMS_RU } from './blueprint-terms.ru'
 import { pluralRu as plural } from './plural'
 import type { Translations } from './types'
 
@@ -143,6 +144,9 @@ export const ru: Translations = {
       turnDoneBody: 'Ответ готов.',
       turnErrorTitle: 'Ответ прерван ошибкой',
       backgroundDoneTitle: 'Фоновая задача завершена',
+      cronDoneTitle: job => `${job}: готово`,
+      cronFailedTitle: job => `${job}: ошибка`,
+      cronOpen: 'Открыть',
       backgroundFailedTitle: 'Фоновая задача завершилась ошибкой'
     }
   },
@@ -390,6 +394,10 @@ export const ru: Translations = {
         backgroundDone: {
           label: 'Фоновая задача завершена',
           description: 'Закончилась команда терминала, запущенная в фоне.'
+        },
+        cronDone: {
+          label: 'Задача по расписанию выполнена',
+          description: 'Результат, который остаётся в Hermes, или ошибка.'
         }
       },
       test: 'Отправить пробное уведомление',
@@ -1486,6 +1494,16 @@ export const ru: Translations = {
   },
 
   cron: {
+    blueprints: {
+      failedLoad: 'Не удалось загрузить список.',
+      intro: 'Выберите и укажите время. Hermes будет выполнять это сам, пока запущено приложение или шлюз.',
+      open: 'Готовые автоматизации',
+      required: field => `Заполните поле «${field}»`,
+      terms: BLUEPRINT_TERMS_RU,
+      title: 'Готовые автоматизации',
+      turnOn: 'Включить',
+      where: 'Результат сохранится здесь в истории запусков, Hermes покажет уведомление. Задачу можно изменить или приостановить в любой момент.'
+    },
     close: 'Закрыть расписание',
     search: 'Поиск задач…',
     loading: 'Загрузка задач…',
@@ -1541,7 +1559,6 @@ export const ru: Translations = {
     topOfHour: 'В начале каждого часа',
     everyHourAt: minute => `Каждый час в :${minute}`,
     newCron: 'Новая задача',
-    emptyDescNew: 'Задайте запрос и расписание. Hermes будет выполнять его и присылать результат туда, куда вы выберете.',
     emptyDescSearch: 'Попробуйте другой запрос.',
     emptyTitleNew: 'Задач по расписанию пока нет',
     emptyTitleSearch: 'Ничего не найдено',

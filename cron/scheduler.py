@@ -2071,6 +2071,8 @@ def run_one_job(job: dict, *, adapters=None, loop=None, verbose: bool = False) -
             logger.info("Job '%s': agent returned %s — skipping delivery", job["id"], SILENT_MARKER)
             should_deliver = False
 
+        # Nothing to tell the user: the desktop app must not announce this run either.
+        silent = {} if should_deliver or not success or not final_response.strip() else {"silent": True}
         delivery_error = None
         if should_deliver:
             try:
@@ -2086,7 +2088,7 @@ def run_one_job(job: dict, *, adapters=None, loop=None, verbose: bool = False) -
             success = False
             error = "Agent completed but produced empty response (model error, timeout, or misconfiguration)"
 
-        mark_job_run(job["id"], success, error, delivery_error=delivery_error)
+        mark_job_run(job["id"], success, error, delivery_error=delivery_error, **silent)
         return True
 
     except Exception as e:

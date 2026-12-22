@@ -144,3 +144,36 @@ def test_a_deadline_is_set_shown_and_removed(board):
     assert listed["cards"][0]["due"] == "2027-01-05" and len(listed["today"]) == 10
     assert "YYYY-MM-DD" in call(action="update", card_id=card["id"], due="Friday")["error"]
     assert "due" not in call(action="update", card_id=card["id"], due="")["updated"]
+
+
+@pytest.fixture()
+def main_profile(board, tmp_path, monkeypatch):
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path / ".hermes"))
+    return "default"
+
+
+def test_the_main_profile_sees_every_direction_but_changes_only_its_own(main_profile):
+    from plugins.kanban.dashboard import plugin_api as api
+
+    assert check_cards() is False
+    card = add("Taxes")
+    api.update_task(card, api.UpdateTaskBody(due_date="2026-01-02"), board=BOARD)
+    assert check_cards() is True
+    own = call(action="create", title="Call the bank")["created"]["id"]
+
+    listed = call(action="list")["cards"]
+    assert [(c["id"], c["direction"]) for c in listed] == [(card, BOARD), (own, "default")]  # the one with a date first
+    assert call(action="show", card_id=card)["direction"] == BOARD
+    assert BOARD in call(action="done", card_id=card)["error"]
+    assert task(card).status != "done"
+    assert call(action="done", card_id=own)["updated"]["status"] == "done"
+    assert call(action="list", include_done=True)["cards"][-1]["closed"]
+
+
+def test_a_direction_does_not_see_the_others(board):
+    kanban_db.create_board("home")
+    with kanban_db.connect_closing(board="home") as conn:
+        other = kanban_db.create_task(conn, title="Private")
+    add()
+    assert [c["title"] for c in call(action="list")["cards"]] == ["Write the plan"]
+    assert "error" in call(action="show", card_id=other)

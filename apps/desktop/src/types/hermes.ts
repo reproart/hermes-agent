@@ -583,6 +583,9 @@ export interface CronJob {
   id: string
   last_error?: null | string
   last_run_at?: null | string
+  /** The run had nothing to report. */
+  last_silent?: boolean
+  last_status?: null | string
   name?: null | string
   next_run_at?: null | string
   prompt?: null | string
@@ -590,6 +593,32 @@ export interface CronJob {
   schedule_display?: null | string
   script?: null | string
   state?: null | string
+}
+
+/** A ready-made automation; texts are the engine's English ones. */
+export interface CronBlueprint {
+  description: string
+  fields: CronBlueprintField[]
+  key: string
+  title: string
+}
+
+export interface CronBlueprintField {
+  default?: null | string
+  help?: string
+  label: string
+  name: string
+  optional: boolean
+  options: string[]
+  type: 'enum' | 'text' | 'time' | 'weekdays'
+}
+
+export interface CronBlueprintPayload {
+  blueprint: string
+  /** What to write to the user in, by its English name. */
+  language?: string
+  name?: string
+  values: Record<string, string>
 }
 
 export interface CronJobCreatePayload {

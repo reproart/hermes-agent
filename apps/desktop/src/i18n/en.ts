@@ -142,6 +142,9 @@ export const en: Translations = {
       turnDoneBody: 'The response is ready.',
       turnErrorTitle: 'Turn failed',
       backgroundDoneTitle: 'Background task finished',
+      cronDoneTitle: job => `${job}: done`,
+      cronFailedTitle: job => `${job}: failed`,
+      cronOpen: 'Open',
       backgroundFailedTitle: 'Background task failed'
     }
   },
@@ -388,6 +391,10 @@ export const en: Translations = {
         backgroundDone: {
           label: 'Background task finished',
           description: 'A backgrounded terminal command completed.'
+        },
+        cronDone: {
+          label: 'Scheduled job finished',
+          description: 'A result that stays in Hermes, or a failure.'
         }
       },
       test: 'Send test notification',
@@ -1160,6 +1167,16 @@ export const en: Translations = {
   },
 
   cron: {
+    blueprints: {
+      failedLoad: 'Could not load the list.',
+      intro: 'Pick one and set the time. Hermes runs it by itself while the app or the gateway is running.',
+      open: 'Ready-made automations',
+      required: field => `Fill in: ${field}`,
+      terms: {},
+      title: 'Ready-made automations',
+      turnOn: 'Turn on',
+      where: 'Results stay in the run history here, and Hermes shows a notification. You can change or pause the job at any time.'
+    },
     close: 'Close cron',
     search: 'Search cron jobs...',
     loading: 'Loading cron jobs...',
@@ -1215,8 +1232,6 @@ export const en: Translations = {
     topOfHour: 'At the top of every hour',
     everyHourAt: minute => `Every hour at :${minute}`,
     newCron: 'New cron',
-    emptyDescNew:
-      'Schedule a prompt to run on a cron expression. Hermes will run it and deliver results to the destination you pick.',
     emptyDescSearch: 'Try a broader search query.',
     emptyTitleNew: 'No scheduled jobs yet',
     emptyTitleSearch: 'No matches',

@@ -138,6 +138,9 @@ export const zh: Translations = {
       turnDoneBody: '回复已就绪。',
       turnErrorTitle: '本轮失败',
       backgroundDoneTitle: '后台任务已完成',
+      cronDoneTitle: job => `${job}：已完成`,
+      cronFailedTitle: job => `${job}：失败`,
+      cronOpen: '打开',
       backgroundFailedTitle: '后台任务失败'
     }
   },
@@ -381,6 +384,10 @@ export const zh: Translations = {
         backgroundDone: {
           label: '后台任务完成',
           description: '后台终端命令已完成。'
+        },
+        cronDone: {
+          label: '定时任务完成',
+          description: '保留在 Hermes 中的结果，或任务失败。'
         }
       },
       test: '发送测试通知',
@@ -1344,6 +1351,16 @@ export const zh: Translations = {
   },
 
   cron: {
+    blueprints: {
+      failedLoad: '无法加载列表。',
+      intro: '选择一个并设置时间。应用或网关运行时，Hermes 会自动执行。',
+      open: '现成的自动化',
+      required: field => `请填写：${field}`,
+      terms: {},
+      title: '现成的自动化',
+      turnOn: '启用',
+      where: '结果保存在这里的运行记录中，Hermes 会显示通知。您可以随时修改或暂停任务。'
+    },
     close: '关闭定时任务',
     search: '搜索定时任务…',
     loading: '正在加载定时任务…',
@@ -1399,7 +1416,6 @@ export const zh: Translations = {
     topOfHour: '每个整点',
     everyHourAt: minute => `每小时的 :${minute}`,
     newCron: '新建定时任务',
-    emptyDescNew: '按 cron 表达式排程一个提示词。Hermes 会运行它，并把结果发送到你选择的目的地。',
     emptyDescSearch: '尝试更宽泛的搜索词。',
     emptyTitleNew: '暂无排程任务',
     emptyTitleSearch: '无匹配项',

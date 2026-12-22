@@ -8300,6 +8300,8 @@ async def cron_fire_webhook(request: Request):
 class AutomationBlueprintInstantiate(BaseModel):
     blueprint: str                      # blueprint key, e.g. "morning-brief"
     values: Dict[str, Any] = {}      # filled slot values from the form
+    name: Optional[str] = None          # what to call the job (default: the blueprint's title)
+    language: Optional[str] = None      # what to write to the user in, e.g. "Russian"
 
 
 @app.get("/api/cron/blueprints")
@@ -8353,6 +8355,10 @@ async def instantiate_blueprint(body: AutomationBlueprintInstantiate, profile: s
         # Blueprint-created jobs deliver to the dashboard's configured target by
         # default; the form's deliver slot overrides via spec["deliver"].
         spec.pop("origin", None)
+        if (body.name or "").strip():
+            spec["name"] = body.name.strip()
+        if (body.language or "").strip():
+            spec["prompt"] += f"\n\nWrite to the user in {body.language.strip()}."
         return _call_cron_for_profile(profile, "create_job", **spec)
     except HTTPException:
         raise

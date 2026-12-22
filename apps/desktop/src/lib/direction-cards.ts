@@ -120,12 +120,12 @@ export const formatBytes = (bytes: number): string =>
       ? `${Math.round(bytes / 1024)} KB`
       : `${(bytes / 1024 / 1024).toFixed(1)} MB`
 
-/** First message of a card's chat: the card itself, nothing added to the system prompt. */
-export function cardChatPrompt(card: Pick<DirectionCard, 'body' | 'title'>): string {
-  const title = card.title.trim()
-  const body = card.body?.trim()
-
-  return body ? `${title}\n\n${body}` : title
+/**
+ * First message of a card's chat: the card itself plus its id, so the agent can
+ * find it on the board with its `cards` tool. Nothing goes into the system prompt.
+ */
+export function cardChatPrompt(card: Pick<DirectionCard, 'body' | 'id' | 'title'>): string {
+  return [card.title.trim(), card.body?.trim(), `Card: ${card.id}`].filter(Boolean).join('\n\n')
 }
 
 export interface OverviewCard extends DirectionCard {

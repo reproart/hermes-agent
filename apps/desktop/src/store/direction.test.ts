@@ -129,9 +129,9 @@ describe('card ownership', () => {
 
 describe('one chat per card', () => {
   it('prefills the card text and binds the session created next to that card, once', async () => {
-    expect(beginCardChat('acme', card({ body: 'details' }))).toBe('Write the plan\n\ndetails')
+    expect(beginCardChat('acme', card({ body: 'details' }))).toBe('Write the plan\n\ndetails\n\nCard: t1')
 
-    await linkPendingCardChat('stored-1', 'Write the plan\n\ndetails')
+    await linkPendingCardChat('stored-1', 'Write the plan\n\ndetails\n\nCard: t1')
     await linkPendingCardChat('stored-2', 'Write the plan\n\ndetails')
 
     const links = api.mock.calls.map(([req]) => req).filter(req => req.method === 'PATCH')

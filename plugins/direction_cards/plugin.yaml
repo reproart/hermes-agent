@@ -1,0 +1,7 @@
+name: direction_cards
+version: 1.0.0
+description: "Lets the agent read and update the cards of the current direction (the kanban board named after the profile) from any chat."
+author: Hermes Agent
+kind: backend
+provides_tools:
+  - cards

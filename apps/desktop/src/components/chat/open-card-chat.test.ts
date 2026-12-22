@@ -66,7 +66,7 @@ describe('openCardChat', () => {
 
     // Never navigates to the dead session; prefills a new chat in the direction's profile.
     expect(navigate).not.toHaveBeenCalledWith('/gone')
-    expect(inserts).toEqual(['Check web search'])
+    expect(inserts).toEqual(['Check web search\n\nCard: t1'])
     expect($newChatProfile.get()).toBe('acme')
 
     const unlink = api.mock.calls.map(([req]) => req).find(req => req.method === 'PATCH')

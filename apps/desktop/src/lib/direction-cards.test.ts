@@ -92,9 +92,9 @@ describe('boardCards', () => {
 })
 
 describe('cardChatPrompt', () => {
-  it('is the title alone, or title plus body', () => {
-    expect(cardChatPrompt({ body: null, title: ' Ship it ' })).toBe('Ship it')
-    expect(cardChatPrompt({ body: '  details  ', title: 'Ship it' })).toBe('Ship it\n\ndetails')
+  it('is the title, the body if any, and the card id', () => {
+    expect(cardChatPrompt({ body: null, id: 't_1', title: ' Ship it ' })).toBe('Ship it\n\nCard: t_1')
+    expect(cardChatPrompt({ body: '  details  ', id: 't_1', title: 'Ship it' })).toBe('Ship it\n\ndetails\n\nCard: t_1')
   })
 })
 

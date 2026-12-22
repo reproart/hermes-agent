@@ -2827,6 +2827,7 @@ export const ru: Translations = {
     noOtherDirections: 'Других направлений пока нет.',
     whyStuck: 'Почему застряло',
     attachFile: 'Прикрепить файл',
+    openLetter: 'Открыть письмо',
     openFile: 'Открыть',
     removeFile: 'Убрать файл',
     editComment: 'Изменить комментарий',

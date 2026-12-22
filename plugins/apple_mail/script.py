@@ -40,9 +40,11 @@ function view(m) {
   }
 }
 
-function find(Mail, id) {
+const allowed = (message, accounts) => accounts.length === 0 || accounts.includes(message.account)
+
+function find(Mail, id, accounts) {
   const found = Mail.inbox.messages.whose({ id: id })
-  if (found.length === 0) throw new Error('NO_MESSAGE')
+  if (found.length === 0 || !allowed(view(found[0]), accounts)) throw new Error('NO_MESSAGE')
   return found[0]
 }
 
@@ -66,12 +68,21 @@ const ACTIONS = {
     const found = Mail.inbox.messages.whose(tests.length > 1 ? { _and: tests } : tests[0])
     const ids = found.id()
     const dates = found.dateReceived()
-    const newest = ids.map((id, i) => ({ id, i, at: dates[i] ? dates[i].getTime() : 0 })).sort((a, b) => b.at - a.at)
-    return { total: ids.length, messages: newest.slice(0, ask.limit).map(entry => view(find(Mail, entry.id))) }
+    const newest = ids
+      .map((id, i) => ({ id, at: dates[i] ? dates[i].getTime() : 0 }))
+      .filter(entry => !ask.skip.includes(entry.id))
+      .sort((a, b) => b.at - a.at)
+    const messages = []
+    for (const entry of newest) {
+      if (messages.length === ask.limit) break
+      const message = safe(() => view(Mail.inbox.messages.whose({ id: entry.id })[0]), null)
+      if (message && allowed(message, ask.accounts)) messages.push(message)
+    }
+    return { total: ask.accounts.length ? messages.length : newest.length, messages }
   },
 
   read(Mail, ask) {
-    const m = find(Mail, ask.id)
+    const m = find(Mail, ask.id, ask.accounts)
     return Object.assign(view(m), {
       to: addresses(m.toRecipients),
       cc: addresses(m.ccRecipients),
@@ -88,7 +99,7 @@ const ACTIONS = {
     let original = null
 
     if (ask.reply_to !== null) {
-      original = find(Mail, ask.reply_to)
+      original = find(Mail, ask.reply_to, ask.accounts)
       const text = safe(() => original.content(), '') || ''
       const quote = text.trim().slice(0, 5000).split(/\r\n|\r|\n/).map(line => '> ' + line).join('\n')
       if (text.trim()) body += '\n\n' + original.sender() + ', ' + original.dateReceived().toLocaleString() + ':\n' + quote

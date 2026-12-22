@@ -2032,6 +2032,12 @@ DEFAULT_CONFIG = {
         "sessions": True,
     },
 
+    # Mail app on macOS (plugins/apple_mail; turn the toolset on in `hermes tools`).
+    # accounts: names as in Mail; an empty list means all of them.
+    "apple_mail": {
+        "accounts": [],
+    },
+
     # RSS/Atom feed list (`hermes feeds ...`, plugins/feeds). Feeds on private/loopback
     # addresses are refused unless allow_private_hosts is true (e.g. a self-hosted feed).
     "feeds": {

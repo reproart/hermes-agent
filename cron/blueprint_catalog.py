@@ -24,6 +24,7 @@ slot named ``schedule`` that passes through verbatim.
 from __future__ import annotations
 
 import re
+import sys
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
@@ -96,6 +97,9 @@ class AutomationBlueprint:
     slots: List[BlueprintSlot] = field(default_factory=list)
     deliver_default: str = "origin"
     skills: tuple = ()        # skills the job loads before running
+    # The job's whole toolset once Apple Mail is on. Letters come from strangers, and nobody watches a scheduled run,
+    # so one that reads them gets nothing it could be talked into misusing: no terminal, files, browser or web.
+    mail_toolsets: tuple = ()
     tags: tuple = ()
 
 
@@ -128,13 +132,15 @@ CATALOG: List[AutomationBlueprint] = [
         prompt_template=(
             "Produce a concise morning briefing for the user from the tools you "
             "have: cards on their task board that are overdue or due today, what "
-            "is stuck, today's calendar events, and at most three noteworthy new "
+            "is stuck, unread mail of the last day that needs an answer, today's "
+            "calendar events, and at most three noteworthy new "
             "items from their feeds. Start with the one thing that matters most "
             "today. Keep it short and scannable. Leave out a section when you "
             "have no tool or data for it, without mentioning it, and never "
             "invent events or tasks. Change nothing on the board."
         ),
         slots=[_TIME("08:00"), _DELIVER],
+        mail_toolsets=("apple_mail", "direction_cards", "feeds"),
         tags=("daily", "briefing"),
     ),
     AutomationBlueprint(
@@ -145,7 +151,8 @@ CATALOG: List[AutomationBlueprint] = [
         category="email",
         schedule_template="*/{interval_min} * * * *",
         prompt_template=(
-            "Check the user's inbox for new messages since the last run. Surface "
+            "Check the user's inbox for new messages since the last run (if your "
+            "mail tool can list only new ones, do that). Surface "
             "ONLY mail matching: {criteria}. Score candidates with the urgency "
             "classifier and deliver only what clears the bar; if nothing does, "
             "respond with [SILENT]. Requires a connected mail source; if none is "
@@ -165,6 +172,7 @@ CATALOG: List[AutomationBlueprint] = [
             ),
             _DELIVER,
         ],
+        mail_toolsets=("apple_mail",),
         tags=("email", "monitor"),
     ),
     AutomationBlueprint(
@@ -665,6 +673,14 @@ def _resolve_schedule(blueprint: AutomationBlueprint, values: Dict[str, Any]) ->
         raise BlueprintFillError(f"schedule template missing value for {e}") from e
 
 
+def _apple_mail_is_on() -> bool:
+    if sys.platform != "darwin":
+        return False
+    from plugins.apple_mail.tool import check_mail
+
+    return check_mail()
+
+
 def fill_blueprint(
     blueprint: AutomationBlueprint,
     values: Dict[str, Any],
@@ -715,6 +731,8 @@ def fill_blueprint(
     }
     if blueprint.skills:
         spec["skills"] = list(blueprint.skills)
+    if blueprint.mail_toolsets and _apple_mail_is_on():
+        spec["enabled_toolsets"] = list(blueprint.mail_toolsets)
     if origin is not None:
         spec["origin"] = origin
     return spec

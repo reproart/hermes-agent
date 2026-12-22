@@ -7,7 +7,7 @@ export const BLUEPRINT_TERMS_RU: Record<string, string> = {
   // Important mail
   'Important-mail monitor': 'Важные письма',
   'Check your inbox periodically and ping you ONLY about mail that actually needs attention.':
-    'Проверяет почту и пишет только о письмах, которые правда требуют внимания. Агенту нужен доступ к почте.',
+    'Проверяет почту и пишет только о письмах, которые правда требуют внимания. Сначала включите почту: «Навыки и инструменты» → Apple Mail.',
   'How often?': 'Как часто?',
   '15': 'Каждые 15 минут',
   '30': 'Каждые 30 минут',

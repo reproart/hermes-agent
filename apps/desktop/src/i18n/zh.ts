@@ -2570,6 +2570,7 @@ export const zh: Translations = {
     noOtherDirections: '还没有其他方向。',
     whyStuck: '卡住的原因',
     attachFile: '附加文件',
+    openLetter: '打开邮件',
     openFile: '打开',
     removeFile: '移除文件',
     editComment: '编辑评论',

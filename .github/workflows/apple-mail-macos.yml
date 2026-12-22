@@ -1,0 +1,35 @@
+name: Apple Mail (macOS)
+
+# The mail tool drives the Mail app, which only macOS has, so the ordinary tests replace it with a
+# stand-in. This runs the tool against the real app, when it changes.
+
+on:
+  push:
+    paths:
+      - plugins/apple_mail/**
+      - .github/workflows/apple-mail-macos.yml
+
+permissions:
+  contents: read
+
+jobs:
+  read-and-draft:
+    runs-on: macos-15-intel
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      # Nobody is there to answer the permission prompt, so this throwaway machine gets the answer
+      # up front, for every program that macOS may hold responsible for the script.
+      - name: Allow controlling Mail
+        run: |
+          clients="/bin/bash /usr/bin/osascript $(ps -axo comm= | grep -iE '^/.*(runner|provisioner|agent)' | grep -v ' ' | sort -u)"
+          for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
+            for client in $clients; do
+              sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier) VALUES ('kTCCServiceAppleEvents', '$client', 1, 2, 4, 1, 0, 'com.apple.mail');"
+            done
+          done
+          sudo pkill -9 tccd || true
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q pyyaml==6.0.2 python-dotenv==1.2.1
+          "$RUNNER_TEMP/venv/bin/python" -m plugins.apple_mail.check_macos

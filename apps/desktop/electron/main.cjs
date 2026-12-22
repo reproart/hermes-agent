@@ -892,7 +892,8 @@ function openExternalUrl(rawUrl) {
     return true
   }
 
-  if (!['http:', 'https:', 'mailto:'].includes(parsed.protocol)) {
+  // `message:` is a letter in the Mail app on macOS; it only opens it.
+  if (!['http:', 'https:', 'mailto:', 'message:'].includes(parsed.protocol)) {
     return false
   }
 

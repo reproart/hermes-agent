@@ -21,9 +21,11 @@ import {
   directionBoardSlug,
   type DirectionCard,
   formatBytes,
+  mailLink,
   parseReminderLocal,
   reminderPending
 } from '@/lib/direction-cards'
+import { openExternalLink } from '@/lib/external-link'
 import {
   Archive,
   ArrowUpRight,
@@ -611,6 +613,7 @@ function CardDetailsPanel({ card, profile }: { card: DirectionCard; profile: str
   const [details, setDetails] = useState<CardDetails | null>(null)
   const [comment, setComment] = useState('')
   const [fileError, setFileError] = useState<null | string>(null)
+  const letter = mailLink(body)
 
   const reload = () =>
     loadCardDetails(profile, card.id).then(setDetails, () =>
@@ -660,6 +663,13 @@ function CardDetailsPanel({ card, profile }: { card: DirectionCard; profile: str
         placeholder={copy.descriptionPlaceholder}
         value={body}
       />
+
+      {letter && (
+        <Button className="self-start" onClick={() => openExternalLink(letter)} size="xs" variant="secondary">
+          <Codicon name="mail" size="0.875rem" />
+          {copy.openLetter}
+        </Button>
+      )}
 
       {details?.failure && card.status === 'blocked' && (
         <div className="flex flex-col gap-1">

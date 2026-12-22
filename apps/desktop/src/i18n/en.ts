@@ -2399,6 +2399,7 @@ export const en: Translations = {
     noOtherDirections: 'No other directions yet.',
     whyStuck: 'Why it is stuck',
     attachFile: 'Attach file',
+    openLetter: 'Open the letter',
     openFile: 'Open',
     removeFile: 'Remove file',
     editComment: 'Edit comment',

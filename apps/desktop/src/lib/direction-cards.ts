@@ -132,6 +132,10 @@ export function cardChatPrompt(card: Pick<DirectionCard, 'body' | 'id' | 'title'
   return [card.title.trim(), card.body?.trim(), `Card: ${card.id}`].filter(Boolean).join('\n\n')
 }
 
+/** The link to a letter in the Mail app that the agent puts into a card made from it. */
+export const mailLink = (text: null | string | undefined): null | string =>
+  text?.match(/message:\/\/%3C[^\s<>()[\]"']+%3E/i)?.[0] ?? null
+
 export interface OverviewCard extends DirectionCard {
   /** Board slug (= profile name) the card lives on. */
   direction: string

@@ -12,12 +12,14 @@ import {
   formatBytes,
   groupOverview,
   isNotFoundError,
+  mailLink,
   movePriorities,
   parseReminderLocal,
   reminderJobName,
   reminderPending,
   reminderPrompt,
-  reminderSchedule,
+  reminderSchedule
+,
   reorderPriorities
 } from './direction-cards'
 
@@ -245,5 +247,16 @@ describe('isNotFoundError', () => {
     expect(isNotFoundError(new Error('timeout after 15000ms'))).toBe(false)
     expect(isNotFoundError(new Error('connect ECONNREFUSED 127.0.0.1:404'))).toBe(false)
     expect(isNotFoundError('404: gone')).toBe(true)
+  })
+})
+
+describe('mailLink', () => {
+  it('finds the letter a card was made from, also inside markdown', () => {
+    const link = 'message://%3Cm%2F1%2Bx@example.com%3E'
+
+    expect(mailLink(`Ответить Ане\n${link}`)).toBe(link)
+    expect(mailLink(`[Письмо](${link}).`)).toBe(link)
+    expect(mailLink('no letter, https://example.com')).toBeNull()
+    expect(mailLink(null)).toBeNull()
   })
 })

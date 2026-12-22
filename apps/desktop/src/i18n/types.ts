@@ -2008,6 +2008,7 @@ export interface Translations {
     noOtherDirections: string
     whyStuck: string
     attachFile: string
+    openLetter: string
     openFile: string
     removeFile: string
     editComment: string

@@ -43,6 +43,7 @@ const { buildDesktopBackendEnv, normalizeHermesHomeRoot } = require('./backend-e
 const { readWindowsUserEnvVar } = require('./windows-user-env.cjs')
 const { readDirForIpc } = require('./fs-read-dir.cjs')
 const {
+  createNoteForIpc,
   listNotesForIpc,
   openNoteForIpc,
   readNoteTextForIpc,
@@ -6069,6 +6070,8 @@ ipcMain.handle('hermes:notes:open', async (_event, filePath, app) =>
 ipcMain.handle('hermes:notes:reveal', async (_event, filePath) => revealNoteForIpc(filePath, { shell }))
 
 ipcMain.handle('hermes:notes:read', async (_event, filePath) => readNoteTextForIpc(filePath))
+
+ipcMain.handle('hermes:notes:create', async (_event, dirPath, stem, text) => createNoteForIpc(dirPath, stem, text))
 
 ipcMain.handle('hermes:notes:write', async (_event, filePath, text, expectedMtimeMs, eol) =>
   writeNoteTextForIpc(filePath, text, expectedMtimeMs, eol)

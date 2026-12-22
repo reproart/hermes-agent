@@ -74,6 +74,8 @@ declare global {
         list: (dir: string) => Promise<HermesNotesList>
         open: (path: string, app?: 'default' | 'ia-writer') => Promise<{ app?: string; error?: string; ok: boolean }>
         reveal: (path: string) => Promise<{ ok: boolean }>
+        /** Create `<stem>.md` in the notes folder (never overwrites; a taken name gets " 2", " 3"…). */
+        create: (dir: string, stem: string, text: string) => Promise<{ name: string; ok: boolean; path: string }>
         /** The full text (LF line endings) for editing; rejects when the note is too large. */
         read: (path: string) => Promise<HermesNoteText>
         /** Writes the text back unless the file changed since `expectedMtimeMs` (then `conflict`). */

@@ -277,6 +277,58 @@ async function writeNoteTextForIpc(filePath, text, expectedMtimeMs, eol, options
   return { ok: true, mtimeMs: (await fsImpl.promises.stat(real)).mtimeMs }
 }
 
+// A new note's name: a Latin stem plus ".md". The renderer proposes the stem, the main process does
+// not trust it: path separators, dots at the ends, control characters and over-long names are cleaned.
+const NEW_NOTE_STEM_MAX = 80
+
+function safeNoteStem(raw) {
+  const cleaned = String(raw ?? '')
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+    .replace(/\.{2,}/g, '.')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[.\s]+|[.\s]+$/g, '')
+    .slice(0, NEW_NOTE_STEM_MAX)
+    .trim()
+
+  return cleaned || 'note'
+}
+
+/**
+ * Create `<stem>.md` with `text` in the notes folder `dirPath` and return where it went. Never
+ * overwrites: an existing name gets " 2", " 3"… and the file is opened exclusively, so even a file
+ * that appears between the check and the write is not replaced. Only inside the folder itself.
+ */
+async function createNoteForIpc(dirPath, stem, text, options = {}) {
+  if (typeof text !== 'string' || !text.trim()) {
+    throw new Error('There is no text to save.')
+  }
+
+  if (Buffer.byteLength(text, 'utf8') > NOTE_EDIT_MAX_BYTES) {
+    throw new Error('This text is too large to save as a note.')
+  }
+
+  const fsImpl = options.fs || fs
+  const { realPath: dir } = await resolveDirectoryForIpc(dirPath, { fs: fsImpl, purpose: 'Notes folder' })
+  const base = safeNoteStem(stem)
+  const body = text.endsWith('\n') ? text : `${text}\n`
+
+  for (let n = 1; n <= 200; n++) {
+    const name = n === 1 ? `${base}.md` : `${base} ${n}.md`
+    const target = path.join(dir, name)
+
+    try {
+      await fsImpl.promises.writeFile(target, body, { encoding: 'utf8', flag: 'wx' })
+
+      return { ok: true, name, path: target }
+    } catch (error) {
+      if (error?.code !== 'EEXIST') throw error
+    }
+  }
+
+  throw new Error('Could not find a free file name.')
+}
+
 async function revealNoteForIpc(filePath, options = {}) {
   const real = await resolveNoteForIpc(filePath, options)
 
@@ -287,6 +339,7 @@ async function revealNoteForIpc(filePath, options = {}) {
 
 module.exports = {
   NOTE_EXTENSIONS,
+  createNoteForIpc,
   extractTags,
   isNoteName,
   listNotesForIpc,

@@ -1461,6 +1461,10 @@ export interface Translations {
       copy: string
       refresh: string
       moreActions: string
+      saveToNotes: string
+      savedToNotes: string
+      saveToNotesFailed: string
+      revealNote: string
       branchNewChat: string
       dismissError: string
       readAloudFailed: string

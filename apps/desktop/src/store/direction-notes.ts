@@ -3,6 +3,7 @@ import { atom } from 'nanostores'
 import type { HermesNoteFile } from '@/global'
 import { setSemanticLibraryFolder } from '@/hermes'
 import { directionBoardSlug } from '@/lib/direction-cards'
+import { noteFileStem } from '@/lib/note-slug'
 
 /**
  * A direction's notes folder: a plain folder of text/markdown files, typically a
@@ -161,4 +162,37 @@ export async function chooseNotesFolder(profile: string, title: string): Promise
   await loadNotes(profile)
 
   return true
+}
+
+export interface SavedNote {
+  dir: string
+  name: string
+  path: string
+}
+
+/**
+ * Save `text` (an answer) as `<latin-title>.md` in the direction's notes folder. When no folder is
+ * chosen yet the user is asked for one first; returns null if they decline. Never overwrites: a
+ * taken name gets " 2", " 3"… (decided by the main process).
+ */
+export async function saveAnswerToNotes(profile: string, text: string, chooseTitle: string): Promise<null | SavedNote> {
+  let dir = directionNotesDir(profile)
+
+  if (!dir) {
+    if (!(await chooseNotesFolder(profile, chooseTitle))) {
+      return null
+    }
+
+    dir = directionNotesDir(profile)
+  }
+
+  if (!dir) {
+    return null
+  }
+
+  const created = await window.hermesDesktop.notes.create(dir, noteFileStem(text), text)
+
+  void loadNotes(profile)
+
+  return { dir, name: created.name, path: created.path }
 }

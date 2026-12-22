@@ -58,6 +58,7 @@ contextBridge.exposeInMainWorld('hermesDesktop', {
     list: dirPath => ipcRenderer.invoke('hermes:notes:list', dirPath),
     open: (filePath, app) => ipcRenderer.invoke('hermes:notes:open', filePath, app),
     reveal: filePath => ipcRenderer.invoke('hermes:notes:reveal', filePath),
+    create: (dirPath, stem, text) => ipcRenderer.invoke('hermes:notes:create', dirPath, stem, text),
     read: filePath => ipcRenderer.invoke('hermes:notes:read', filePath),
     write: (filePath, text, expectedMtimeMs, eol) =>
       ipcRenderer.invoke('hermes:notes:write', filePath, text, expectedMtimeMs, eol)

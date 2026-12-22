@@ -5,6 +5,7 @@ const path = require('node:path')
 const test = require('node:test')
 
 const {
+  createNoteForIpc,
   extractTags,
   isNoteName,
   listNotesForIpc,
@@ -264,6 +265,45 @@ test('writeNoteText saves, keeps CRLF, and refuses to overwrite a file that chan
 
     await assert.rejects(writeNoteTextForIpc(t.write('x.sh', 'x'), 'x', 0, 'lf'), /note files/)
     await assert.rejects(writeNoteTextForIpc(file, 42, 0, 'lf'), /string/)
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('createNote writes <stem>.md, never overwrites, and numbers a taken name', async () => {
+  const t = notesDir()
+
+  try {
+    const first = await createNoteForIpc(t.dir, 'my-answer', '# Title\nbody')
+
+    assert.equal(first.name, 'my-answer.md')
+    assert.equal(fs.readFileSync(first.path, 'utf8'), '# Title\nbody\n')
+
+    const second = await createNoteForIpc(t.dir, 'my-answer', 'other text')
+    const third = await createNoteForIpc(t.dir, 'my-answer', 'third')
+
+    assert.deepEqual([second.name, third.name], ['my-answer 2.md', 'my-answer 3.md'])
+    assert.equal(fs.readFileSync(first.path, 'utf8'), '# Title\nbody\n') // untouched
+    assert.equal(path.dirname(first.path), fs.realpathSync(t.dir))
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('createNote cleans the stem and refuses empty text, a missing folder and a huge note', async () => {
+  const t = notesDir()
+
+  try {
+    const evil = await createNoteForIpc(t.dir, '../../etc/pass:wd?', 'x')
+
+    assert.equal(path.dirname(evil.path), fs.realpathSync(t.dir))
+    assert.ok(!evil.name.includes('/') && !evil.name.includes('..'))
+    assert.equal((await createNoteForIpc(t.dir, '...', 'x')).name, 'note.md')
+    assert.equal((await createNoteForIpc(t.dir, 'a'.repeat(300), 'x')).name.length, 80 + '.md'.length)
+
+    await assert.rejects(createNoteForIpc(t.dir, 'a', '   '), /no text/)
+    await assert.rejects(createNoteForIpc(path.join(t.dir, 'missing'), 'a', 'x'))
+    await assert.rejects(createNoteForIpc(t.dir, 'a', 'x'.repeat(3 * 1024 * 1024)), /too large/)
   } finally {
     t.cleanup()
   }

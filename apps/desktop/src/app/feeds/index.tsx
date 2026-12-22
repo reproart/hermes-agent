@@ -36,6 +36,7 @@ import {
 } from '@/store/feeds'
 import { beginNewCard } from '@/store/new-card'
 import { notify, notifyError } from '@/store/notifications'
+import { $feedItemToOpen } from '@/store/open-target'
 import { $activeGatewayProfile, $newChatProfile, normalizeProfileKey } from '@/store/profile'
 
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
@@ -128,6 +129,17 @@ export function FeedsView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
   }
 
   useEffect(() => () => window.clearTimeout(openTimer.current), [])
+
+  // An item picked on the search page (after the profile effect above, which clears the selection).
+  const itemToOpen = useStore($feedItemToOpen)
+
+  useEffect(() => {
+    if (itemToOpen?.direction === profile) {
+      open(itemToOpen.item)
+      $feedItemToOpen.set(null)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itemToOpen, profile])
 
   // ↑/↓ move through the list and the preview follows; Escape (in the preview) closes it.
   useEffect(() => {

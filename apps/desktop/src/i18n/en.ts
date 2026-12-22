@@ -180,6 +180,7 @@ export const en: Translations = {
     actions: {
       'keybinds.openPanel': 'Open keyboard shortcuts',
       'nav.commandPalette': 'Open command palette',
+      'nav.search': 'Search everything',
       'nav.commandCenter': 'Open command center',
       'nav.settings': 'Open settings',
       'nav.profiles': 'Open profiles',
@@ -1243,6 +1244,7 @@ export const en: Translations = {
       skills: 'Skills & Tools',
       messaging: 'Messaging',
       artifacts: 'Artifacts',
+      search: 'Search',
       today: 'Today',
       notes: 'Notes',
       feeds: 'Feeds'
@@ -1991,6 +1993,17 @@ export const en: Translations = {
     }
   },
 
+  globalSearch: {
+    title: 'Search',
+    placeholder: 'Cards, notes, chats, feeds…',
+    hint: 'Searches the cards, notes, chats and feeds of every direction. ↓ and Enter open a result.',
+    nothing: 'Nothing found.',
+    failed: 'Search failed:',
+    notesByName: 'By file name only. To search inside notes, install the local model in Notes (search by meaning).',
+    showAll: count => `Show all (${count})`,
+    searchFor: query => `Search everything for “${query}”`,
+    sources: { cards: 'Cards', chats: 'Chats', feeds: 'Feeds', notes: 'Notes' }
+  },
   directions: {
     overdue: 'Overdue',
     today: 'Today',

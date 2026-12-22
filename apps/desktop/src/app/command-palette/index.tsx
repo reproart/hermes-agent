@@ -34,6 +34,7 @@ import {
   Plus,
   RefreshCw,
   Rss,
+  Search,
   Settings,
   Settings2,
   Sun,
@@ -44,6 +45,7 @@ import {
 } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { $commandPaletteOpen, closeCommandPalette, setCommandPaletteOpen } from '@/store/command-palette'
+import { setSearchQuery } from '@/store/global-search'
 import { $bindings } from '@/store/keybinds'
 import { runGatewayRestart } from '@/store/system-actions'
 import { luminance } from '@/themes/color'
@@ -61,6 +63,7 @@ import {
   NEW_CHAT_ROUTE,
   NOTES_ROUTE,
   PROFILES_ROUTE,
+  SEARCH_ROUTE,
   sessionRoute,
   SETTINGS_ROUTE,
   SKILLS_ROUTE
@@ -343,6 +346,14 @@ export function CommandPalette() {
           },
           { action: 'nav.profiles', icon: Users, id: 'nav-profiles', label: t.profiles.title, run: go(PROFILES_ROUTE) },
           { action: 'nav.agents', icon: Cpu, id: 'nav-agents', label: t.agents.title, run: go(AGENTS_ROUTE) },
+          {
+            action: 'nav.search',
+            icon: Search,
+            id: 'nav-search',
+            keywords: ['find', 'cards', 'notes', 'chats', 'feeds'],
+            label: t.globalSearch.title,
+            run: go(SEARCH_ROUTE)
+          },
           { icon: Layers3, id: 'nav-directions', label: t.directions.title, run: go(DIRECTIONS_ROUTE) },
           {
             icon: FileText,
@@ -516,8 +527,23 @@ export function CommandPalette() {
       })
     }
 
+    // Last, so Enter keeps running the best command; always matches, since the query is in its label.
+    result.push({
+      items: [
+        {
+          icon: Search,
+          id: 'search-everywhere',
+          label: t.globalSearch.searchFor(search.trim()),
+          run: () => {
+            setSearchQuery(search.trim())
+            navigate(SEARCH_ROUTE)
+          }
+        }
+      ]
+    })
+
     return result
-  }, [archivedSessions, configFieldLabel, go, mcpServers, search, sessions, settingsSectionLabel, t])
+  }, [archivedSessions, configFieldLabel, go, mcpServers, navigate, search, sessions, settingsSectionLabel, t])
 
   const groups = useMemo(() => [...baseGroups, ...searchGroups], [baseGroups, searchGroups])
 

@@ -7,8 +7,9 @@ home (feeds are per profile), exactly like the other profile-aware endpoints.
 
 from __future__ import annotations
 
+import logging
 import time
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException
@@ -19,9 +20,11 @@ from plugins.feeds.fetch import FetchError
 from plugins.feeds.opml import build_opml
 from plugins.feeds.parser import FeedParseError
 from plugins.feeds.scan import scan_feeds, settings
+from plugins.feeds.search import search_items
 from plugins.feeds.service import add_feed_by_address, ensure_article, import_opml
-from plugins.feeds.store import FeedNotFound, FeedStore
+from plugins.feeds.store import FeedNotFound, FeedStore, feed_dbs
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 MAX_OPML_BYTES = 2 * 1024 * 1024
@@ -175,6 +178,22 @@ def list_items(
             return {"items": [_public_item(i) for i in items[:limit]], "ranked": False}
         items = store.list_items(unread=unread, limit=limit, feed=feed, group=group, since=since)
         return {"items": [_public_item(i) for i in items], "ranked": False}
+
+
+@router.get("/search")
+def search_all(q: str = "", limit: int = 20):
+    """Stored items of every profile's feeds that match ``q`` by meaning or words, best first."""
+    limit = max(1, min(limit, 30))
+    found: List[dict] = []
+    if q.strip():
+        for name, path in feed_dbs():
+            try:
+                with closing(FeedStore(path)) as store:
+                    found.extend({**hit, "profile": name} for hit in search_items(store, q, limit=limit)["results"])
+            except Exception:  # noqa: BLE001 — one unreadable list must not hide the others
+                logger.warning("feed search: profile %s skipped", name, exc_info=True)
+    found.sort(key=lambda hit: -hit["relevance"])
+    return {"results": found[:limit]}
 
 
 @router.get("/items/{item_id}")

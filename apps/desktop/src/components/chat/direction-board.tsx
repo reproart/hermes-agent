@@ -1,5 +1,5 @@
 import { useStore } from '@nanostores/react'
-import { type FormEvent, type KeyboardEvent, useEffect, useState } from 'react'
+import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { DIRECTIONS_ROUTE } from '@/app/routes'
@@ -70,6 +70,7 @@ import {
   setCardReminder,
   setShowCompleted
 } from '@/store/direction'
+import { $cardToOpen } from '@/store/open-target'
 import { setPreviewTarget } from '@/store/preview'
 import {
   $activeGatewayProfile,
@@ -109,6 +110,17 @@ export function DirectionBoard({ intro }: { intro?: IntroProps }) {
     void loadDirection(profile)
   }, [profile])
 
+  // A card picked on the search page: shown with its details open, even among hidden finished ones.
+  const cardToOpen = useStore($cardToOpen)
+  const [revealed, setRevealed] = useState<null | string>(null)
+
+  useEffect(() => {
+    if (cardToOpen?.direction === directionBoardSlug(profile)) {
+      setRevealed(cardToOpen.id)
+      $cardToOpen.set(null)
+    }
+  }, [cardToOpen, profile])
+
   const current = state.profile === profile
 
   if (state.status === 'error' && current) {
@@ -126,7 +138,7 @@ export function DirectionBoard({ intro }: { intro?: IntroProps }) {
   }
 
   const cards = current ? state.cards : []
-  const visible = showCompleted ? cards : cards.filter(card => !cardIsDone(card))
+  const visible = showCompleted ? cards : cards.filter(card => !cardIsDone(card) || card.id === revealed)
   const doneCount = cards.filter(cardIsDone).length
   const openIds = cards.filter(card => !cardIsDone(card)).map(card => card.id)
 
@@ -199,6 +211,7 @@ export function DirectionBoard({ intro }: { intro?: IntroProps }) {
             }}
             onOpenChat={() => openChat(card)}
             profile={profile}
+            revealed={card.id === revealed}
           />
         ))}
       </ul>
@@ -227,7 +240,8 @@ function CardRow({
   onDragStart,
   onDrop,
   onOpenChat,
-  profile
+  profile,
+  revealed
 }: {
   canMoveDown: boolean
   canMoveUp: boolean
@@ -239,6 +253,7 @@ function CardRow({
   onDrop: () => void
   onOpenChat: () => void
   profile: string
+  revealed: boolean
 }) {
   const copy = useI18n().t.direction
   const done = cardIsDone(card)
@@ -248,6 +263,14 @@ function CardRow({
   const [reminderOpen, setReminderOpen] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const hasReminder = reminderPending(card, Date.now())
+  const row = useRef<HTMLLIElement>(null)
+
+  useEffect(() => {
+    if (revealed) {
+      setDetailsOpen(true)
+      row.current?.scrollIntoView?.({ block: 'center' })
+    }
+  }, [revealed])
 
   const startEdit = () => {
     setDraft(card.title)
@@ -288,6 +311,7 @@ function CardRow({
         event.preventDefault()
         onDrop()
       }}
+      ref={row}
     >
       <div className="flex items-center gap-2">
         <button

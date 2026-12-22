@@ -682,6 +682,7 @@ export interface SessionSearchResult {
   session_started: number | null
   snippet: string
   source: string | null
+  title?: null | string
 }
 
 export interface SessionSearchResponse {

@@ -2177,6 +2177,14 @@ def list_boards(include_archived: bool = Query(False)):
     return {"boards": boards, "current": current}
 
 
+@router.get("/search")
+def search_cards_endpoint(q: str = Query(""), limit: int = Query(20)):
+    """Cards of every board that match ``q`` by words or meaning, best first."""
+    from plugins.kanban.dashboard.card_search import search_cards
+
+    return {"results": search_cards(q, limit)}
+
+
 @router.post("/boards")
 def create_board_endpoint(payload: CreateBoardBody):
     """Create a new board. Idempotent — ``slug`` collision returns existing."""

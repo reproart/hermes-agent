@@ -50,7 +50,7 @@ class _FakeSessionDB:
 
     def get_session(self, session_id):
         # No compression chains in this fixture — every session is its own root.
-        return {"id": session_id, "parent_session_id": None}
+        return {"id": session_id, "parent_session_id": None, "title": f"Title of {session_id}"}
 
     def get_compression_tip(self, session_id):
         return session_id
@@ -71,6 +71,7 @@ def test_desktop_session_search_merges_id_matches_before_content_matches(monkeyp
             {
                 "session_id": "20260603_090200_exact",
                 "lineage_root": "20260603_090200_exact",
+                "title": "Title of 20260603_090200_exact",
                 "snippet": "ID match preview",
                 "role": None,
                 "source": "cli",
@@ -80,6 +81,7 @@ def test_desktop_session_search_merges_id_matches_before_content_matches(monkeyp
             {
                 "session_id": "content_session",
                 "lineage_root": "content_session",
+                "title": "Title of content_session",
                 "snippet": "content hit",
                 "role": "assistant",
                 "source": "desktop",

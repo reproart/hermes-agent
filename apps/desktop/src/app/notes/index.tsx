@@ -22,6 +22,7 @@ import {
 } from '@/store/direction-notes'
 import { beginNewCard } from '@/store/new-card'
 import { notifyError } from '@/store/notifications'
+import { $noteToOpen } from '@/store/open-target'
 import { $activeGatewayProfile, $newChatProfile, normalizeProfileKey } from '@/store/profile'
 import { $semanticStatus, refreshSemanticStatus } from '@/store/semantic-search'
 
@@ -111,6 +112,18 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
         tags: []
       }
     )
+
+  // A note picked on the search page.
+  const noteToOpen = useStore($noteToOpen)
+
+  useEffect(() => {
+    if (noteToOpen?.direction === directionBoardSlug(profile)) {
+      setEditing(false)
+      openResult(noteToOpen)
+      $noteToOpen.set(null)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noteToOpen, profile])
 
   const showSemantic = semantic && Boolean(dir) && (!semanticStatus?.installed || Boolean(semanticText))
 

@@ -48,6 +48,7 @@ import {
   CRON_ROUTE,
   MESSAGING_ROUTE,
   PROFILES_ROUTE,
+  SEARCH_ROUTE,
   sessionRoute,
   SETTINGS_ROUTE,
   SKILLS_ROUTE
@@ -116,6 +117,7 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
     'composer.modelPicker': () => setModelPickerOpen(true),
 
     'nav.commandPalette': toggleCommandPalette,
+    'nav.search': () => navigate(SEARCH_ROUTE),
     'nav.commandCenter': deps.toggleCommandCenter,
     'nav.settings': () => navigate(SETTINGS_ROUTE),
     'nav.profiles': () => navigate(PROFILES_ROUTE),

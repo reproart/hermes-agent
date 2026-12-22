@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import shutil
 import sys
 from pathlib import Path
 
@@ -169,3 +170,26 @@ def test_items_can_be_ranked_by_interests_and_fall_back_to_newest(api, monkeypat
     assert ranked["ranked"] is True
     assert [(i["title"], i["relevance"]) for i in ranked["items"]] == [("Rust 2027", 1.0), ("Soup of the day", 0.0)]
     assert api.get(f"{P}/items").json()["ranked"] is False  # default order stays newest first
+
+
+def test_search_covers_the_feeds_of_every_profile(api, tmp_path, monkeypatch):
+    from hermes_cli import profiles
+    from plugins.feeds.store import FeedStore
+
+    monkeypatch.setattr(profiles, "_get_default_hermes_home", lambda: tmp_path)
+    monkeypatch.setattr(profiles, "_get_profiles_root", lambda: tmp_path / "profiles")
+    work = tmp_path / "profiles" / "work"
+    work.mkdir(parents=True)
+    (tmp_path / "profiles" / "no-feeds").mkdir()
+    api.post(f"{P}/feeds", json={"url": "ex.com/feed.xml"})
+    FeedStore(work / "feeds.db").close()
+    assert api.get(f"{P}/search", params={"q": "body"}).json()["results"], "the default profile's items"
+    broken = tmp_path / "profiles" / "broken"
+    broken.mkdir()
+    (broken / "feeds.db").write_bytes(b"not a database" * 100)
+
+    shutil.copy(tmp_path / "feeds.db", work / "feeds.db")
+    hits = api.get(f"{P}/search", params={"q": "Item 2"}).json()["results"]
+    assert {(h["profile"], h["title"]) for h in hits if h["title"] == "Item 2"} == {("default", "Item 2"), ("work", "Item 2")}
+    assert not (tmp_path / "profiles" / "no-feeds" / "feeds.db").exists()
+    assert api.get(f"{P}/search", params={"q": " "}).json() == {"results": []}

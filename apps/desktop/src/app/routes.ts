@@ -11,6 +11,7 @@ export const AGENTS_ROUTE = '/agents'
 export const DIRECTIONS_ROUTE = '/directions'
 export const NOTES_ROUTE = '/notes'
 export const FEEDS_ROUTE = '/feeds'
+export const SEARCH_ROUTE = '/search'
 
 export type AppView =
   | 'agents'
@@ -23,6 +24,7 @@ export type AppView =
   | 'messaging'
   | 'notes'
   | 'profiles'
+  | 'search'
   | 'settings'
   | 'skills'
 
@@ -37,6 +39,7 @@ export type AppRouteId =
   | 'new'
   | 'notes'
   | 'profiles'
+  | 'search'
   | 'settings'
   | 'skills'
 
@@ -58,7 +61,8 @@ export const APP_ROUTES = [
   { id: 'agents', path: AGENTS_ROUTE, view: 'agents' },
   { id: 'directions', path: DIRECTIONS_ROUTE, view: 'directions' },
   { id: 'notes', path: NOTES_ROUTE, view: 'notes' },
-  { id: 'feeds', path: FEEDS_ROUTE, view: 'feeds' }
+  { id: 'feeds', path: FEEDS_ROUTE, view: 'feeds' },
+  { id: 'search', path: SEARCH_ROUTE, view: 'search' }
 ] as const satisfies readonly AppRoute[]
 
 const APP_VIEW_BY_PATH = new Map<string, AppView>(APP_ROUTES.map(route => [route.path, route.view]))
@@ -67,7 +71,7 @@ const RESERVED_PATHS: ReadonlySet<string> = new Set(APP_ROUTES.map(route => rout
 // Views that render as a full-screen modal card (OverlayView) over the shell.
 // While one is open the app's titlebar control clusters must hide so they don't
 // bleed over the overlay (they sit at a higher z-index than the overlay card).
-export const OVERLAY_VIEWS: ReadonlySet<AppView> = new Set(['agents', 'command-center', 'cron', 'directions', 'profiles', 'settings'])
+export const OVERLAY_VIEWS: ReadonlySet<AppView> = new Set(['agents', 'command-center', 'cron', 'directions', 'profiles', 'search', 'settings'])
 
 export function isOverlayView(view: AppView): boolean {
   return OVERLAY_VIEWS.has(view)

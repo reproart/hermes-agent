@@ -138,6 +138,7 @@ const ArtifactsView = lazy(async () => ({ default: (await import('./artifacts'))
 const CommandCenterView = lazy(async () => ({ default: (await import('./command-center')).CommandCenterView }))
 const CronView = lazy(async () => ({ default: (await import('./cron')).CronView }))
 const MessagingView = lazy(async () => ({ default: (await import('./messaging')).MessagingView }))
+const SearchView = lazy(async () => ({ default: (await import('./search')).SearchView }))
 const DirectionsView = lazy(async () => ({ default: (await import('./directions')).DirectionsView }))
 const ProfilesView = lazy(async () => ({ default: (await import('./profiles')).ProfilesView }))
 const SettingsView = lazy(async () => ({ default: (await import('./settings')).SettingsView }))
@@ -238,6 +239,7 @@ export function DesktopController() {
     openAgents,
     openCommandCenterSection,
     directionsOpen,
+    searchOpen,
     profilesOpen,
     settingsOpen,
     toggleCommandCenter
@@ -1042,6 +1044,12 @@ export function DesktopController() {
         </Suspense>
       )}
 
+      {searchOpen && (
+        <Suspense fallback={null}>
+          <SearchView onClose={closeOverlayToPreviousRoute} />
+        </Suspense>
+      )}
+
       {directionsOpen && (
         <Suspense fallback={null}>
           <DirectionsView onClose={closeOverlayToPreviousRoute} />
@@ -1221,6 +1229,7 @@ export function DesktopController() {
           <Route element={null} path="cron" />
           <Route element={null} path="profiles" />
           <Route element={null} path="settings" />
+          <Route element={null} path="search" />
           <Route element={null} path="command-center" />
           <Route element={null} path="agents" />
           <Route element={<Navigate replace to={NEW_CHAT_ROUTE} />} path="new" />

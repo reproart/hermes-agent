@@ -6,7 +6,7 @@ import sqlite3
 import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .parser import Entry
 
@@ -58,6 +58,17 @@ def default_db_path() -> Path:
     from hermes_constants import get_hermes_home
 
     return get_hermes_home() / "feeds.db"
+
+
+def feed_dbs() -> List[Tuple[str, Path]]:
+    """``(profile name, feeds.db path)`` of every profile that has a feed list."""
+    from hermes_cli import profiles
+
+    homes = [("default", profiles._get_default_hermes_home())]
+    root = profiles._get_profiles_root()
+    if root.is_dir():
+        homes += [(entry.name, entry) for entry in sorted(root.iterdir()) if entry.is_dir() and entry.name != "default"]
+    return [(name, home / "feeds.db") for name, home in homes if (home / "feeds.db").is_file()]
 
 
 class FeedStore:

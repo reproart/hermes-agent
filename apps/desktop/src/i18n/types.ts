@@ -1619,6 +1619,17 @@ export interface Translations {
     }
   }
 
+  globalSearch: {
+    title: string
+    placeholder: string
+    hint: string
+    nothing: string
+    failed: string
+    notesByName: string
+    showAll: (count: number) => string
+    searchFor: (query: string) => string
+    sources: Record<'cards' | 'chats' | 'feeds' | 'notes', string>
+  }
   directions: {
     overdue: string
     today: string

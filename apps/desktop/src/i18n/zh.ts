@@ -176,6 +176,7 @@ export const zh: Translations = {
     actions: {
       'keybinds.openPanel': '打开键盘快捷键',
       'nav.commandPalette': '打开命令面板',
+      'nav.search': '全局搜索',
       'nav.commandCenter': '打开命令中心',
       'nav.settings': '打开设置',
       'nav.profiles': '打开配置',
@@ -1428,6 +1429,7 @@ export const zh: Translations = {
       skills: '技能与工具',
       messaging: '消息平台',
       artifacts: '产物',
+      search: '搜索',
       today: '今天',
       notes: '笔记',
       feeds: 'RSS 订阅'
@@ -2167,6 +2169,17 @@ export const zh: Translations = {
     }
   },
 
+  globalSearch: {
+    title: '搜索',
+    placeholder: '卡片、笔记、对话、订阅…',
+    hint: '搜索所有方向的卡片、笔记、对话和订阅。按 ↓ 和 Enter 打开结果。',
+    nothing: '没有找到结果。',
+    failed: '搜索失败：',
+    notesByName: '仅按文件名搜索。要搜索笔记内容，请在“笔记”中安装本地模型（按含义搜索）。',
+    showAll: count => `显示全部 (${count})`,
+    searchFor: query => `全局搜索“${query}”`,
+    sources: { cards: '卡片', chats: '对话', feeds: '订阅', notes: '笔记' }
+  },
   directions: {
     overdue: '已逾期',
     today: '今天',

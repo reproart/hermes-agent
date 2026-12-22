@@ -3133,8 +3133,10 @@ def _search_one_session_db(db, q: str, safe_limit: int) -> List[dict]:
         if root in seen or len(seen) >= safe_limit:
             return
         payload = dict(payload)
-        payload["session_id"] = lineage_tip(root)
+        tip = lineage_tip(root)
+        payload["session_id"] = tip
         payload["lineage_root"] = root
+        payload["title"] = (db.get_session(tip) or {}).get("title")
         seen[root] = payload
 
     # Direct ID matches first: users often paste a session id from CLI,

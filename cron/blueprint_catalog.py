@@ -97,9 +97,10 @@ class AutomationBlueprint:
     slots: List[BlueprintSlot] = field(default_factory=list)
     deliver_default: str = "origin"
     skills: tuple = ()        # skills the job loads before running
-    # The job's whole toolset once Apple Mail is on. Letters come from strangers, and nobody watches a scheduled run,
-    # so one that reads them gets nothing it could be talked into misusing: no terminal, files, browser or web.
-    mail_toolsets: tuple = ()
+    # The job's whole toolset once the user's mail or calendar is on. Letters and invitations come from strangers, and
+    # nobody watches a scheduled run, so one that reads them gets nothing it could be talked into misusing: no terminal,
+    # files, browser or web.
+    own_toolsets: tuple = ()
     tags: tuple = ()
 
 
@@ -140,7 +141,7 @@ CATALOG: List[AutomationBlueprint] = [
             "invent events or tasks. Change nothing on the board."
         ),
         slots=[_TIME("08:00"), _DELIVER],
-        mail_toolsets=("apple_mail", "direction_cards", "feeds"),
+        own_toolsets=("apple_mail", "apple_calendar", "direction_cards", "feeds"),
         tags=("daily", "briefing"),
     ),
     AutomationBlueprint(
@@ -172,7 +173,7 @@ CATALOG: List[AutomationBlueprint] = [
             ),
             _DELIVER,
         ],
-        mail_toolsets=("apple_mail",),
+        own_toolsets=("apple_mail",),
         tags=("email", "monitor"),
     ),
     AutomationBlueprint(
@@ -199,6 +200,7 @@ CATALOG: List[AutomationBlueprint] = [
             ),
             _DELIVER,
         ],
+        own_toolsets=("apple_calendar", "direction_cards", "session_search"),
         tags=("weekly", "review"),
     ),
     AutomationBlueprint(
@@ -214,6 +216,7 @@ CATALOG: List[AutomationBlueprint] = [
             "it. Do not invent tasks. Encouraging, short, one message."
         ),
         slots=[_TIME("09:00"), _DELIVER],
+        own_toolsets=("apple_calendar", "direction_cards"),
         tags=("daily", "focus"),
     ),
     AutomationBlueprint(
@@ -251,6 +254,7 @@ CATALOG: List[AutomationBlueprint] = [
             "anything. If there is nothing at all, just a friendly sign-off."
         ),
         slots=[_TIME("21:00"), _DELIVER],
+        own_toolsets=("apple_calendar", "direction_cards"),
         tags=("daily", "evening"),
     ),
     AutomationBlueprint(
@@ -673,12 +677,13 @@ def _resolve_schedule(blueprint: AutomationBlueprint, values: Dict[str, Any]) ->
         raise BlueprintFillError(f"schedule template missing value for {e}") from e
 
 
-def _apple_mail_is_on() -> bool:
+def _private_toolsets_on() -> set:
+    """Which of the user's own mail and calendar the user has opened to the agent."""
     if sys.platform != "darwin":
-        return False
-    from plugins.apple_mail.tool import check_mail
+        return set()
+    from hermes_cli.tools_config import toolset_turned_on
 
-    return check_mail()
+    return {name for name in ("apple_mail", "apple_calendar") if toolset_turned_on(name)}
 
 
 def fill_blueprint(
@@ -731,8 +736,8 @@ def fill_blueprint(
     }
     if blueprint.skills:
         spec["skills"] = list(blueprint.skills)
-    if blueprint.mail_toolsets and _apple_mail_is_on():
-        spec["enabled_toolsets"] = list(blueprint.mail_toolsets)
+    if _private_toolsets_on() & set(blueprint.own_toolsets):
+        spec["enabled_toolsets"] = list(blueprint.own_toolsets)
     if origin is not None:
         spec["origin"] = origin
     return spec

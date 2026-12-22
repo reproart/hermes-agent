@@ -1,6 +1,6 @@
 name: Calendar (macOS)
 
-# The calendar on the Today page is read by a script that only macOS can run, so the ordinary tests
+# The calendar (the Today page and the agent's tool) is read by a script that only macOS can run, so the ordinary tests
 # replace the system with a stand-in. This runs the script on a real one, when it changes.
 
 on:
@@ -8,6 +8,7 @@ on:
     paths:
       - apps/desktop/electron/calendar.cjs
       - apps/desktop/scripts/check-calendar-macos.cjs
+      - plugins/apple_calendar/**
       - .github/workflows/calendar-macos.yml
 
 permissions:

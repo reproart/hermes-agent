@@ -2038,6 +2038,12 @@ DEFAULT_CONFIG = {
         "accounts": [],
     },
 
+    # The Mac's calendar (plugins/apple_calendar; turn the toolset on in `hermes tools`).
+    # calendars: names as in the Calendar app; an empty list means all of them.
+    "apple_calendar": {
+        "calendars": [],
+    },
+
     # RSS/Atom feed list (`hermes feeds ...`, plugins/feeds). Feeds on private/loopback
     # addresses are refused unless allow_private_hosts is true (e.g. a self-hosted feed).
     "feeds": {

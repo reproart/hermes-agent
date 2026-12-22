@@ -8,8 +8,15 @@
 
 const assert = require('node:assert/strict')
 const { execFile, execFileSync } = require('node:child_process')
+const path = require('node:path')
 
 const { readCalendarForIpc } = require('../electron/calendar.cjs')
+
+const AGENT_READ = `
+import json, sys
+from plugins.apple_calendar.script import read_events
+print(json.dumps([event["title"] for event in read_events(float(sys.argv[1]), float(sys.argv[2]))]))
+`
 
 const TITLE = 'Hermes calendar check'
 
@@ -53,6 +60,15 @@ async function main() {
 
     console.log('read back:', found)
     assert.ok(found && !found.allDay && found.calendar && found.endMs - found.startMs === 3_600_000)
+
+    // The agent's tool reads the same calendar from Python.
+    const agent = execFileSync('python3', ['-c', AGENT_READ, String(range.startMs / 1000), String(range.endMs / 1000)], {
+      cwd: path.resolve(__dirname, '../../..'),
+      encoding: 'utf8'
+    })
+
+    console.log('the agent reads:', agent.trim())
+    assert.ok(JSON.parse(agent).includes(TITLE))
   } finally {
     jxa(remove(id))
   }

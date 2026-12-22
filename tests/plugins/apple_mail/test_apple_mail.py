@@ -132,8 +132,8 @@ def test_scheduled_runs_that_read_mail_get_nothing_dangerous(monkeypatch, on):
     from cron import blueprint_catalog
     from toolsets import resolve_toolset
 
-    monkeypatch.setattr(blueprint_catalog, "_apple_mail_is_on", lambda: on)
-    readers = [b for b in blueprint_catalog.CATALOG if b.mail_toolsets]
+    monkeypatch.setattr(blueprint_catalog, "_private_toolsets_on", lambda: {"apple_mail"} if on else set())
+    readers = [b for b in blueprint_catalog.CATALOG if "apple_mail" in b.own_toolsets]
     assert readers
     for blueprint in readers:
         spec = blueprint_catalog.fill_blueprint(blueprint, {})

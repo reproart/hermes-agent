@@ -60,12 +60,9 @@ MAIL_SCHEMA = {
 
 def mail_is_on(config: Optional[Dict[str, Any]] = None) -> bool:
     """The user has turned the toolset on. It is off by default, so it is on only where it is listed."""
-    if config is None:
-        from hermes_cli.config import load_config
+    from hermes_cli.tools_config import toolset_turned_on
 
-        config = load_config()
-    platforms = config.get("platform_toolsets") or {}
-    return any(TOOLSET in (names or []) for names in platforms.values() if isinstance(names, list))
+    return toolset_turned_on(TOOLSET, config)
 
 
 def check_mail() -> bool:

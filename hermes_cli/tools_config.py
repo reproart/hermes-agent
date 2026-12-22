@@ -111,7 +111,7 @@ def gui_toolset_label(label: str) -> str:
 # `hermes tools` → X (Twitter) Search setup walks users through credential
 # setup. The tool's check_fn means the schema still won't appear to the
 # model if the credential later goes missing or expires.
-_DEFAULT_OFF_TOOLSETS = {"moa", "homeassistant", "spotify", "discord", "discord_admin", "video", "video_gen", "x_search", "apple_mail"}
+_DEFAULT_OFF_TOOLSETS = {"moa", "homeassistant", "spotify", "discord", "discord_admin", "video", "video_gen", "x_search", "apple_mail", "apple_calendar"}
 
 
 def _xai_credentials_present() -> bool:
@@ -185,6 +185,12 @@ def _get_effective_configurable_toolsets():
     except Exception:
         pass
     return result
+
+
+def toolset_turned_on(name: str, config: Optional[dict] = None) -> bool:
+    """True when the user has turned on an off-by-default toolset for any platform: it is listed only then."""
+    platforms = (load_config() if config is None else config).get("platform_toolsets") or {}
+    return any(name in names for names in platforms.values() if isinstance(names, list))
 
 
 def _get_plugin_toolset_keys() -> set:

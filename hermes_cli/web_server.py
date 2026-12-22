@@ -9062,6 +9062,52 @@ async def get_memory_status():
     }
 
 
+class MemoryChangeBody(BaseModel):
+    target: str
+    action: str
+    content: Optional[str] = None
+    old_text: Optional[str] = None
+    profile: Optional[str] = None
+
+
+def _memory_entries_call(profile: Optional[str], call):
+    from hermes_cli import memory_entries as me
+
+    try:
+        with _profile_scope(profile):
+            return call(me)
+    except me.MemoryEntryError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+    except Exception:
+        _log.exception("memory entries call failed")
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@app.get("/api/memory/entries")
+def get_memory_entries(profile: Optional[str] = None):
+    """The built-in memory (MEMORY.md / USER.md) entry by entry, with limits and staged writes."""
+    return _memory_entries_call(profile, lambda me: me.state())
+
+
+@app.post("/api/memory/entries")
+def change_memory_entry(body: MemoryChangeBody, profile: Optional[str] = None):
+    """Add, replace or remove one entry through the same store the agent's memory tool uses."""
+    return _memory_entries_call(
+        body.profile or profile,
+        lambda me: me.apply_change(body.target, body.action, body.content, body.old_text),
+    )
+
+
+@app.post("/api/memory/pending/{pending_id}/approve")
+def approve_memory_pending(pending_id: str, profile: Optional[str] = None):
+    return _memory_entries_call(profile, lambda me: me.approve_pending(pending_id))
+
+
+@app.post("/api/memory/pending/{pending_id}/reject")
+def reject_memory_pending(pending_id: str, profile: Optional[str] = None):
+    return _memory_entries_call(profile, lambda me: me.reject_pending(pending_id))
+
+
 @app.put("/api/memory/provider")
 async def set_memory_provider(body: MemoryProviderSelect):
     provider = (body.provider or "").strip()

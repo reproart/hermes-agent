@@ -2045,7 +2045,16 @@ export const en: Translations = {
     fetchErrors: count => (count === 1 ? '1 feed failed' : `${count} feeds failed`),
     importResult: (added, skipped) => `Imported ${added} feeds` + (skipped ? ` (${skipped} already there)` : ''),
     removeConfirm: title => `Remove “${title}” and its items?`,
-    unreadCount: count => `${count} unread`
+    unreadCount: count => `${count} unread`,
+    sortNewest: 'Newest',
+    sortRelevance: 'For you',
+    interestsTitle: 'My interests',
+    interestsHint: 'One topic per line, e.g. “small language models”. The list can be sorted by them, and digests keep only close matches.',
+    interestsPlaceholder: 'small language models\nRust async\nborscht and Russian cuisine',
+    interestsSave: 'Save interests',
+    interestsSaved: 'Interests saved',
+    interestsNeedModel: 'Sorting by interests needs the local search model: install it in Notes (search by meaning) or run “hermes semantic install”.',
+    interestsFailed: 'Could not save the interests'
   },
 
   directionNotes: {

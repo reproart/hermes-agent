@@ -14,6 +14,7 @@ import { saveAnswerToNotes } from '@/store/direction-notes'
 import {
   $feeds,
   $feedScope,
+  $feedSort,
   $feedUnreadOnly,
   addFeed,
   editFeed,
@@ -24,8 +25,10 @@ import {
   markAllRead,
   openFeedItem,
   removeFeed,
+  saveInterests,
   scanFeeds,
   setFeedScope,
+  setFeedSort,
   setFeedUnreadOnly
 } from '@/store/feeds'
 import { notify, notifyError } from '@/store/notifications'
@@ -51,6 +54,7 @@ export function FeedsView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
   const state = useStore($feeds)
   const scope = useStore($feedScope)
   const unreadOnly = useStore($feedUnreadOnly)
+  const sort = useStore($feedSort)
   const [query, setQuery] = useState('')
   const [panel, setPanel] = useState<Panel>(null)
   const [selected, setSelected] = useState<FeedItem | null>(null)
@@ -152,6 +156,19 @@ export function FeedsView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
                 ]}
                 value={unreadOnly ? 'unread' : 'all'}
               />
+              {state.interests.active && (
+                <SegmentedControl
+                  onChange={id => {
+                    setFeedSort(id)
+                    void loadFeeds(profile)
+                  }}
+                  options={[
+                    { id: 'newest', label: copy.sortNewest },
+                    { id: 'relevance', label: copy.sortRelevance }
+                  ]}
+                  value={sort}
+                />
+              )}
               <select
                 aria-label={copy.allFeeds}
                 className="h-6 max-w-48 truncate rounded-md border border-(--ui-stroke-tertiary) bg-transparent px-1.5 text-xs"
@@ -405,6 +422,7 @@ function ManageFeeds({ profile }: { profile: string }) {
 
   return (
     <div className="flex flex-col gap-2 rounded-md border border-(--ui-stroke-tertiary) p-3">
+      <InterestsEditor profile={profile} />
       {state.feeds.map(feed => (
         <div
           className="flex flex-col gap-1 border-b border-(--ui-stroke-tertiary) pb-2 last:border-b-0 last:pb-0"
@@ -462,6 +480,48 @@ function ManageFeeds({ profile }: { profile: string }) {
         open={removing !== null}
         title={copy.remove}
       />
+    </div>
+  )
+}
+
+function InterestsEditor({ profile }: { profile: string }) {
+  const copy = useI18n().t.feeds
+  const { interests } = useStore($feeds)
+  const [text, setText] = useState(interests.text)
+  const [busy, setBusy] = useState(false)
+
+  // Follow the saved text when it changes underneath (another profile, a reload).
+  useEffect(() => setText(interests.text), [interests.text])
+
+  const save = () => {
+    setBusy(true)
+    void saveInterests(profile, text)
+      .then(() => notify({ durationMs: 2_500, kind: 'success', message: copy.interestsSaved }))
+      .catch(err => notifyError(err, copy.interestsFailed))
+      .finally(() => setBusy(false))
+  }
+
+  return (
+    <div className="flex flex-col gap-1.5 border-b border-(--ui-stroke-tertiary) pb-3">
+      <h3 className="text-xs font-semibold tracking-wide text-(--ui-text-secondary) uppercase">
+        {copy.interestsTitle}
+      </h3>
+      <p className="text-[0.6875rem] text-(--ui-text-tertiary)">{copy.interestsHint}</p>
+      <textarea
+        aria-label={copy.interestsTitle}
+        className="min-h-20 rounded-md border border-(--ui-stroke-tertiary) bg-transparent px-2 py-1.5 text-sm"
+        onChange={event => setText(event.target.value)}
+        placeholder={copy.interestsPlaceholder}
+        value={text}
+      />
+      {text.trim() && !interests.model_installed && (
+        <p className="text-[0.6875rem] text-(--ui-text-tertiary)">{copy.interestsNeedModel}</p>
+      )}
+      <div>
+        <Button disabled={busy || text === interests.text} onClick={save} size="xs" variant="secondary">
+          {copy.interestsSave}
+        </Button>
+      </div>
     </div>
   )
 }

@@ -25,6 +25,8 @@ export interface FeedItem {
   id: number
   published: number
   read: boolean
+  /** 0..1 closeness to the user's interests; only when the list was ranked by them. */
+  relevance?: number
   summary: string
   title: string
   url: string
@@ -32,6 +34,16 @@ export interface FeedItem {
 
 /** What the list shows: everything, one group, or one feed. */
 export type FeedScope = { group: string; kind: 'group' } | { id: number; kind: 'feed' } | { kind: 'all' }
+
+/** The user's interests (one topic per line) and whether ranking by them can work right now. */
+export interface FeedInterests {
+  /** Text set and the local embedding model installed. */
+  active: boolean
+  model_installed: boolean
+  text: string
+}
+
+export type FeedSort = 'newest' | 'relevance'
 
 export const ALL_FEEDS: FeedScope = { kind: 'all' }
 

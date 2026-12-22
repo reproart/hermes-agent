@@ -2221,7 +2221,16 @@ export const zh: Translations = {
     fetchErrors: count => `${count} 个订阅失败`,
     importResult: (added, skipped) => `已导入 ${added} 个订阅` + (skipped ? `（${skipped} 个已存在）` : ''),
     removeConfirm: title => `删除“${title}”及其内容？`,
-    unreadCount: count => `${count} 条未读`
+    unreadCount: count => `${count} 条未读`,
+    sortNewest: '最新',
+    sortRelevance: '为你推荐',
+    interestsTitle: '我的兴趣',
+    interestsHint: '每行一个主题，例如“小型语言模型”。列表可按其排序，摘要只保留相关内容。',
+    interestsPlaceholder: '小型语言模型\nRust 异步\n红菜汤与俄罗斯菜',
+    interestsSave: '保存兴趣',
+    interestsSaved: '兴趣已保存',
+    interestsNeedModel: '按兴趣排序需要本地搜索模型：在笔记中安装（按含义搜索），或运行 “hermes semantic install”。',
+    interestsFailed: '无法保存兴趣'
   },
 
   directionNotes: {

@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS items (
     read INTEGER NOT NULL DEFAULT 0,
     UNIQUE(feed_id, guid)
 );
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS items_pending ON items(delivered, published);
 CREATE INDEX IF NOT EXISTS items_feed ON items(feed_id, published);
 """
@@ -72,6 +73,21 @@ class FeedStore:
     def close(self) -> None:
         with self._lock:
             self._conn.close()
+
+    # -- settings kept with the list (the user's interests) ---------------------------------------
+
+    def get_meta(self, key: str, default: str = "") -> str:
+        with self._lock:
+            row = self._conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        return row["value"] if row else default
+
+    def set_meta(self, key: str, value: str) -> None:
+        with self._lock:
+            if value:
+                self._conn.execute("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
+            else:
+                self._conn.execute("DELETE FROM meta WHERE key = ?", (key,))
+            self._conn.commit()
 
     # -- feeds ----------------------------------------------------------------------------------
 

@@ -2040,6 +2040,9 @@ DEFAULT_CONFIG = {
         "max_items_per_feed": 200,
         "retention_days": 90,
         "workers": 8,
+        # Digest keeps items at least this close (cosine, 0..1) to your interests
+        # (`hermes feeds interests`); needs the local embedding model.
+        "interest_threshold": 0.25,
     },
 
     # Curator — background skill maintenance.

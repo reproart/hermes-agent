@@ -127,3 +127,45 @@ def test_a_request_can_target_another_profile(api, tmp_path, monkeypatch):
     assert (other / "feeds.db").exists()
     assert api.get(f"{P}/feeds", params={"profile": "work"}).json()["feeds"][0]["url"] == "https://ex.com/feed.xml"
     assert api.get(f"{P}/feeds").json()["feeds"] == []  # the default profile has its own list
+
+
+def test_interests_are_saved_and_report_whether_ranking_can_work(api, monkeypatch):
+    import plugins.feeds.interests as interests_mod
+
+    monkeypatch.setattr(interests_mod, "model_installed", lambda: False)
+    saved = api.put(f"{P}/interests", json={"text": " Rust async \n\n borscht "}).json()
+    assert saved == {"text": "Rust async\nborscht", "model_installed": False, "active": False}
+    monkeypatch.setattr(interests_mod, "model_installed", lambda: True)
+    assert api.get(f"{P}/interests").json()["active"] is True
+    assert api.put(f"{P}/interests", json={"text": ""}).json()["active"] is False
+
+
+def test_items_can_be_ranked_by_interests_and_fall_back_to_newest(api, monkeypatch):
+    import numpy as np
+
+    import plugins.feeds.interests as interests_mod
+
+    class Model:
+        def encode(self, text):
+            v = np.array([1.0 if "rust" in text.lower() else 0.0, 1.0 if "soup" in text.lower() else 0.0], dtype=np.float32)
+            n = float(np.linalg.norm(v))
+            return v / n if n else v
+
+    api.post(f"{P}/feeds", json={"url": "https://ex.com/feed.xml"})
+    api.bodies["https://ex.com/feed.xml"] = (
+        b'<rss version="2.0"><channel><title>S</title>'
+        b"<item><title>Soup of the day</title><guid>a</guid><pubDate>Mon, 21 Dec 2026 10:00:00 GMT</pubDate></item>"
+        b"<item><title>Rust 2027</title><guid>b</guid><pubDate>Mon, 21 Dec 2026 09:00:00 GMT</pubDate></item>"
+        b"</channel></rss>"
+    )
+    api.post(f"{P}/scan", json={})
+
+    no_interests = api.get(f"{P}/items", params={"sort": "relevance", "unread": True}).json()
+    assert no_interests["ranked"] is False and [i["title"] for i in no_interests["items"]] == ["Soup of the day", "Rust 2027"]
+
+    api.put(f"{P}/interests", json={"text": "rust"})
+    monkeypatch.setattr(interests_mod, "_model", lambda: Model())
+    ranked = api.get(f"{P}/items", params={"sort": "relevance", "unread": True}).json()
+    assert ranked["ranked"] is True
+    assert [(i["title"], i["relevance"]) for i in ranked["items"]] == [("Rust 2027", 1.0), ("Soup of the day", 0.0)]
+    assert api.get(f"{P}/items").json()["ranked"] is False  # default order stays newest first

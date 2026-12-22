@@ -41,6 +41,8 @@ const item = (id: number, over: Partial<FeedItem> = {}): FeedItem => ({
   ...over
 })
 
+let interests = { active: false, model_installed: false, text: '' }
+
 function serve(feeds: FeedInfo[], items: FeedItem[]) {
   api.mockImplementation(async ({ path, method }: { method?: string; path: string }) => {
     if (path.startsWith('/api/plugins/feeds/feeds?')) {
@@ -49,6 +51,10 @@ function serve(feeds: FeedInfo[], items: FeedItem[]) {
 
     if (path.startsWith('/api/plugins/feeds/items?')) {
       return { items }
+    }
+
+    if (path.startsWith('/api/plugins/feeds/interests')) {
+      return method === 'PUT' ? { active: true, model_installed: true, text: 'rust' } : interests
     }
 
     const single = path.match(/\/items\/(\d+)\?/)
@@ -69,6 +75,7 @@ async function renderView() {
 }
 
 beforeEach(() => {
+  interests = { active: false, model_installed: false, text: '' }
   window.localStorage.clear()
   Object.assign(window, { hermesDesktop: { api, notes: { reveal: vi.fn() }, openExternal } })
 })
@@ -151,5 +158,37 @@ describe('FeedsView', () => {
     fireEvent.click(screen.getByText('Add'))
 
     expect(await screen.findByText('HTTP 404 Not Found')).toBeTruthy()
+  })
+
+  it('offers the For you sort only when ranking can work', async () => {
+    serve([feed], [item(1)])
+    await renderView()
+    await screen.findByText('Item 1')
+    expect(screen.queryByText('For you')).toBeNull()
+
+    cleanup()
+    interests = { active: true, model_installed: true, text: 'rust' }
+    serve([feed], [item(1)])
+    await renderView()
+    fireEvent.click(await screen.findByText('For you'))
+
+    await waitFor(() => expect(api.mock.calls.some(([req]) => String(req.path).includes('sort=relevance'))).toBe(true))
+  })
+
+  it('edits and saves the interests from the manage panel, warning when the model is missing', async () => {
+    interests = { active: false, model_installed: false, text: 'rust' }
+    serve([feed], [item(1)])
+    await renderView()
+    await screen.findByText('Item 1')
+    fireEvent.click(screen.getByLabelText('Manage feeds'))
+
+    expect(await screen.findByText(/needs the local search model/)).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText('My interests'), { target: { value: 'rust\nborscht' } })
+    fireEvent.click(screen.getByText('Save interests'))
+
+    await waitFor(() =>
+      expect(api.mock.calls.some(([req]) => req.method === 'PUT' && req.body?.text === 'rust\nborscht')).toBe(true)
+    )
   })
 })

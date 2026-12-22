@@ -55,6 +55,7 @@ def register_cli(subparser) -> None:
     p.add_argument("--feed")
     p.add_argument("--group", default="")
     p.add_argument("--days", type=float, help="Only items published in the last N days")
+    p.add_argument("--for-me", action="store_true", help="Best matches for your interests first (with a relevance score)")
     p.add_argument("--limit", type=int, default=30)
     p.add_argument("--json", action="store_true")
 
@@ -74,6 +75,11 @@ def register_cli(subparser) -> None:
     p.add_argument("--max-chars", type=int, default=digest_mod.DEFAULT_MAX_CHARS)
     p.add_argument("--group", default="")
     p.add_argument("--peek", action="store_true", help="Do not mark the items delivered")
+    p.add_argument("--all", action="store_true", help="Ignore the interests: newest items first")
+
+    p = sub.add_parser("interests", help="What you want to read about (one topic per line); needs `hermes semantic install`")
+    p.add_argument("topics", nargs="*", help="Topics (each argument is one topic)")
+    p.add_argument("--clear", action="store_true", help="Forget the interests")
 
     p = sub.add_parser("schedule", help="Create the cron job that sends a digest")
     p.add_argument("schedule", help='e.g. "0 8 * * *", "every 6h"')
@@ -105,6 +111,26 @@ def _short(text: str, width: int) -> str:
 
 def _emit(data: Any) -> None:
     print(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+def _interests(args, store: FeedStore, config: Dict[str, Any]) -> int:
+    from . import interests as interests_mod
+
+    if args.clear:
+        interests_mod.set_interests(store, "")
+        print("Interests cleared.")
+        return 0
+    if args.topics:
+        saved = interests_mod.set_interests(store, "\n".join(args.topics))
+        print(f"Saved {len(saved.splitlines())} topics.")
+    else:
+        saved = interests_mod.get_interests(store)
+        print(saved or "No interests set. Example: hermes feeds interests \"small language models\" \"Rust async\"")
+    if saved and not interests_mod.model_installed():
+        print("Note: they take effect once the local model is installed: hermes semantic install", file=sys.stderr)
+    elif saved:
+        print(f"Digests keep items scoring at least {config['interest_threshold']} (feeds.interest_threshold).")
+    return 0
 
 
 def _since(days: Optional[float]) -> Optional[float]:
@@ -222,16 +248,28 @@ def _run(command: str, args, store: FeedStore) -> int:
         return 0 if not report.feeds or len(report.errors) < len(report.feeds) else 2
 
     if command == "items":
-        items = store.list_items(unread=args.unread, limit=args.limit, feed=_feed_id(store, args.feed), group=args.group, since=_since(args.days))
+        items = store.list_items(unread=args.unread, limit=max(args.limit, 300) if args.for_me else args.limit, feed=_feed_id(store, args.feed), group=args.group, since=_since(args.days))
+        if args.for_me:
+            from . import interests as interests_mod
+
+            ranked = interests_mod.rank_items(items, interests_mod.get_interests(store))
+            if ranked is None:
+                print("No interests set, or the local model is not installed (hermes semantic install); showing newest first.", file=sys.stderr)
+            else:
+                items = ranked[: args.limit]
         if args.json:
             _emit([{k: v for k, v in i.items() if k != "content"} for i in items])
         else:
             for i in items:
                 mark = " " if i["read"] else "*"
-                print(f"{mark}[{i['id']}] {time.strftime('%m-%d', time.localtime(i['published']))} {_short(i['feed_title'], 18):<18} {_short(i['title'], 80)}")
+                score = f" {i['relevance']:.2f}" if "relevance" in i else ""
+                print(f"{mark}[{i['id']}]{score} {time.strftime('%m-%d', time.localtime(i['published']))} {_short(i['feed_title'], 18):<18} {_short(i['title'], 80)}")
             if not items:
                 print("Nothing here.")
         return 0
+
+    if command == "interests":
+        return _interests(args, store, config)
 
     if command == "show":
         item = store.get_item(args.id)
@@ -261,13 +299,22 @@ def _run(command: str, args, store: FeedStore) -> int:
     if command == "digest":
         if args.scan:
             scan_feeds(store, config=config)
-        # Newest first, never more than the limit: the rest wait for the next digest.
-        chosen = store.pending_items(limit=max(1, args.limit), group=args.group)
-        text, shown = digest_mod.format_digest(chosen, total_pending=store.pending_count(args.group), max_chars=args.max_chars)
+        # Never more than the limit; what does not fit waits for the next digest. With interests set
+        # (and the model installed) the best matches come first and the rest is left out.
+        chosen, kept_total, skipped_ids = digest_mod.select_items(
+            store,
+            group=args.group,
+            limit=args.limit,
+            by_interests=not args.all,
+            threshold=float(config["interest_threshold"]),
+        )
+        text, shown = digest_mod.format_digest(chosen, total_pending=kept_total, max_chars=args.max_chars, skipped=len(skipped_ids))
         if text:
             sys.stdout.write(text)
             if not args.peek:
-                store.mark_delivered(shown)
+                store.mark_delivered([*shown, *skipped_ids])
+        elif skipped_ids and not args.peek:
+            store.mark_delivered(skipped_ids)  # nothing relevant: stay silent, but do not pile up
         return 0
 
     if command == "schedule":

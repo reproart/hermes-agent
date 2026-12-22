@@ -14,6 +14,7 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
+from plugins.feeds import interests as interests_mod
 from plugins.feeds.fetch import FetchError
 from plugins.feeds.opml import build_opml
 from plugins.feeds.parser import FeedParseError
@@ -88,6 +89,10 @@ class ReadBody(BaseModel):
     group: str = ""
 
 
+class InterestsBody(BaseModel):
+    text: str = Field(default="", max_length=interests_mod.MAX_INTERESTS_CHARS * 2)
+
+
 class OpmlBody(BaseModel):
     opml: str = Field(min_length=1)
     group: str = Field(default="", max_length=100)
@@ -155,11 +160,21 @@ def list_items(
     group: str = "",
     days: Optional[float] = None,
     limit: int = 100,
+    sort: str = "newest",
 ):
+    """Items, newest first; ``sort=relevance`` ranks them by the user's interests when that is possible
+    (``ranked`` tells whether it was), each with a ``relevance`` score."""
     with _store(profile) as store:
         since = time.time() - days * 86400 if days else None
-        items = store.list_items(unread=unread, limit=max(1, min(limit, 500)), feed=feed, group=group, since=since)
-        return {"items": [_public_item(i) for i in items]}
+        limit = max(1, min(limit, 500))
+        if sort == "relevance":
+            items = store.list_items(unread=unread, limit=500, feed=feed, group=group, since=since)
+            ranked = interests_mod.rank_items(items, interests_mod.get_interests(store))
+            if ranked is not None:
+                return {"items": [{**_public_item(i), "relevance": i["relevance"]} for i in ranked[:limit]], "ranked": True}
+            return {"items": [_public_item(i) for i in items[:limit]], "ranked": False}
+        items = store.list_items(unread=unread, limit=limit, feed=feed, group=group, since=since)
+        return {"items": [_public_item(i) for i in items], "ranked": False}
 
 
 @router.get("/items/{item_id}")
@@ -179,6 +194,21 @@ def mark_read(body: ReadBody, profile: Optional[str] = None):
         raise HTTPException(status_code=400, detail="Give ids or all=true.")
     with _store(profile) as store:
         return {"marked": store.mark_read(body.ids if body.ids is not None else None, feed=body.feed, group=body.group)}
+
+
+@router.get("/interests")
+def get_interests(profile: Optional[str] = None):
+    """The user's interests and whether ranking by them can work now (needs the local model)."""
+    with _store(profile) as store:
+        text = interests_mod.get_interests(store)
+        return {"text": text, "model_installed": interests_mod.model_installed(), "active": bool(text) and interests_mod.model_installed()}
+
+
+@router.put("/interests")
+def put_interests(body: InterestsBody, profile: Optional[str] = None):
+    with _store(profile) as store:
+        text = interests_mod.set_interests(store, body.text)
+        return {"text": text, "model_installed": interests_mod.model_installed(), "active": bool(text) and interests_mod.model_installed()}
 
 
 @router.post("/import")

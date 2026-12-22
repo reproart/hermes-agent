@@ -11,7 +11,14 @@ from .fetch import FetchError, FetchResult, fetch
 from .parser import FeedParseError, parse_feed
 from .store import FeedStore
 
-DEFAULTS = {"timeout_seconds": 15, "allow_private_hosts": False, "max_items_per_feed": 200, "retention_days": 90, "workers": 8}
+DEFAULTS = {
+    "timeout_seconds": 15,
+    "allow_private_hosts": False,
+    "max_items_per_feed": 200,
+    "retention_days": 90,
+    "workers": 8,
+    "interest_threshold": 0.25,
+}
 
 
 def settings() -> Dict[str, Any]:

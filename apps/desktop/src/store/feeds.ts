@@ -1,6 +1,14 @@
 import { atom } from 'nanostores'
 
-import { ALL_FEEDS, type FeedInfo, type FeedItem, type FeedScope, itemsQuery } from '@/lib/feeds'
+import {
+  ALL_FEEDS,
+  type FeedInfo,
+  type FeedInterests,
+  type FeedItem,
+  type FeedScope,
+  type FeedSort,
+  itemsQuery
+} from '@/lib/feeds'
 
 /**
  * The Feeds page's state. Backed by the feeds plugin API on the primary backend, scoped to a profile
@@ -16,6 +24,7 @@ const ITEM_LIMIT = 150
 export interface FeedsState {
   error: null | string
   feeds: FeedInfo[]
+  interests: FeedInterests
   items: FeedItem[]
   profile: string
   /** True while a feed fetch ("Refresh") is running. */
@@ -23,7 +32,17 @@ export interface FeedsState {
   status: 'error' | 'idle' | 'loading' | 'ready'
 }
 
-const EMPTY: FeedsState = { error: null, feeds: [], items: [], profile: '', scanning: false, status: 'idle' }
+const NO_INTERESTS: FeedInterests = { active: false, model_installed: false, text: '' }
+
+const EMPTY: FeedsState = {
+  error: null,
+  feeds: [],
+  interests: NO_INTERESTS,
+  items: [],
+  profile: '',
+  scanning: false,
+  status: 'idle'
+}
 
 export const $feeds = atom<FeedsState>(EMPTY)
 export const $feedScope = atom<FeedScope>(ALL_FEEDS)
@@ -39,6 +58,29 @@ function readUnreadOnly(): boolean {
 }
 
 export const $feedUnreadOnly = atom(readUnreadOnly())
+
+const SORT_KEY = 'hermes:feeds:sort'
+
+/** 'relevance' = best matches for the user's interests first (needs interests + the local model). */
+export const $feedSort = atom<FeedSort>(
+  (() => {
+    try {
+      return window.localStorage.getItem(SORT_KEY) === 'relevance' ? 'relevance' : 'newest'
+    } catch {
+      return 'newest'
+    }
+  })()
+)
+
+export function setFeedSort(value: FeedSort) {
+  $feedSort.set(value)
+
+  try {
+    window.localStorage.setItem(SORT_KEY, value)
+  } catch {
+    // Best effort.
+  }
+}
 
 export function setFeedUnreadOnly(value: boolean) {
   $feedUnreadOnly.set(value)
@@ -71,21 +113,38 @@ export async function loadFeeds(profile: string) {
     ...previous,
     error: null,
     feeds: sameProfile ? previous.feeds : [],
+    interests: sameProfile ? previous.interests : NO_INTERESTS,
     items: sameProfile ? previous.items : [],
     profile,
     status: hasList ? 'ready' : 'loading'
   })
 
   try {
-    const query = itemsQuery($feedScope.get(), $feedUnreadOnly.get(), { limit: ITEM_LIMIT })
+    const extra: Record<string, number | string> = { limit: ITEM_LIMIT }
 
-    const [feeds, items] = await Promise.all([
+    if ($feedSort.get() === 'relevance') {
+      extra.sort = 'relevance'
+    }
+
+    const query = itemsQuery($feedScope.get(), $feedUnreadOnly.get(), extra)
+
+    const [feeds, items, interests] = await Promise.all([
       call<{ feeds: FeedInfo[] }>(profile, '/feeds'),
-      call<{ items: FeedItem[] }>(profile, `/items?${query}`)
+      call<{ items: FeedItem[] }>(profile, `/items?${query}`),
+      // Interests are a nicety: a failure here must not hide the list.
+      call<FeedInterests>(profile, '/interests').catch(() => $feeds.get().interests)
     ])
 
     if (token === loadToken) {
-      $feeds.set({ ...$feeds.get(), error: null, feeds: feeds.feeds, items: items.items, profile, status: 'ready' })
+      $feeds.set({
+        ...$feeds.get(),
+        error: null,
+        feeds: feeds.feeds,
+        interests,
+        items: items.items,
+        profile,
+        status: 'ready'
+      })
     }
   } catch (error) {
     if (token === loadToken) {
@@ -173,6 +232,16 @@ export async function markAllRead(profile: string) {
     ...(scope.kind === 'group' ? { group: scope.group } : {})
   })
   await loadFeeds(profile)
+}
+
+/** Save the interests (one topic per line; empty clears them) and reload, so a re-ranked list shows. */
+export async function saveInterests(profile: string, text: string) {
+  const interests = await call<FeedInterests>(profile, '/interests', 'PUT', { text })
+
+  $feeds.set({ ...$feeds.get(), interests })
+  await loadFeeds(profile)
+
+  return interests
 }
 
 export async function importOpml(profile: string, opml: string) {

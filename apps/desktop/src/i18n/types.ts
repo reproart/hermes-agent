@@ -1675,6 +1675,15 @@ export interface Translations {
     importResult: (added: number, skipped: number) => string
     removeConfirm: (title: string) => string
     unreadCount: (count: number) => string
+    sortNewest: string
+    sortRelevance: string
+    interestsTitle: string
+    interestsHint: string
+    interestsPlaceholder: string
+    interestsSave: string
+    interestsSaved: string
+    interestsNeedModel: string
+    interestsFailed: string
   }
   directionNotes: {
     editor: {

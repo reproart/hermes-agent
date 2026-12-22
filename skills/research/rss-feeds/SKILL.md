@@ -53,6 +53,8 @@ hermes feeds export out.opml
 | New items for a digest | `hermes feeds digest --scan [--group G] [--limit 40]` |
 | Look without consuming | `hermes feeds digest --peek` |
 | Scheduled digest | `hermes feeds schedule "0 8 * * *" --deliver telegram` |
+| What I care about | `hermes feeds interests "topic one" "topic two"` (needs `hermes semantic install`) |
+| Best matches first | `hermes feeds items --unread --for-me` |
 
 ## Procedure
 
@@ -68,7 +70,7 @@ hermes feeds export out.opml
 
 ## Pitfalls
 
-- `digest` marks what it printed as delivered; use `--peek` to preview.
+- `digest` marks what it printed as delivered; use `--peek` to preview. With interests set (and the local model installed) it also drops items below `feeds.interest_threshold`; `--all` skips that.
 - The first `scan` of a new feed reports `0 new` on purpose.
 - A feed that keeps failing shows `!` in `list`; HTML pages, 404s and blocked hosts are reported, not retried forever.
 - Per-feed items are pruned after `retention_days`; undelivered items are never pruned.

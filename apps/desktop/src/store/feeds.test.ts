@@ -53,6 +53,10 @@ beforeEach(() => {
       return { items: [item(1), item(2)] }
     }
 
+    if (path.startsWith('/api/plugins/feeds/interests')) {
+      return { active: false, model_installed: false, text: '' }
+    }
+
     return {}
   })
   Object.assign(window, { hermesDesktop: { api } })
@@ -66,7 +70,8 @@ describe('feeds store', () => {
 
     expect(calls()).toEqual([
       'GET /api/plugins/feeds/feeds?profile=embs',
-      'GET /api/plugins/feeds/items?unread=true&limit=150&profile=embs'
+      'GET /api/plugins/feeds/items?unread=true&limit=150&profile=embs',
+      'GET /api/plugins/feeds/interests?profile=embs'
     ])
     expect(store.$feeds.get()).toMatchObject({ profile: 'embs', status: 'ready' })
     expect(store.$feeds.get().items).toHaveLength(2)
@@ -82,6 +87,45 @@ describe('feeds store', () => {
       'GET /api/plugins/feeds/items?unread=true&feed=4&limit=150&profile=p',
       'GET /api/plugins/feeds/items?unread=true&group=News&limit=150&profile=p'
     ])
+  })
+
+  it('asks the server to rank by interests when that sort is chosen, and remembers it', async () => {
+    const store = await load()
+
+    store.setFeedSort('relevance')
+    await store.loadFeeds('p')
+
+    expect(calls().find(c => c.includes('/items?'))).toBe(
+      'GET /api/plugins/feeds/items?unread=true&limit=150&sort=relevance&profile=p'
+    )
+    expect((await load()).$feedSort.get()).toBe('relevance')
+  })
+
+  it('saves the interests and shows them; a failing interests call does not hide the list', async () => {
+    const store = await load()
+
+    api.mockImplementation(async ({ method, path }: { method?: string; path: string }) => {
+      if (path.startsWith('/api/plugins/feeds/interests')) {
+        if (method === 'PUT') {
+          return { active: true, model_installed: true, text: 'rust' }
+        }
+
+        throw new Error('old backend')
+      }
+
+      return path.includes('/items?') ? { items: [item(1)] } : { feeds: [feed()] }
+    })
+
+    await store.loadFeeds('p')
+    expect(store.$feeds.get()).toMatchObject({ error: null, status: 'ready' })
+    expect(store.$feeds.get().items).toHaveLength(1)
+
+    await store.saveInterests('p', 'rust\n')
+
+    const put = api.mock.calls.map(([req]) => req).find(req => req.method === 'PUT')
+
+    expect(put).toMatchObject({ body: { text: 'rust\n' }, path: '/api/plugins/feeds/interests?profile=p' })
+    expect(store.$feeds.get().interests).toEqual({ active: true, model_installed: true, text: 'rust' })
   })
 
   it('keeps the list on screen when a refresh fails and reports the error beside it', async () => {

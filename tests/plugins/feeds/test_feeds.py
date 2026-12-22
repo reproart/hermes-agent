@@ -391,7 +391,7 @@ class TestCli:
         feed = store.add_feed("https://a/x", title="Blog")
         store.add_items(feed["id"], parse_feed(entry_feed("1", "2")).entries)
         store.close()
-        common = dict(feeds_command="digest", scan=False, limit=10, max_chars=5000, group="", peek=False)
+        common = dict(feeds_command="digest", scan=False, limit=10, max_chars=5000, group="", peek=False, all=False)
         peek = run(**{**common, "peek": True})[1]
         first = run(**common)[1]
         second = run(**common)[1]

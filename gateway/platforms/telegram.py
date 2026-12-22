@@ -461,6 +461,7 @@ class TelegramAdapter(BasePlatformAdapter):
         self._pending_text_batch_tasks: Dict[str, asyncio.Task] = {}
         self._polling_error_task: Optional[asyncio.Task] = None
         self._polling_conflict_count: int = 0
+        self._shared_token = SharedTokenWatch(self._report_shared_token)
         self._polling_network_error_count: int = 0
         self._polling_error_callback_ref = None
         # After sustained reconnect storms the PTB httpx pool can return
@@ -1557,6 +1558,18 @@ class TelegramAdapter(BasePlatformAdapter):
             )
             await self._handle_polling_network_error(probe_err)
 
+    def _report_shared_token(self, shared: bool) -> None:
+        if self.has_fatal_error:
+            return
+        if shared:
+            logger.error("[%s] %s", self.name, SHARED_TOKEN_MESSAGE)
+        self._write_runtime_status_safe(
+            "shared token",
+            platform_state="connected",
+            error_code=SHARED_TOKEN_ERROR if shared else None,
+            error_message=SHARED_TOKEN_MESSAGE if shared else None,
+        )
+
     async def _handle_polling_conflict(self, error: Exception) -> None:
         if self.has_fatal_error and self.fatal_error_code == "telegram_polling_conflict":
             return
@@ -1578,6 +1591,7 @@ class TelegramAdapter(BasePlatformAdapter):
         # retry attempt instead of returning silently, and only escalate to
         # fatal after all retries are exhausted.
         self._polling_conflict_count += 1
+        self._shared_token.conflict()
 
         MAX_CONFLICT_RETRIES = 5
         # Delay grows with each attempt: 15s, 25s, 35s, 45s, 55s.
@@ -2320,6 +2334,7 @@ class TelegramAdapter(BasePlatformAdapter):
 
     async def disconnect(self) -> None:
         """Stop polling/webhook, cancel pending album flushes, and disconnect."""
+        self._shared_token.stop()
         # Mark the bot "Offline" in its short description while the bot's HTTP
         # client is still alive (before app shutdown closes it). Opt-in via
         # extra.status_indicator. Non-fatal. This is the clean-shutdown path;

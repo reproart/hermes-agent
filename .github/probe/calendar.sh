@@ -22,4 +22,4 @@ P
 launchctl managername; launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/probe.cal.plist; sleep 22
 cat $W/out.txt; echo
 screencapture -x $W/shot.png || true
-log show --last 1m --style compact --predicate 'subsystem == "com.apple.TCC"' | grep -iE "calendar|python|osascript|usage|prompt" | cut -c1-420 | head -40
+log show --last 1m --style compact --predicate 'subsystem == "com.apple.TCC"' | grep -v Avocado | grep -iE 'python|osascript|usage desc|Prompting for|would prompt|requires' | cut -c1-520 | head -30

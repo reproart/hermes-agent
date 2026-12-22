@@ -43,7 +43,7 @@ for (let i = 0; i < 20; i++) { delay(1); try { if (M.mailboxes.byName('Probe').m
 
 
 def osascript(source: str) -> None:
-    subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", source], check=True, timeout=60)
+    subprocess.run(["/usr/bin/osascript", "-l", "JavaScript", "-e", source], stdin=subprocess.DEVNULL, check=True, timeout=60)
 
 
 def mail_root() -> Path:
@@ -97,7 +97,7 @@ def main() -> None:
         sys.exit("Only for a throwaway GitHub machine: this rewrites the files of the Mail app.")
     os.environ["HERMES_HOME"] = tempfile.mkdtemp()
     osascript(MAKE_SEEDS)
-    subprocess.run(["osascript", "-e", 'quit app "Mail"'], check=False)
+    subprocess.run(["osascript", "-e", 'quit app "Mail"'], stdin=subprocess.DEVNULL, check=False)
     time.sleep(3)
     rewrite_seeds()
     osascript(WAIT_FOR_LETTERS)

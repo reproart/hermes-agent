@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { $overview, loadOverview } from './directions-overview'
+import { $overview, loadOverview, updateOverviewCard } from './directions-overview'
 
 const api = vi.fn()
 
@@ -26,7 +26,7 @@ const boards: Record<string, { name: string; tasks: ReturnType<typeof task>[] }[
 beforeEach(() => {
   api.mockReset()
   ;(globalThis as unknown as { window: unknown }).window = { hermesDesktop: { api } }
-  $overview.set({ directions: [], error: null, overview: { agents: [], mine: [], stuck: [] }, status: 'idle' })
+  $overview.set({ directions: [], error: null, overview: { agents: [], mine: [], overdue: [], soon: [], stuck: [], today: [] }, status: 'idle' })
   api.mockImplementation(async ({ path }: { path: string }) => {
     if (path.endsWith('/boards')) {
       return { boards: [{ slug: 'acme' }, { slug: 'home' }] }
@@ -63,9 +63,34 @@ describe('loadOverview', () => {
     expect($overview.get().error).toBe('boom')
     expect($overview.get().overview.mine).toHaveLength(1)
 
-    $overview.set({ directions: [], error: null, overview: { agents: [], mine: [], stuck: [] }, status: 'idle' })
+    $overview.set({ directions: [], error: null, overview: { agents: [], mine: [], overdue: [], soon: [], stuck: [], today: [] }, status: 'idle' })
     await loadOverview()
 
     expect($overview.get().status).toBe('error')
+  })
+
+  it('changes a card on its own board and keeps the failure visible after reloading', async () => {
+    await loadOverview()
+
+    const card = $overview.get().overview.mine[0]
+
+    await updateOverviewCard(card, { due_date: '2027-01-05' })
+    expect(api).toHaveBeenCalledWith({
+      body: { due_date: '2027-01-05' },
+      method: 'PATCH',
+      path: '/api/plugins/kanban/tasks/a1?board=acme'
+    })
+
+    const serve = api.getMockImplementation()
+
+    api.mockImplementation(async req => {
+      if (req.method === 'PATCH') {
+        throw new Error('409: running')
+      }
+
+      return serve?.(req)
+    })
+    await updateOverviewCard(card, { status: 'done' })
+    expect($overview.get()).toMatchObject({ error: '409: running', status: 'ready' })
   })
 })

@@ -1,6 +1,16 @@
 import { atom } from 'nanostores'
 
-import { boardCards, type BoardColumn, groupOverview, type Overview, type OverviewCard } from '@/lib/direction-cards'
+import {
+  boardCards,
+  type BoardColumn,
+  directionBoardSlug,
+  groupOverview,
+  type OverviewCard,
+  type OverviewPlan,
+  planOverview
+} from '@/lib/direction-cards'
+import { localDate } from '@/lib/due-dates'
+import { $direction, loadDirection } from '@/store/direction'
 
 /**
  * Cross-direction overview: the open cards of every kanban board (one board per
@@ -13,15 +23,15 @@ const KANBAN = '/api/plugins/kanban'
 export interface OverviewState {
   directions: { counts: { agents: number; mine: number; stuck: number }; slug: string }[]
   error: null | string
-  overview: Overview
+  overview: OverviewPlan
   status: 'error' | 'idle' | 'loading' | 'ready'
 }
 
-const EMPTY: Overview = { agents: [], mine: [], stuck: [] }
+const EMPTY: OverviewPlan = { agents: [], mine: [], overdue: [], soon: [], stuck: [], today: [] }
 
 export const $overview = atom<OverviewState>({ directions: [], error: null, overview: EMPTY, status: 'idle' })
 
-const api = <T>(path: string) => window.hermesDesktop.api<T>({ path })
+const api = <T>(path: string, method = 'GET', body?: unknown) => window.hermesDesktop.api<T>({ body, method, path })
 
 let token = 0
 
@@ -55,7 +65,7 @@ export async function loadOverview() {
       }
     })
 
-    $overview.set({ directions, error: null, overview: groupOverview(perBoard.flat()), status: 'ready' })
+    $overview.set({ directions, error: null, overview: planOverview(perBoard.flat(), localDate(new Date())), status: 'ready' })
   } catch (err) {
     if (mine === token) {
       // Keep what is already on screen; only a cold failure shows the error state.
@@ -65,5 +75,33 @@ export async function loadOverview() {
         status: $overview.get().status === 'ready' ? 'ready' : 'error'
       })
     }
+  }
+}
+
+/** Change a card from the overview (done, deadline), then show what the server has; a failure is reported next to it. */
+export async function updateOverviewCard(card: OverviewCard, patch: { due_date?: string; status?: 'done' }) {
+  let failure: null | string = null
+
+  try {
+    await api(
+      `${KANBAN}/tasks/${encodeURIComponent(card.id)}?board=${encodeURIComponent(card.direction)}`,
+      'PATCH',
+      patch
+    )
+  } catch (err) {
+    failure = err instanceof Error ? err.message : String(err)
+  }
+
+  // The direction's own board may be mounted under this page.
+  const { profile } = $direction.get()
+
+  if (profile && directionBoardSlug(profile) === card.direction) {
+    void loadDirection(profile)
+  }
+
+  await loadOverview()
+
+  if (failure) {
+    $overview.set({ ...$overview.get(), error: failure })
   }
 }

@@ -42,9 +42,9 @@ curl -s $URL/v1/tasks -H "Authorization: Bearer $TOKEN"
 |---|---|
 | `GET /v1/boards` | список досок |
 | `GET /v1/tasks?board=&status=&owner=&limit=` | карточки доски (`board` по умолчанию `default`; закрытые тоже в списке) |
-| `POST /v1/tasks` | создать: `{title, body?, board?, owner? ("me"/"agent"), priority?, idempotency_key?}` → `201 {task}` |
+| `POST /v1/tasks` | создать: `{title, body?, board?, owner? ("me"/"agent"), priority?, due_date? ("ГГГГ-ММ-ДД"), idempotency_key?}` → `201 {task}` |
 | `GET /v1/tasks/{id}?board=` | карточка и комментарии |
-| `PATCH /v1/tasks/{id}?board=` | изменить: `{status? ("todo","ready","done",…), owner?, priority?, title?, body?, summary?}` |
+| `PATCH /v1/tasks/{id}?board=` | изменить: `{status? ("todo","ready","done",…), owner?, priority?, title?, body?, due_date? ("" — убрать срок), summary?}` |
 | `POST /v1/tasks/{id}/comments?board=` | комментарий: `{text, author?}` |
 
 `idempotency_key` защищает от дублей: повторный запрос с тем же ключом возвращает ту же карточку (удобно для писем и вебхуков, которые могут прийти дважды).

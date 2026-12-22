@@ -1428,6 +1428,7 @@ export const zh: Translations = {
       skills: '技能与工具',
       messaging: '消息平台',
       artifacts: '产物',
+      today: '今天',
       notes: '笔记',
       feeds: 'RSS 订阅'
     },
@@ -2167,6 +2168,9 @@ export const zh: Translations = {
   },
 
   directions: {
+    overdue: '已逾期',
+    today: '今天',
+    soon: '未来 7 天',
     agents: '智能体处理中',
     empty: '目前没有未完成事项。可在各方向的起始页添加。',
     loadFailed: '无法加载看板。',
@@ -2174,7 +2178,7 @@ export const zh: Translations = {
     openDirection: '打开方向',
     refresh: '刷新',
     stuck: '卡住',
-    title: '方向'
+    title: '今天与所有方向'
   },
   feeds: {
     title: 'RSS 订阅',
@@ -2322,6 +2326,11 @@ export const zh: Translations = {
     truncated: '仅显示最新的笔记。'
   },
   direction: {
+    due: '截止日期',
+    dueToday: '今天',
+    dueTomorrow: '明天',
+    dueNextWeek: '下周一',
+    dueRemove: '移除截止日期',
     makeCard: '创建卡片',
     newCard: '新卡片',
     newCardHint: '卡片会添加到该方向的看板。',

@@ -172,11 +172,15 @@ export function createCard(profile: string, title: string, owner: CardOwner) {
  * Add a card from outside the board (an answer, a feed item, a note). Rejects when it was not saved,
  * so the caller keeps the text; the board on screen is refreshed only if it is this direction's.
  */
-export async function addCard(profile: string, card: { body: string; owner: CardOwner; title: string }) {
+export async function addCard(
+  profile: string,
+  card: { body: string; due: null | string; owner: CardOwner; title: string }
+) {
   await ensureBoard(profile)
   await api(`${KANBAN}/tasks?${boardQuery(profile)}`, 'POST', {
     ...(card.owner === 'agent' ? { assignee: directionBoardSlug(profile) } : {}),
     ...(card.body.trim() ? { body: card.body.trim() } : {}),
+    ...(card.due ? { due_date: card.due } : {}),
     title: card.title.trim()
   })
 
@@ -204,6 +208,14 @@ export function setCardDone(profile: string, card: DirectionCard, done: boolean)
   return mutate(
     () => patchCard(card.id, { status }),
     () => api(taskPath(profile, card.id), 'PATCH', { status })
+  )
+}
+
+/** Set the card's deadline ('YYYY-MM-DD'), or remove it with null. */
+export function setCardDue(profile: string, card: DirectionCard, due: null | string) {
+  return mutate(
+    () => patchCard(card.id, { due_date: due }),
+    () => api(taskPath(profile, card.id), 'PATCH', { due_date: due ?? '' })
   )
 }
 

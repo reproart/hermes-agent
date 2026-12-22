@@ -65,6 +65,7 @@ import {
   retryCard,
   setCardBody,
   setCardDone,
+  setCardDue,
   setCardOwner,
   setCardReminder,
   setShowCompleted
@@ -78,6 +79,7 @@ import {
   refreshActiveProfile
 } from '@/store/profile'
 
+import { DueChip } from './due-chip'
 import { Intro, type IntroProps } from './intro'
 import { openCardChat } from './open-card-chat'
 import { OwnerChip } from './owner-chip'
@@ -345,6 +347,14 @@ function CardRow({
           <Button onClick={() => void retryCard(profile, card)} size="xs" variant="text">
             {copy.retry}
           </Button>
+        )}
+
+        {!done && (
+          <DueChip
+            className={cn(!card.due_date && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
+            due={card.due_date ?? null}
+            onPick={due => void setCardDue(profile, card, due)}
+          />
         )}
 
         {!done && (

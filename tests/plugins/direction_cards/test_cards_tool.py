@@ -135,3 +135,12 @@ def test_other_boards_are_out_of_reach(board):
     with kanban_db.connect_closing(board="other") as conn:
         foreign = kanban_db.create_task(conn, title="Secret")
     assert "not found" in call(action="show", card_id=foreign)["error"]
+
+
+def test_a_deadline_is_set_shown_and_removed(board):
+    card = call(action="create", title="Tax", due="2027-01-05")["created"]
+    assert card["due"] == "2027-01-05"
+    listed = call(action="list")
+    assert listed["cards"][0]["due"] == "2027-01-05" and len(listed["today"]) == 10
+    assert "YYYY-MM-DD" in call(action="update", card_id=card["id"], due="Friday")["error"]
+    assert "due" not in call(action="update", card_id=card["id"], due="")["updated"]

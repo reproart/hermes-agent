@@ -1243,6 +1243,7 @@ export const en: Translations = {
       skills: 'Skills & Tools',
       messaging: 'Messaging',
       artifacts: 'Artifacts',
+      today: 'Today',
       notes: 'Notes',
       feeds: 'Feeds'
     },
@@ -1991,6 +1992,9 @@ export const en: Translations = {
   },
 
   directions: {
+    overdue: 'Overdue',
+    today: 'Today',
+    soon: 'Next 7 days',
     agents: 'With agents',
     empty: 'Nothing open anywhere. Add items on a direction’s start screen.',
     loadFailed: 'Could not load the boards.',
@@ -1998,7 +2002,7 @@ export const en: Translations = {
     openDirection: 'Open direction',
     refresh: 'Refresh',
     stuck: 'Stuck',
-    title: 'Directions'
+    title: 'Today & all directions'
   },
   feeds: {
     title: 'Feeds',
@@ -2147,6 +2151,11 @@ export const en: Translations = {
     truncated: 'Showing the newest notes only.'
   },
   direction: {
+    due: 'Due date',
+    dueToday: 'Today',
+    dueTomorrow: 'Tomorrow',
+    dueNextWeek: 'Monday',
+    dueRemove: 'Remove due date',
     makeCard: 'Make a card',
     newCard: 'New card',
     newCardHint: 'It goes to the direction’s board.',

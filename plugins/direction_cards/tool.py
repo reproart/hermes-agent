@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import os
 import sqlite3
+import time
 from typing import Any, Dict, List, Optional
 
 from tools.registry import tool_error, tool_result
@@ -30,7 +31,7 @@ CARDS_SCHEMA = {
         "The user's task board for this direction (what they call cards, tasks or the board). A chat may belong to "
         "one card: its first message then ends with \"Card: <id>\", and card_id can be omitted for that card. "
         "list: open cards. show: description, comments and files of a card; do this first when working on one. "
-        "create: a new card (title). update: change title, body or owner. comment: record a result, decision or link "
+        "create: a new card (title). update: change title, body, due or owner. comment: record a result, decision or link "
         "on the card (text). done: close the card with a short summary of the outcome (text), only once the user "
         "confirms or asked you to finish it. reopen: undo done. "
         "Do not create or change cards the user did not ask about."
@@ -43,6 +44,7 @@ CARDS_SCHEMA = {
             "title": {"type": "string"},
             "body": {"type": "string", "description": "Card description (create, update)."},
             "text": {"type": "string", "description": "The comment, or the summary for done."},
+            "due": {"type": "string", "description": "Deadline YYYY-MM-DD (create, update; empty string removes it)."},
             "owner": {
                 "type": "string",
                 "enum": ["me", "agent"],
@@ -128,6 +130,7 @@ def _view(task: Dict[str, Any]) -> Dict[str, Any]:
         "title": task.get("title"),
         "status": task.get("status"),
         "owner": "agent" if (task.get("assignee") or "").strip() else "me",
+        **({"due": task["due_date"]} if task.get("due_date") else {}),
     }
 
 
@@ -164,7 +167,9 @@ def _list(api: Any, board: str, include_done: bool, linked: Optional[str]) -> Di
     if not include_done:
         tasks = [task for task in tasks if task.get("status") not in CLOSED]
     tasks.sort(key=lambda task: (task.get("status") in CLOSED, -(task.get("priority") or 0)))
-    out: Dict[str, Any] = {"board": board, "total": len(tasks), "cards": [_view(task) for task in tasks[:MAX_LIST]]}
+    # The date lets the model tell what is overdue: a long chat only knows the day it started.
+    today = time.strftime("%Y-%m-%d")
+    out: Dict[str, Any] = {"board": board, "today": today, "total": len(tasks), "cards": [_view(task) for task in tasks[:MAX_LIST]]}
     if linked:
         out["this_chat_card"] = linked
     return out
@@ -185,7 +190,10 @@ def _run(args: Dict[str, Any], session_id: Optional[str]) -> Dict[str, Any]:
         if not title:
             raise CardError("title is required for create.")
         payload = api.CreateTaskBody(
-            title=title, body=args.get("body") or None, assignee=board if owner == "agent" else None
+            title=title,
+            body=args.get("body") or None,
+            assignee=board if owner == "agent" else None,
+            due_date=args.get("due") or None,
         )
         created = api.create_task(payload, board=board)
         out = {"created": _view(created.get("task") or {})}
@@ -230,12 +238,14 @@ def _run(args: Dict[str, Any], session_id: Optional[str]) -> Dict[str, Any]:
             fields["title"] = title
         if args.get("body") is not None:
             fields["body"] = str(args["body"])
+        if args.get("due") is not None:
+            fields["due_date"] = str(args["due"])
         if owner:
             fields["assignee"] = board if owner == "agent" else ""
             if owner == "agent" and task.get("status") not in ("ready", *CLOSED):
                 fields["status"] = "ready"  # what the desktop's Me/Agent switch does
         if not fields:
-            raise CardError("Nothing to change: pass title, body or owner.")
+            raise CardError("Nothing to change: pass title, body, due or owner.")
     updated = api.update_task(card_id, api.UpdateTaskBody(**fields), board=board)
     return {"updated": _view(updated.get("task") or {})}
 

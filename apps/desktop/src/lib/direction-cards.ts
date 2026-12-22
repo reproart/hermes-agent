@@ -9,6 +9,8 @@
  * dispatched.
  */
 
+import { type DueState, dueState } from '@/lib/due-dates'
+
 export type CardOwner = 'agent' | 'me'
 
 export interface DirectionCard {
@@ -17,6 +19,8 @@ export interface DirectionCard {
   /** The one chat that belongs to this card; null until it is first opened. */
   chat_session_id: null | string
   comment_count?: number
+  /** Deadline, 'YYYY-MM-DD'. */
+  due_date?: null | string
   id: string
   priority: number
   /** Cron job that will deliver this card's one-shot reminder, and when (epoch seconds). */
@@ -152,6 +156,32 @@ export function groupOverview(cards: readonly OverviewCard[]): Overview {
     agents: rest.filter(card => cardOwner(card) === 'agent'),
     mine: rest.filter(card => cardOwner(card) === 'me'),
     stuck
+  }
+}
+
+/** The overview by urgency: every open card is in exactly one group. */
+export interface OverviewPlan extends Overview {
+  overdue: OverviewCard[]
+  /** Due within the next seven days. */
+  soon: OverviewCard[]
+  today: OverviewCard[]
+}
+
+/** Cards with a near deadline first (earliest on top, whoever they are for); the rest as in `groupOverview`. */
+export function planOverview(cards: readonly OverviewCard[], today: string): OverviewPlan {
+  const near = (state: DueState) => (card: OverviewCard) =>
+    Boolean(card.due_date) && dueState(card.due_date ?? '', today) === state
+
+  const open = cards.filter(card => !cardIsDone(card) && card.status !== 'archived')
+
+  const pick = (state: DueState) =>
+    open.filter(near(state)).sort((a, b) => (a.due_date ?? '').localeCompare(b.due_date ?? ''))
+
+  return {
+    ...groupOverview(open.filter(card => !card.due_date || dueState(card.due_date, today) === 'later')),
+    overdue: pick('overdue'),
+    soon: pick('soon'),
+    today: pick('today')
   }
 }
 

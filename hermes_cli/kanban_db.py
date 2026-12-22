@@ -821,6 +821,10 @@ class Task:
     # the cron job; NULL when no reminder is set.
     reminder_job_id: Optional[str] = None
     reminder_at: Optional[int] = None
+    # Deadline as a calendar date, 'YYYY-MM-DD' (no time, so no time zone can
+    # shift it). NULL when the card has none. Informational: nothing is run or
+    # blocked by it.
+    due_date: Optional[str] = None
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> "Task":
@@ -904,6 +908,9 @@ class Task:
             ),
             reminder_at=(
                 row["reminder_at"] if "reminder_at" in keys else None
+            ),
+            due_date=(
+                row["due_date"] if "due_date" in keys else None
             ),
         )
 
@@ -1069,6 +1076,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     session_id           TEXT,
     -- The card's own chat (one chat per card); see Task.chat_session_id.
     chat_session_id      TEXT,
+    -- Deadline, 'YYYY-MM-DD'; see Task.due_date.
+    due_date             TEXT,
     -- One-shot reminder mirror; see Task.reminder_job_id.
     reminder_job_id      TEXT,
     reminder_at          INTEGER
@@ -1740,6 +1749,8 @@ def _migrate_add_optional_columns(conn: sqlite3.Connection) -> None:
         _add_column_if_missing(
             conn, "tasks", "reminder_at", "reminder_at INTEGER"
         )
+    if "due_date" not in cols:
+        _add_column_if_missing(conn, "tasks", "due_date", "due_date TEXT")
 
     # Indexes over additive ``tasks`` columns must be created after the
     # columns exist. Keeping them in SCHEMA_SQL breaks legacy boards: SQLite
@@ -2501,6 +2512,30 @@ def set_task_reminder(
         return True
 
 
+def normalize_due_date(value: Optional[str]) -> Optional[str]:
+    """A 'YYYY-MM-DD' date, or None for an empty value. Raises ValueError for anything else."""
+    from datetime import datetime
+
+    text = (value or "").strip()
+    if not text:
+        return None
+    try:
+        return datetime.strptime(text, "%Y-%m-%d").strftime("%Y-%m-%d")
+    except ValueError:
+        raise ValueError(f"due date must be YYYY-MM-DD, got {text!r}") from None
+
+
+def set_task_due(conn: sqlite3.Connection, task_id: str, due_date: Optional[str]) -> bool:
+    """Set (or, with an empty value, clear) the card's deadline. False when the task does not exist."""
+    due = normalize_due_date(due_date)
+    with write_txn(conn):
+        cur = conn.execute("UPDATE tasks SET due_date = ? WHERE id = ?", (due, task_id))
+        if cur.rowcount == 0:
+            return False
+        _append_event(conn, task_id, "due_set" if due else "due_cleared", {"due_date": due})
+        return True
+
+
 class MoveBlocked(ValueError):
     """The card can't be moved right now (running, or tied to other cards)."""
 
@@ -2511,7 +2546,7 @@ def move_task_to_board(task_id: str, *, from_board: str, to_board: str) -> str:
 
     Carried over: title/body/priority/status, workspace + limits, skills,
     comments (with their authors and times), attachments (files are copied),
-    the creation time, and the reminder mirror. An assignee equal to the source
+    the creation time, the deadline, and the reminder mirror. An assignee equal to the source
     board's name (the "agent of this direction") follows the card to the new
     board's name; any other assignee is kept. NOT carried: the card's own chat
     (a session belongs to one profile's history — the link is cleared) and
@@ -2567,7 +2602,7 @@ def move_task_to_board(task_id: str, *, from_board: str, to_board: str) -> str:
         with write_txn(dst):
             dst.execute(
                 "UPDATE tasks SET status = ?, created_at = ?, started_at = ?, completed_at = ?, "
-                "result = ?, reminder_job_id = ?, reminder_at = ? WHERE id = ?",
+                "result = ?, reminder_job_id = ?, reminder_at = ?, due_date = ? WHERE id = ?",
                 (
                     task.status,
                     task.created_at,
@@ -2576,6 +2611,7 @@ def move_task_to_board(task_id: str, *, from_board: str, to_board: str) -> str:
                     task.result,
                     task.reminder_job_id,
                     task.reminder_at,
+                    task.due_date,
                     new_id,
                 ),
             )

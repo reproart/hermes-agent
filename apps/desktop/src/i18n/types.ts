@@ -1620,6 +1620,9 @@ export interface Translations {
   }
 
   directions: {
+    overdue: string
+    today: string
+    soon: string
     agents: string
     empty: string
     loadFailed: string
@@ -1774,6 +1777,11 @@ export interface Translations {
     truncated: string
   }
   direction: {
+    due: string
+    dueToday: string
+    dueTomorrow: string
+    dueNextWeek: string
+    dueRemove: string
     makeCard: string
     newCard: string
     newCardHint: string

@@ -8,9 +8,9 @@ profile, so a worker picks it up) or ``"me"`` (yours; nobody runs it).
 
     GET   /v1/boards
     GET   /v1/tasks?board=&status=&owner=&limit=
-    POST  /v1/tasks                      {title, body?, board?, owner?, priority?, idempotency_key?}
+    POST  /v1/tasks                      {title, body?, board?, owner?, priority?, due_date?, idempotency_key?}
     GET   /v1/tasks/{id}?board=
-    PATCH /v1/tasks/{id}?board=          {status?, owner?, priority?, title?, body?, summary?}
+    PATCH /v1/tasks/{id}?board=          {status?, owner?, priority?, title?, body?, due_date?, summary?}
     POST  /v1/tasks/{id}/comments?board= {text, author?}
 
 Errors use the API's usual ``{"error": {"message", "type", "code"}}`` envelope.
@@ -68,6 +68,7 @@ def _view(task: Dict[str, Any], board: str) -> Dict[str, Any]:
         "completed_at": task.get("completed_at"),
         "chat_session_id": task.get("chat_session_id"),
         "reminder_at": task.get("reminder_at"),
+        "due_date": task.get("due_date"),
     }
     return out
 
@@ -177,6 +178,7 @@ def register_task_routes(app: "web.Application", adapter: Any) -> None:
                 body=(str(body["body"]) if body.get("body") else None),
                 assignee=assignee,
                 priority=priority,
+                due_date=(str(body["due_date"]) if body.get("due_date") else None),
                 idempotency_key=(str(body["idempotency_key"]) if body.get("idempotency_key") else None),
             )
             return api.create_task(payload, board=board)
@@ -208,6 +210,8 @@ def register_task_routes(app: "web.Application", adapter: Any) -> None:
                 fields["priority"] = int(body["priority"])
             except (TypeError, ValueError):
                 raise _ApiError(400, "bad_request", "priority must be a number.")
+        if "due_date" in body:
+            fields["due_date"] = str(body["due_date"] or "")  # null or "" clears it
         if "owner" in body:
             owner = str(body["owner"]).lower()
             if owner not in OWNERS:

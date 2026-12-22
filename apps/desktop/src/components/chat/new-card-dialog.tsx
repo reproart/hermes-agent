@@ -14,6 +14,7 @@ import { $newCard, closeNewCard } from '@/store/new-card'
 import { notify } from '@/store/notifications'
 import { $newChatProfile, $profiles } from '@/store/profile'
 
+import { DueChip } from './due-chip'
 import { OwnerChip } from './owner-chip'
 
 /** Turns an answer, a feed item or a note into a card: everything is filled in, Enter creates it. */
@@ -26,6 +27,7 @@ export function NewCardDialog() {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [owner, setOwner] = useState<CardOwner>('me')
+  const [due, setDue] = useState<null | string>(null)
   const [profile, setProfile] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<null | string>(null)
@@ -35,6 +37,7 @@ export function NewCardDialog() {
       setTitle(draft.title)
       setBody(draft.body)
       setOwner('me')
+      setDue(null)
       setProfile(directionBoardSlug(draft.profile))
       setBusy(false)
       setError(null)
@@ -52,7 +55,7 @@ export function NewCardDialog() {
     setError(null)
 
     try {
-      await addCard(profile, { body, owner, title })
+      await addCard(profile, { body, due, owner, title })
       closeNewCard()
       notify({
         action: {
@@ -109,6 +112,7 @@ export function NewCardDialog() {
           />
           <div className="flex items-center gap-2">
             <OwnerChip onToggle={() => setOwner(owner === 'me' ? 'agent' : 'me')} owner={owner} />
+            <DueChip due={due} onPick={setDue} />
             {directions.length > 1 && (
               <select
                 aria-label={copy.cardDirection}

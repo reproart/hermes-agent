@@ -129,6 +129,18 @@ async def test_patch_owner_priority_and_errors(board):
 
 
 @pytest.mark.asyncio
+async def test_due_date(board):
+    async with await _client() as cli:
+        made = await cli.post("/v1/tasks", json={"board": board, "title": "Tax", "due_date": "2027-01-05"}, headers=AUTH)
+        task = (await made.json())["task"]
+        assert task["due_date"] == "2027-01-05"
+        url = f"/v1/tasks/{task['id']}?board={board}"
+        assert (await cli.patch(url, json={"due_date": "soon"}, headers=AUTH)).status == 400
+        cleared = await cli.patch(url, json={"due_date": None}, headers=AUTH)
+        assert (await cleared.json())["task"]["due_date"] is None
+
+
+@pytest.mark.asyncio
 async def test_boards_list(board):
     async with await _client() as cli:
         boards = await (await cli.get("/v1/boards", headers=AUTH)).json()

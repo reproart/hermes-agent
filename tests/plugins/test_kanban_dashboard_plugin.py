@@ -472,6 +472,24 @@ def test_patch_sets_and_clears_card_reminder(client):
     assert (got["reminder_job_id"], got["reminder_at"]) == (None, None)
 
 
+def test_due_date_on_create_and_patch(client):
+    url = "/api/plugins/kanban/tasks"
+    t = client.post(url, json={"title": "x", "due_date": "2027-01-05"}).json()["task"]
+    assert t["due_date"] == "2027-01-05"
+
+    # A bad date changes nothing at all, and creates nothing.
+    r = client.patch(f"{url}/{t['id']}", json={"due_date": "soon", "title": "y"})
+    assert r.status_code == 400
+    got = client.get(f"{url}/{t['id']}").json()["task"]
+    assert (got["title"], got["due_date"]) == ("x", "2027-01-05")
+    assert client.post(url, json={"title": "never", "due_date": "soon"}).status_code == 400
+    board = client.get("/api/plugins/kanban/board").json()
+    assert "never" not in [c["title"] for col in board["columns"] for c in col["tasks"]]
+
+    r = client.patch(f"{url}/{t['id']}", json={"due_date": ""})
+    assert r.json()["task"]["due_date"] is None
+
+
 def test_move_card_to_another_board_endpoint(client):
     client.post("/api/plugins/kanban/boards", json={"slug": "acme", "name": "acme"})
     t = client.post("/api/plugins/kanban/tasks?board=acme", json={"title": "x", "assignee": "acme"}).json()["task"]

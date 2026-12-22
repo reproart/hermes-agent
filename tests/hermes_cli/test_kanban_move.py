@@ -48,6 +48,7 @@ def test_move_carries_the_card_comments_and_files_and_removes_the_original(home)
         kb.add_comment(conn, tid, "me", "first")
         conn.execute("UPDATE tasks SET status = 'blocked', last_failure_error = 'x' WHERE id = ?", (tid,))
         kb.set_task_reminder(conn, tid, "job-1", 1800000000)
+        kb.set_task_due(conn, tid, "2027-01-15")
         kb.set_task_chat_session(conn, tid, "sess-1")
     src_file = _attach("acme", tid, "plan.txt", b"hello")
 
@@ -59,6 +60,7 @@ def test_move_carries_the_card_comments_and_files_and_removes_the_original(home)
         t = kb.get_task(conn, new_id)
         assert (t.title, t.body, t.priority, t.tenant, t.status) == ("Call the bank", "details", 7, "t", "blocked")
         assert (t.reminder_job_id, t.reminder_at) == ("job-1", 1800000000)
+        assert t.due_date == "2027-01-15"
         # The chat belongs to the old profile's history: the link is not carried.
         assert t.chat_session_id is None
         assert [(c.author, c.body) for c in kb.list_comments(conn, new_id)] == [("me", "first")]

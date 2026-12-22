@@ -2,15 +2,16 @@ import { useStore } from '@nanostores/react'
 import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
+import { DueChip } from '@/components/chat/due-chip'
 import { openCardChat } from '@/components/chat/open-card-chat'
 import { PageLoader } from '@/components/page-loader'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { type OverviewCard } from '@/lib/direction-cards'
 import { cardOwner } from '@/lib/direction-cards'
-import { MessageCircle, RefreshCw } from '@/lib/icons'
+import { CircleIcon, MessageCircle, RefreshCw } from '@/lib/icons'
 import { cn } from '@/lib/utils'
-import { $overview, loadOverview } from '@/store/directions-overview'
+import { $overview, loadOverview, updateOverviewCard } from '@/store/directions-overview'
 import { $newChatProfile } from '@/store/profile'
 
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
@@ -18,8 +19,8 @@ import { OverlayView } from '../overlays/overlay-view'
 import { NEW_CHAT_ROUTE } from '../routes'
 
 /**
- * Everything open across all directions in one place: what waits on the user,
- * what agents are carrying, what is stuck. Cards open their chat (or start
+ * "Today": everything open across all directions, by urgency: overdue, due today,
+ * stuck, due this week, then what waits on the user and what agents are carrying. Cards open their chat (or start
  * it) exactly like on a direction's own start screen.
  */
 export function DirectionsView({ onClose }: { onClose: () => void }) {
@@ -34,8 +35,18 @@ export function DirectionsView({ onClose }: { onClose: () => void }) {
 
   useRefreshHotkey(() => void loadOverview())
 
-  const { agents, mine, stuck } = state.overview
-  const nothing = !mine.length && !agents.length && !stuck.length
+  const { agents, mine, overdue, soon, stuck, today } = state.overview
+
+  const groups = [
+    { cards: overdue, title: copy.overdue, urgent: true },
+    { cards: today, title: copy.today },
+    { cards: stuck, title: copy.stuck },
+    { cards: soon, title: copy.soon },
+    { cards: mine, title: copy.mine },
+    { cards: agents, title: copy.agents }
+  ]
+
+  const nothing = groups.every(group => !group.cards.length)
 
   const open = (card: OverviewCard) => {
     onClose()
@@ -92,9 +103,9 @@ export function DirectionsView({ onClose }: { onClose: () => void }) {
 
             {nothing && <p className="py-8 text-center text-sm text-(--ui-text-secondary)">{copy.empty}</p>}
 
-            <Group cards={stuck} onOpen={open} title={copy.stuck} />
-            <Group cards={mine} onOpen={open} title={copy.mine} />
-            <Group cards={agents} onOpen={open} title={copy.agents} />
+            {groups.map(group => (
+              <Group key={group.title} onOpen={open} {...group} />
+            ))}
           </>
         )}
       </div>
@@ -125,11 +136,13 @@ function Count({ label, tone, value }: { label: string; tone: 'agent' | 'me' | '
 function Group({
   cards,
   onOpen,
-  title
+  title,
+  urgent = false
 }: {
   cards: OverviewCard[]
   onOpen: (card: OverviewCard) => void
   title: string
+  urgent?: boolean
 }) {
   const copy = useI18n().t.direction
 
@@ -139,7 +152,12 @@ function Group({
 
   return (
     <section className="flex flex-col gap-1">
-      <h2 className="text-xs font-semibold tracking-wide text-(--ui-text-secondary) uppercase">
+      <h2
+        className={cn(
+          'text-xs font-semibold tracking-wide uppercase',
+          urgent ? 'text-destructive' : 'text-(--ui-text-secondary)'
+        )}
+      >
         {title} <span className="text-(--ui-text-tertiary)">{cards.length}</span>
       </h2>
       <ul className="flex flex-col">
@@ -148,6 +166,15 @@ function Group({
             className="flex items-center gap-2 rounded-md px-1 py-1.5 hover:bg-(--chrome-action-hover)"
             key={`${card.direction}:${card.id}`}
           >
+            <button
+              aria-label={`${copy.markDone}: ${card.title}`}
+              className="shrink-0 text-(--ui-text-tertiary) hover:text-foreground"
+              onClick={() => void updateOverviewCard(card, { status: 'done' })}
+              title={copy.markDone}
+              type="button"
+            >
+              <CircleIcon className="size-4" />
+            </button>
             <span className="shrink-0 rounded-sm bg-(--ui-bg-quaternary) px-1.5 py-0.5 text-[0.6875rem] text-(--ui-text-secondary)">
               {card.direction}
             </span>
@@ -155,6 +182,10 @@ function Group({
             {card.status !== 'todo' && card.status !== 'ready' && (
               <span className="shrink-0 text-[0.6875rem] text-(--ui-text-tertiary)">{card.status}</span>
             )}
+            <DueChip
+              due={card.due_date ?? null}
+              onPick={due => void updateOverviewCard(card, { due_date: due ?? '' })}
+            />
             <span className="shrink-0 text-[0.6875rem] text-(--ui-text-tertiary)">
               {cardOwner(card) === 'agent' ? copy.agent : copy.me}
             </span>

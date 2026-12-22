@@ -592,6 +592,8 @@ class CreateTaskBody(BaseModel):
     skills: Optional[list[str]] = None
     goal_mode: bool = False
     goal_max_turns: Optional[int] = None
+    # Deadline, 'YYYY-MM-DD'.
+    due_date: Optional[str] = None
 
 
 @router.post("/tasks")
@@ -599,6 +601,7 @@ def create_task(payload: CreateTaskBody, board: Optional[str] = Query(None)):
     board = _resolve_board(board)
     conn = _conn(board=board)
     try:
+        due_date = kanban_db.normalize_due_date(payload.due_date)  # refuse a bad date before creating
         task_id = kanban_db.create_task(
             conn,
             title=payload.title,
@@ -617,6 +620,8 @@ def create_task(payload: CreateTaskBody, board: Optional[str] = Query(None)):
             goal_mode=payload.goal_mode,
             goal_max_turns=payload.goal_max_turns,
         )
+        if due_date:
+            kanban_db.set_task_due(conn, task_id, due_date)
         task = kanban_db.get_task(conn, task_id)
         body: dict[str, Any] = {"task": _task_dict(task) if task else None}
         # Surface a dispatcher-presence warning so the UI can show a
@@ -886,6 +891,8 @@ class UpdateTaskBody(BaseModel):
     # empty ``reminder_job_id`` clears both.
     reminder_job_id: Optional[str] = None
     reminder_at: Optional[int] = None
+    # Deadline, 'YYYY-MM-DD'. Empty string clears it.
+    due_date: Optional[str] = None
 
 
 @router.patch("/tasks/{task_id}")
@@ -896,6 +903,13 @@ def update_task(task_id: str, payload: UpdateTaskBody, board: Optional[str] = Qu
         task = kanban_db.get_task(conn, task_id)
         if task is None:
             raise HTTPException(status_code=404, detail=f"task {task_id} not found")
+
+        # --- due date (first: a bad date must not leave a half-applied update)
+        if payload.due_date is not None:
+            try:
+                kanban_db.set_task_due(conn, task_id, payload.due_date)
+            except ValueError as e:
+                raise HTTPException(status_code=400, detail=str(e))
 
         # --- assignee ----------------------------------------------------
         if payload.assignee is not None:

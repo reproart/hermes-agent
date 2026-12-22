@@ -71,6 +71,31 @@ def test_reminder_columns_are_added_to_older_boards(kanban_home):
         assert kb.get_task(conn, tid).reminder_at == 5
 
 
+def test_set_task_due_roundtrip_and_validation(kanban_home):
+    with kb.connect() as conn:
+        tid = kb.create_task(conn, title="card")
+        assert kb.get_task(conn, tid).due_date is None
+        assert kb.set_task_due(conn, tid, " 2027-01-05 ") is True
+        assert kb.get_task(conn, tid).due_date == "2027-01-05"
+        for bad in ("tomorrow", "2027-02-30", "05.01.2027"):
+            with pytest.raises(ValueError):
+                kb.set_task_due(conn, tid, bad)
+        assert kb.get_task(conn, tid).due_date == "2027-01-05"
+        assert kb.set_task_due(conn, tid, "") is True
+        assert kb.get_task(conn, tid).due_date is None
+        assert kb.set_task_due(conn, "nope", "2027-01-05") is False
+
+
+def test_due_date_column_is_added_to_older_boards(kanban_home):
+    with kb.connect() as conn:
+        tid = kb.create_task(conn, title="old")
+        conn.execute("ALTER TABLE tasks DROP COLUMN due_date")
+    kb.init_db()
+    with kb.connect() as conn:
+        assert kb.get_task(conn, tid).due_date is None
+        assert kb.set_task_due(conn, tid, "2027-01-05") is True
+
+
 def test_chat_session_id_column_is_added_to_older_boards(kanban_home):
     """A board created before the column existed gains it on next open."""
     with kb.connect() as conn:

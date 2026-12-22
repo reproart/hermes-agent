@@ -1,6 +1,6 @@
 # Семантический поиск по заметкам
 
-Плагин `plugins/semantic_search` ищет по папке с заметками (`.md`, `.markdown`, `.mdx`, `.txt`) **по смыслу и по словам**, на любом языке. Работает локально: модель [potion-multilingual-128M](https://huggingface.co/minishlab/potion-multilingual-128M) считается на CPU через numpy, новых зависимостей нет.
+Плагин `plugins/semantic_search` ищет по папке с заметками (`.md`, `.markdown`, `.mdx`, `.txt`) **по смыслу и по словам**, на любом языке. Работает локально: модель [potion-multilingual-128M](https://huggingface.co/minishlab/potion-multilingual-128M) считается на CPU через `numpy` (ставится вместе с Hermes, набор `semantic` внутри `all`).
 
 ## Установка
 

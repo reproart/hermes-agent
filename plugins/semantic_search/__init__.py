@@ -1,7 +1,7 @@
 """Semantic search over a folder of notes — bundled, auto-loaded plugin.
 
-Embeds note files locally with the static potion-multilingual-128M model (pure numpy, no new
-dependencies, ~530 MB one-time download via ``hermes semantic install``), and ranks sections by a
+Embeds note files locally with the static potion-multilingual-128M model (numpy only, from the
+``semantic`` extra; ~530 MB one-time download via ``hermes semantic install``), and ranks sections by a
 hybrid of vector similarity and BM25 words. The ``semantic_search`` tool is service-gated: until the
 model is installed its ``check_fn`` is false and the tool adds nothing to the model's tool schema.
 """

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getSessionMessages, listAllProfileSessions, listSessions } from './hermes'
+import { getSessionMessages, listAllProfileSessions, listSessions, searchSessions } from './hermes'
 
 const emptySessionsResponse = {
   limit: 0,
@@ -23,6 +23,16 @@ describe('Hermes REST session helpers', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     Reflect.deleteProperty(window, 'hermesDesktop')
+  })
+
+  it('searches the active profile by default and every profile on request', async () => {
+    api.mockResolvedValue({ results: [] })
+
+    await searchSessions('борщ суп')
+    await searchSessions('borscht', true)
+
+    expect(api.mock.calls[0][0].path).toBe('/api/sessions/search?q=%D0%B1%D0%BE%D1%80%D1%89%20%D1%81%D1%83%D0%BF')
+    expect(api.mock.calls[1][0].path).toBe('/api/sessions/search?q=borscht&profile=all')
   })
 
   it('uses a longer timeout for the single-profile session list', async () => {

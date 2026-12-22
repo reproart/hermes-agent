@@ -674,6 +674,8 @@ export interface SessionSearchResult {
    *  used as the durable pin id; falls back to session_id when absent. */
   lineage_root?: string | null
   model: string | null
+  /** The profile the hit is in; set when the search covered every profile. */
+  profile?: null | string
   role: string | null
   /** Live compression tip of the matched conversation — resume by this id. */
   session_id: string

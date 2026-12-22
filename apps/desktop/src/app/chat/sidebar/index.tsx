@@ -272,6 +272,7 @@ function searchResultToSession(result: SessionSearchResult): SessionInfo {
     model: result.model ?? null,
     output_tokens: 0,
     preview: result.snippet?.trim() || null,
+    profile: result.profile ?? undefined,
     source: result.source ?? null,
     started_at: ts,
     title: null,
@@ -476,7 +477,7 @@ export function ChatSidebar({
     let cancelled = false
 
     const id = window.setTimeout(() => {
-      void searchSessions(trimmedQuery)
+      void searchSessions(trimmedQuery, showAllProfiles)
         .then(res => {
           if (!cancelled) {
             setServerMatches(res.results)
@@ -489,7 +490,7 @@ export function ChatSidebar({
       cancelled = true
       window.clearTimeout(id)
     }
-  }, [trimmedQuery])
+  }, [trimmedQuery, showAllProfiles])
 
   const searchResults = useMemo(() => {
     if (!trimmedQuery) {

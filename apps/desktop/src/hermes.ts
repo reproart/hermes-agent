@@ -217,9 +217,10 @@ export function setSessionArchived(id: string, archived: boolean, profile?: stri
   })
 }
 
-export function searchSessions(query: string): Promise<SessionSearchResponse> {
+/** Words and meaning (when the embedding model is installed); `allProfiles` searches every profile. */
+export function searchSessions(query: string, allProfiles = false): Promise<SessionSearchResponse> {
   return window.hermesDesktop.api<SessionSearchResponse>({
-    path: `/api/sessions/search?q=${encodeURIComponent(query)}`
+    path: `/api/sessions/search?q=${encodeURIComponent(query)}${allProfiles ? '&profile=all' : ''}`
   })
 }
 

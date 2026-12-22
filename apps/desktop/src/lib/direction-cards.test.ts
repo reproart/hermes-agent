@@ -18,8 +18,7 @@ import {
   reminderJobName,
   reminderPending,
   reminderPrompt,
-  reminderSchedule
-,
+  reminderSchedule,
   reorderPriorities
 } from './direction-cards'
 

@@ -567,6 +567,7 @@ _SCHEMA_OVERRIDES: Dict[str, Dict[str, Any]] = {
 
 # Categories with fewer fields get merged into "general" to avoid tab sprawl.
 _CATEGORY_MERGE: Dict[str, str] = {
+    "apple_mail": "agent",
     "privacy": "security",
     "context": "agent",
     "skills": "agent",
@@ -10850,6 +10851,9 @@ async def toggle_toolset(name: str, body: ToolsetToggle, profile: Optional[str] 
         else:
             enabled.discard(name)
         _save_platform_tools(config, "cli", enabled)
+    from tools.registry import invalidate_check_fn_cache
+
+    invalidate_check_fn_cache()  # a tool that asks the config whether it is on is there for the next chat
     return {"ok": True, "name": name, "enabled": body.enabled}
 
 

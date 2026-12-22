@@ -175,3 +175,8 @@ class TestCli:
         code, out, _ = run(feeds_command="items", unread=False, feed=None, group="", days=None, limit=3, json=False, for_me=True)
         first = out.splitlines()[0]
         assert code == 0 and "1.00" in first and "Beet soup recipe" in first
+
+
+def test_links_do_not_pollute_the_text_that_is_scored():
+    text = interests_mod.item_text({"title": "Show HN", "summary": "[Comments](https://news.ycombinator.com/item?id=9)"})
+    assert text == "Show HN. Comments" and "http" not in text

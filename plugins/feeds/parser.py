@@ -51,20 +51,32 @@ class _TextExtractor(HTMLParser):
     _BLOCK = {"p", "div", "br", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre", "section", "article"}
     _SKIP = {"script", "style", "noscript", "iframe", "svg", "head"}
 
-    def __init__(self):
+    def __init__(self, links: bool = True):
         super().__init__(convert_charrefs=True)
         self.parts: List[str] = []
         self._skip = 0
+        self._links = links
+        self._hrefs: List[Optional[str]] = []  # one entry per open <a>; None = not a web link
 
     def handle_starttag(self, tag, attrs):
         if tag in self._SKIP:
             self._skip += 1
+        elif tag == "a" and not self._skip:
+            href = dict(attrs).get("href") or ""
+            web = href.strip() if self._links and re.match(r"^https?://", href.strip(), re.I) else None
+            self._hrefs.append(web)
+            if web:
+                self.parts.append("[")
         elif tag in self._BLOCK:
             self.parts.append("\n")
 
     def handle_endtag(self, tag):
         if tag in self._SKIP and self._skip:
             self._skip -= 1
+        elif tag == "a" and not self._skip and self._hrefs:
+            href = self._hrefs.pop()
+            if href:
+                self.parts.append(f"]({href.replace(')', '%29').replace(' ', '%20')})")
         elif tag in self._BLOCK:
             self.parts.append("\n")
 
@@ -73,14 +85,17 @@ class _TextExtractor(HTMLParser):
             self.parts.append(data)
 
 
-def html_to_text(html: str, limit: int = MAX_CONTENT_CHARS) -> str:
-    """Plain text of an HTML fragment: tags and scripts gone, entities decoded, blank runs collapsed."""
+def html_to_text(html: str, limit: int = MAX_CONTENT_CHARS, *, links: bool = True) -> str:
+    """Text of an HTML fragment: tags and scripts gone, entities decoded, blank runs collapsed.
+
+    Web links are kept as Markdown ``[text](url)`` (some feeds are nothing but a link, e.g. Hacker News
+    items are just "Comments"); ``links=False`` gives plain words."""
     if not html:
         return ""
     if "<" not in html and "&" not in html:
         text = html
     else:
-        extractor = _TextExtractor()
+        extractor = _TextExtractor(links)
         try:
             extractor.feed(html)
             extractor.close()
@@ -158,7 +173,7 @@ def _link(node) -> str:
 
 
 def _entry(node, fetched_at: float) -> Optional[Entry]:
-    title = html_to_text(_text(node, "title"), 300).replace("\n", " ")
+    title = html_to_text(_text(node, "title"), 300, links=False).replace("\n", " ")
     url = _link(node)
     guid = _text(node, "guid", "id") or url
     raw_summary = _text(node, "summary", "description")
@@ -209,4 +224,4 @@ def parse_feed(data: bytes, *, now: Optional[float] = None) -> ParsedFeed:
         if entry and entry.guid not in seen:
             seen.add(entry.guid)
             entries.append(entry)
-    return ParsedFeed(title=html_to_text(_text(channel, "title"), 200).replace("\n", " "), site_url=_link(channel), entries=entries)
+    return ParsedFeed(title=html_to_text(_text(channel, "title"), 200, links=False).replace("\n", " "), site_url=_link(channel), entries=entries)

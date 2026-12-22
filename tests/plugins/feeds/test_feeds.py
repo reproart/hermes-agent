@@ -404,3 +404,32 @@ class TestCli:
         source = feeds_script_source("--limit 20 --group 'My News'")
         compile(source, "feeds_digest.py", "exec")
         assert "--limit 20 --group 'My News'" in source
+
+
+class TestLinksInText:
+    def test_a_feed_that_is_only_a_link_keeps_it(self):
+        # Hacker News items are `<a href="…/item?id=1">Comments</a>`.
+        assert html_to_text('<a href="https://news.ycombinator.com/item?id=1">Comments</a>') == "[Comments](https://news.ycombinator.com/item?id=1)"
+
+    def test_links_inside_text_stay_inline_and_odd_ones_are_dropped(self):
+        html = '<p>See <a href="https://a.com/x?q=(1)">the post</a>, <a href="javascript:evil()">bad</a> and <a name="x">anchor</a>.</p>'
+        assert html_to_text(html) == "See [the post](https://a.com/x?q=(1%29), bad and anchor."
+
+    def test_links_can_be_turned_off(self):
+        assert html_to_text('<a href="https://a.com">x</a>', links=False) == "x"
+
+    def test_titles_stay_plain_text(self):
+        feed = parse_feed(b'<rss version="2.0"><channel><title>T</title><item><title>&lt;a href="https://a.com"&gt;Linked&lt;/a&gt; title</title><guid>1</guid></item></channel></rss>')
+        assert feed.entries[0].title == "Linked title"
+
+    def test_a_rescan_refreshes_the_text_of_stored_items_but_not_their_state(self, store):
+        feed = store.add_feed("https://a/x")
+        old = parse_feed(entry_feed("1")).entries
+        store.add_items(feed["id"], old)
+        store.mark_read([store.list_items()[0]["id"]])
+        store.mark_delivered([store.list_items()[0]["id"]])
+        newer = parse_feed(entry_feed("1")).entries
+        newer[0].summary = "[Comments](https://news.ycombinator.com/item?id=1)"
+        assert store.add_items(feed["id"], newer) == 0
+        item = store.list_items()[0]
+        assert item["summary"].startswith("[Comments]") and item["read"] == 1 and item["delivered"] == 1

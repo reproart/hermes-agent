@@ -11,6 +11,7 @@ long list of unrelated topics does not dilute each other the way one averaged ve
 
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List, Optional, Sequence
 
 from .store import FeedStore
@@ -56,8 +57,12 @@ def model_installed() -> bool:
         return False
 
 
+_MD_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+
+
 def item_text(item: Dict[str, Any]) -> str:
-    return f"{item.get('title') or ''}. {(item.get('summary') or '')[:ITEM_TEXT_CHARS]}".strip()
+    summary = _MD_LINK.sub(r"\1", item.get("summary") or "")[:ITEM_TEXT_CHARS]
+    return f"{item.get('title') or ''}. {summary}".strip()
 
 
 def score_items(items: Sequence[Dict[str, Any]], interests: str, *, model: Any = None) -> Optional[List[float]]:

@@ -201,6 +201,13 @@ class FeedStore:
                     (feed_id, entry.guid, entry.title, entry.url, entry.author, entry.published, entry.summary, entry.content, now, int(baseline), int(baseline)),
                 )
                 new += cursor.rowcount
+                if not cursor.rowcount:
+                    # Already stored: take the feed's current text (it gets edited, and older versions of
+                    # this program read it differently) but never touch the read/delivered state.
+                    self._conn.execute(
+                        "UPDATE items SET title = ?, url = ?, author = ?, summary = ?, content = ? WHERE feed_id = ? AND guid = ?",
+                        (entry.title, entry.url, entry.author, entry.summary, entry.content, feed_id, entry.guid),
+                    )
             self._conn.commit()
         return new
 

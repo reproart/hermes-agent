@@ -318,6 +318,7 @@ def _gateway_provider_error_reply(text: str) -> str:
 _GATEWAY_PROVIDER_ERROR_SHAPE_RE = re.compile(
     r"^\s*(\W*\s*)?("
     r"api\s+(?:call\s+)?failed"
+    r"|api\s+error\s*:"
     r"|provider\s+authentication\s+failed"
     r"|non-retryable\s+error"
     r"|rate\s+limited\s+after\s+\d+\s+retries"

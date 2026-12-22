@@ -27,6 +27,7 @@ from typing import Any, Dict, Optional
 
 from hermes_cli.timeouts import get_provider_request_timeout, get_provider_stale_timeout
 from hermes_constants import PARTIAL_STREAM_STUB_ID, FINISH_REASON_LENGTH
+from agent.provider_error_text import is_error_reply, may_become_error_reply
 from agent.error_classifier import FailoverReason
 from agent.model_metadata import is_local_endpoint
 from agent.message_sanitization import (
@@ -1857,6 +1858,16 @@ def interruptible_streaming_api_call(agent, api_kwargs: dict, *, on_first_delta=
         role = "assistant"
         reasoning_parts: list = []
         usage_obj = None
+        held_deltas: list = []
+        text_released = False
+
+        def _release_held_deltas() -> None:
+            for text in held_deltas:
+                _fire_first_delta()
+                agent._fire_stream_delta(text)
+                deltas_were_sent["yes"] = True
+            held_deltas.clear()
+
         for chunk in stream:
             last_chunk_time["t"] = time.time()
             agent._touch_activity("receiving stream response")
@@ -1905,9 +1916,12 @@ def interruptible_streaming_api_call(agent, api_kwargs: dict, *, on_first_delta=
             if delta and delta.content:
                 content_parts.append(delta.content)
                 if not tool_calls_acc:
-                    _fire_first_delta()
-                    agent._fire_stream_delta(delta.content)
-                    deltas_were_sent["yes"] = True
+                    held_deltas.append(delta.content)
+                    # Hold back what may be a provider error sent as text, so
+                    # it is not shown before the request is retried.
+                    if text_released or not may_become_error_reply("".join(held_deltas)):
+                        text_released = True
+                        _release_held_deltas()
                 # Tool calls suppress regular content streaming (avoids
                 # displaying chatty "I'll use the tool..." text alongside
                 # tool calls).  But reasoning tags embedded in suppressed
@@ -2102,6 +2116,15 @@ def interruptible_streaming_api_call(agent, api_kwargs: dict, *, on_first_delta=
                 usage=usage_obj,
                 _dropped_tool_names=_dropped_names or None,
             )
+
+        if held_deltas and not is_error_reply(
+            SimpleNamespace(
+                content=full_content,
+                tool_calls=mock_tool_calls,
+                reasoning_content="".join(reasoning_parts),
+            )
+        ):
+            _release_held_deltas()
 
         effective_finish_reason = finish_reason or "stop"
         if has_truncated_tool_args:

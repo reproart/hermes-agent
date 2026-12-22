@@ -81,3 +81,13 @@ def test_telegram_final_response_keeps_normal_answers():
     answer = "Here is the clean summary you asked for."
 
     assert _sanitize_gateway_final_response(Platform.TELEGRAM, answer) == answer
+
+
+def test_telegram_final_response_hides_upstream_error_text():
+    """An aggregator's upstream name must not read like the user's provider."""
+    raw = "⚠️ API Error: Error from OpenRouter"
+
+    sanitized = _sanitize_gateway_final_response(Platform.TELEGRAM, raw)
+
+    assert "OpenRouter" not in sanitized
+    assert "provider failed" in sanitized

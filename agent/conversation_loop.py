@@ -55,6 +55,7 @@ from agent.model_metadata import (
 )
 from agent.process_bootstrap import _install_safe_stdio
 from agent.prompt_caching import apply_anthropic_cache_control
+from agent.provider_error_text import raise_if_error_reply
 from agent.retry_utils import jittered_backoff
 from agent.trajectory import has_incomplete_scratchpad
 from agent.usage_pricing import estimate_usage_cost, normalize_usage
@@ -1219,6 +1220,7 @@ def run_conversation(
                         else:
                             error_details.append("Bedrock response invalid (no output or choices)")
                 else:
+                    raise_if_error_reply(response)
                     _ctv = agent._get_transport()
                     if not _ctv.validate_response(response):
                         response_invalid = True

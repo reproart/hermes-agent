@@ -40,6 +40,17 @@ import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
 import { PageSearchShell } from '../page-search-shell'
 import type { SetStatusbarItemGroup } from '../shell/statusbar-controls'
 
+/** How long the arrow keys must rest on an item before it is opened (read + page fetched). */
+const KEY_OPEN_DELAY_MS = 200
+
+/** Keys typed into a field or a dialog belong to it, not to the list. */
+function isTypingTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || Boolean(target.closest('input, textarea, select, [role="dialog"], [role="menu"]')))
+  )
+}
+
 const dateFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
 
 interface FeedsViewProps extends React.ComponentProps<'section'> {
@@ -90,17 +101,73 @@ export function FeedsView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
       err => notifyError(err, copy.loadFailed)
     )
 
-  const open = (item: FeedItem) => {
+  // Opening an item marks it read and may fetch its page, so while the arrow keys move quickly through
+  // the list only the item the user stops on is opened (the preview shows what the list has meanwhile).
+  const openTimer = useRef<number | undefined>(undefined)
+  const openToken = useRef(0)
+
+  const open = (item: FeedItem, delayMs = 0) => {
+    const token = ++openToken.current
+
+    window.clearTimeout(openTimer.current)
     setSelected(item)
-    void openFeedItem(profile, item.id).then(
-      full => setSelected(current => (current?.id === full.id ? full : current)),
-      err => {
-        // Stop the "loading" note: what the list gave us is all there is.
-        setSelected(current => (current?.id === item.id ? { ...current, content: current.content ?? '' } : current))
-        notifyError(err, copy.openFailed)
-      }
-    )
+    openTimer.current = window.setTimeout(() => {
+      void openFeedItem(profile, item.id).then(
+        full => token === openToken.current && setSelected(current => (current?.id === full.id ? full : current)),
+        err => {
+          if (token === openToken.current) {
+            // Stop the "loading" note: what the list gave us is all there is.
+            setSelected(current => (current?.id === item.id ? { ...current, content: current.content ?? '' } : current))
+            notifyError(err, copy.openFailed)
+          }
+        }
+      )
+    }, delayMs)
   }
+
+  useEffect(() => () => window.clearTimeout(openTimer.current), [])
+
+  // ↑/↓ move through the list and the preview follows; Escape (in the preview) closes it.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || event.defaultPrevented) {
+        return
+      }
+
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || isTypingTarget(event.target)) {
+        return
+      }
+
+      if (visible.length === 0) {
+        return
+      }
+
+      const at = selected ? visible.findIndex(item => item.id === selected.id) : -1
+      const step = event.key === 'ArrowDown' ? 1 : -1
+
+      const next =
+        at === -1 ? (step === 1 ? 0 : visible.length - 1) : Math.min(visible.length - 1, Math.max(0, at + step))
+
+      event.preventDefault()
+
+      if (next !== at) {
+        open(visible[next], KEY_OPEN_DELAY_MS)
+      }
+    }
+
+    window.addEventListener('keydown', onKey)
+
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  // Keep the selected row in view as the arrows move it.
+  const selectedId = selected?.id
+
+  useEffect(() => {
+    if (selectedId !== undefined) {
+      document.querySelector(`[data-feed-item="${selectedId}"]`)?.scrollIntoView?.({ block: 'nearest' })
+    }
+  }, [selectedId])
 
   const onScope = (value: string) => {
     setSelected(null)
@@ -247,6 +314,7 @@ export function FeedsView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
                     'flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left hover:bg-(--chrome-action-hover)',
                     selected?.id === item.id && 'bg-(--chrome-action-hover)'
                   )}
+                  data-feed-item={item.id}
                   onClick={() => open(item)}
                   type="button"
                 >

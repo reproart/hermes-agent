@@ -254,4 +254,38 @@ describe('FeedsView', () => {
     expect(profile).toBe('default')
     expect(question).toMatch(/what matters/)
   })
+
+  it('moves through the list with the arrow keys; the preview follows once the key rests', async () => {
+    serve([feed], [item(1), item(2), item(3)])
+    await renderView()
+    await screen.findByText('Item 1')
+
+    fireEvent.keyDown(window, { key: 'ArrowDown' })
+    fireEvent.keyDown(window, { key: 'ArrowDown' })
+    fireEvent.keyDown(window, { key: 'ArrowDown' })
+    fireEvent.keyDown(window, { key: 'ArrowDown' }) // past the end: stays on the last item
+
+    expect(await screen.findByText('Full text of the item')).toBeTruthy()
+
+    const opened = api.mock.calls.map(([req]) => req.path).filter(path => /\/items\/\d+\?/.test(path))
+
+    expect(opened).toEqual(['/api/plugins/feeds/items/3?profile=default']) // only the item it stopped on
+
+    fireEvent.keyDown(window, { key: 'ArrowUp' })
+
+    await waitFor(() =>
+      expect(api.mock.calls.some(([req]) => req.path === '/api/plugins/feeds/items/2?profile=default')).toBe(true)
+    )
+  })
+
+  it('leaves the arrow keys alone while typing in a field', async () => {
+    serve([feed], [item(1), item(2)])
+    await renderView()
+    await screen.findByText('Item 1')
+
+    fireEvent.keyDown(screen.getByPlaceholderText('Search items…'), { key: 'ArrowDown' })
+    await new Promise(resolve => setTimeout(resolve, 300))
+
+    expect(api.mock.calls.some(([req]) => /\/items\/\d+\?/.test(req.path))).toBe(false)
+  })
 })

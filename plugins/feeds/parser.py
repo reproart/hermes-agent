@@ -102,6 +102,7 @@ def html_to_text(html: str, limit: int = MAX_CONTENT_CHARS, *, links: bool = Tru
             text = "".join(extractor.parts)
         except Exception:  # noqa: BLE001 — broken markup: fall back to a crude strip
             text = unescape(re.sub(r"<[^>]*>", " ", html))
+    text = re.sub(r"\[\s*\]\([^)]*\)", "", text)  # image-only links have no text: nothing to show or click
     text = text.replace("\xa0", " ")
     text = re.sub(r"[ \t\r\f\v]+", " ", text)
     text = re.sub(r" ?\n ?", "\n", text)

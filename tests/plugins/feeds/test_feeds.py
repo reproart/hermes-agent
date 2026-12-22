@@ -545,3 +545,8 @@ class TestDecode:
         assert decode_body(b'<meta charset="iso-8859-1">caf\xe9') .endswith("café")
         assert decode_body("ok ✓".encode()) == "ok ✓"
         assert decode_body(b"x", "text/html; charset=nonsense") == "x"
+
+
+def test_links_with_no_text_are_dropped():
+    # Techmeme-style: an image-only link next to a real one.
+    assert html_to_text('<a href="https://a.com/x"><img src="p.png"></a> <a href="https://b.com">Real</a> story') == "[Real](https://b.com) story"

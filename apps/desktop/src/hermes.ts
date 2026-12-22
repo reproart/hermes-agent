@@ -648,6 +648,15 @@ export function toggleSkill(name: string, enabled: boolean): Promise<{ ok: boole
   })
 }
 
+export function toggleSkills(names: string[], enabled: boolean): Promise<{ ok: boolean; enabled: boolean }> {
+  return window.hermesDesktop.api<{ ok: boolean; enabled: boolean }>({
+    ...profileScoped(),
+    path: '/api/skills/toggle-many',
+    method: 'PUT',
+    body: { names, enabled }
+  })
+}
+
 export function getToolsets(): Promise<ToolsetInfo[]> {
   return window.hermesDesktop.api<ToolsetInfo[]>({
     ...profileScoped(),

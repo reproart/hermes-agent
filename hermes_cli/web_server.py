@@ -10177,40 +10177,32 @@ def _write_profile_mcp_servers(profile_dir: Path, servers: List["MCPServerCreate
     return written
 
 
-def _disable_unselected_skills(profile_dir: Path, keep: List[str]) -> int:
-    """Disable every installed skill in ``profile_dir`` not in ``keep``.
+def _apply_skill_selection(profile_dir: Path, keep: List[str]) -> int:
+    """Turn on the skills in ``keep`` and turn off the rest of ``profile_dir``.
 
-    Profiles manage skill activation via a *disabled* list — all installed
-    skills are active by default and users opt out. The builder's skill step
-    uses "replace" semantics: the user picks exactly which seeded built-in /
-    optional skills stay active, and everything else gets added to the disabled
-    list. (Hub skills are installed separately via subprocess and are active on
-    install.) Scoped to the profile via the HERMES_HOME override. Returns the
-    number of skills newly disabled.
+    The builder's skill step uses "replace" semantics: the user picks exactly
+    which seeded built-in / optional skills are active. (Hub skills are
+    installed separately via subprocess and are active on install.) Scoped to
+    the profile via the HERMES_HOME override. Returns how many are off.
     """
     from hermes_constants import set_hermes_home_override, reset_hermes_home_override
     from hermes_cli.skills_config import get_disabled_skills, save_disabled_skills
+    from tools.skills_sync import _read_skill_name, is_force_loaded_skill
 
     keep_set = {s.strip() for s in keep if s and s.strip()}
-    disabled_count = 0
+    unselected = {
+        name
+        for md in (profile_dir / "skills").rglob("SKILL.md")
+        if (name := _read_skill_name(md, md.parent.name)) not in keep_set
+        and not is_force_loaded_skill(md)
+    }
     token = set_hermes_home_override(str(profile_dir))
     try:
-        installed: List[str] = []
-        skills_root = profile_dir / "skills"
-        if skills_root.is_dir():
-            for md in skills_root.rglob("SKILL.md"):
-                installed.append(md.parent.name)
         cfg = load_config()
-        disabled = get_disabled_skills(cfg)
-        for name in installed:
-            if name not in keep_set and name not in disabled:
-                disabled.add(name)
-                disabled_count += 1
-        if disabled_count:
-            save_disabled_skills(cfg, disabled)
+        save_disabled_skills(cfg, (get_disabled_skills(cfg) - keep_set) | unselected)
     finally:
         reset_hermes_home_override(token)
-    return disabled_count
+    return len(unselected)
 
 
 @app.get("/api/profiles")
@@ -10294,12 +10286,12 @@ async def create_profile_endpoint(body: ProfileCreate):
             _log.exception("Writing MCP servers for new profile %s failed", body.name)
 
     # Optional "keep" skill selection — replace semantics. When the builder
-    # sends an explicit keep list, disable every seeded skill not in it.
-    # Best-effort. Skipped when keep_skills is empty (legacy: keep the bundle).
+    # sends an explicit keep list, exactly those seeded skills are turned on.
+    # Best-effort. Without a list the profile keeps the default: skills off.
     skills_disabled = 0
     if body.keep_skills:
         try:
-            skills_disabled = _disable_unselected_skills(path, body.keep_skills)
+            skills_disabled = _apply_skill_selection(path, body.keep_skills)
         except Exception:
             _log.exception("Applying skill selection for new profile %s failed", body.name)
 
@@ -10702,6 +10694,24 @@ async def toggle_skill(body: SkillToggle, profile: Optional[str] = None):
             disabled.add(body.name)
         save_disabled_skills(config, disabled)
     return {"ok": True, "name": body.name, "enabled": body.enabled}
+
+
+class SkillsToggle(BaseModel):
+    names: List[str]
+    enabled: bool
+    profile: Optional[str] = None
+
+
+@app.put("/api/skills/toggle-many")
+async def toggle_skills(body: SkillsToggle, profile: Optional[str] = None):
+    """Turn a set of skills on or off in one config write."""
+    from hermes_cli.skills_config import get_disabled_skills, save_disabled_skills
+    with _profile_scope(body.profile or profile):
+        config = load_config()
+        disabled = get_disabled_skills(config)
+        names = set(body.names)
+        save_disabled_skills(config, disabled - names if body.enabled else disabled | names)
+    return {"ok": True, "enabled": body.enabled}
 
 
 class SkillCreate(BaseModel):

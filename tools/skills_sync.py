@@ -10,7 +10,8 @@ is the MD5 of the bundled skill at the time it was last synced to the user dir.
 Old v1 manifests (plain names without hashes) are auto-migrated.
 
 Update logic:
-  - NEW skills (not in manifest): copied to user dir, origin hash recorded.
+  - NEW skills (not in manifest): copied to user dir, origin hash recorded,
+    and added to ``skills.disabled`` — the user turns on what they need.
   - EXISTING skills (in manifest, present in user dir):
       * If user copy matches origin hash: user hasn't modified it → safe to
         update from bundled if bundled changed. New origin hash recorded.
@@ -29,9 +30,9 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from hermes_constants import get_bundled_skills_dir, get_hermes_home, get_optional_skills_dir
-from agent.skill_utils import is_excluded_skill_path
+from agent.skill_utils import is_excluded_skill_path, parse_frontmatter, yaml_load
 from typing import Dict, List, Optional, Tuple
-from utils import atomic_replace
+from utils import atomic_replace, atomic_roundtrip_yaml_update, atomic_yaml_write
 
 logger = logging.getLogger(__name__)
 
@@ -451,13 +452,58 @@ def _backfill_optional_provenance(quiet: bool = False) -> List[str]:
     return backfilled
 
 
-def sync_skills(quiet: bool = False) -> dict:
+def is_force_loaded_skill(skill_md: Path) -> bool:
+    """Whether Hermes itself loads this skill, e.g. ``kanban-worker``.
+
+    Skills bound to an environment never show up in the skills list, so the
+    user could not turn them back on, and a kanban worker whose skill is
+    disabled fails to start.
+    """
+    try:
+        frontmatter, _ = parse_frontmatter(skill_md.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        return False
+    return bool(frontmatter.get("environments"))
+
+
+def _turn_off_new_skills(names: List[str]) -> None:
+    """Add freshly installed bundled skills to ``skills.disabled``."""
+    from hermes_cli.config import DEFAULT_CONFIG, is_managed
+
+    if not names or is_managed():
+        return
+    # Same home as SKILLS_DIR, which the module resolves once at import.
+    config_path = SKILLS_DIR.parent / "config.yaml"
+    if not config_path.exists():
+        # A config without a version reads as a legacy one and gets migrated.
+        atomic_yaml_write(
+            config_path,
+            {
+                "_config_version": DEFAULT_CONFIG["_config_version"],
+                "skills": {"disabled": sorted(names)},
+            },
+        )
+        return
+    config = yaml_load(config_path.read_text(encoding="utf-8")) or {}
+    disabled = (config.get("skills") or {}).get("disabled") or []
+    if isinstance(disabled, str):
+        disabled = [disabled]
+    atomic_roundtrip_yaml_update(
+        config_path, "skills.disabled", sorted({*disabled, *names})
+    )
+
+
+def sync_skills(quiet: bool = False, new_disabled: bool = True) -> dict:
     """
     Sync bundled skills into ~/.hermes/skills/ using the manifest.
 
+    Skills installed for the first time arrive turned off unless
+    ``new_disabled`` is False. Skills already installed keep their state.
+
     Returns:
         dict with keys: copied (list), updated (list), skipped (int),
-                        user_modified (list), cleaned (list), total_bundled (int)
+                        user_modified (list), cleaned (list), total_bundled (int),
+                        disabled (list, the copied skills that were turned off)
     """
     # Opt-out: a profile (named or the default ~/.hermes) that wrote the
     # .no-bundled-skills marker gets zero bundled-skill seeding. Returning the
@@ -488,6 +534,7 @@ def sync_skills(quiet: bool = False) -> dict:
     suppressed = _read_suppressed_names()
 
     copied = []
+    disabled = []
     updated = []
     user_modified = []
     suppressed_skipped: List[str] = []
@@ -551,6 +598,8 @@ def sync_skills(quiet: bool = False) -> dict:
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copytree(skill_src, dest)
                     copied.append(skill_name)
+                    if new_disabled and not is_force_loaded_skill(dest / "SKILL.md"):
+                        disabled.append(skill_name)
                     manifest[skill_name] = bundled_hash
                     if not quiet:
                         print(f"  + {skill_name}")
@@ -647,11 +696,18 @@ def sync_skills(quiet: bool = False) -> dict:
             except (OSError, IOError) as e:
                 logger.debug("Could not copy %s: %s", desc_md, e)
 
+    try:
+        _turn_off_new_skills(disabled)
+    except Exception as e:
+        logger.warning("Could not turn off new skills in config.yaml: %s", e)
+        disabled = []
+
     _write_manifest(manifest)
     optional_provenance_backfilled = _backfill_optional_provenance(quiet=quiet)
 
     return {
         "copied": copied,
+        "disabled": disabled,
         "updated": updated,
         "skipped": skipped,
         "user_modified": user_modified,
@@ -791,7 +847,8 @@ def reset_bundled_skill(name: str, restore: bool = False) -> dict:
         _write_manifest(manifest)
 
     # Step 3: run sync to re-baseline (or re-copy if we deleted)
-    synced = sync_skills(quiet=True)
+    # The user asked for this skill, so it keeps the state it had.
+    synced = sync_skills(quiet=True, new_disabled=False)
 
     if restore and deleted_user_copy:
         action = "restored"
@@ -1122,3 +1179,5 @@ if __name__ == "__main__":
     if result.get("optional_provenance_backfilled"):
         parts.append(f"{len(result['optional_provenance_backfilled'])} official optional backfilled")
     print(f"\nDone: {', '.join(parts)}. {result['total_bundled']} total bundled.")
+    if result.get("disabled"):
+        print("New skills are turned off. Turn on the ones you need: hermes skills")

@@ -686,6 +686,12 @@ export interface Translations {
     toolsetsRefreshFailed: string
     skillEnabled: string
     skillDisabled: string
+    skillsOn: string
+    skillsOff: string
+    skillsEnabled: (enabled: number, total: number) => string
+    toggleAllSkills: (label: string) => string
+    skillsChanged: (count: number) => string
+    undo: string
     toolsetEnabled: string
     toolsetDisabled: string
     appliesToNewSessions: (name: string) => string

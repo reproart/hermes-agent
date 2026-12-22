@@ -1,10 +1,13 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { notify } from '@/store/notifications'
 
 const getSkills = vi.fn()
 const getToolsets = vi.fn()
 const toggleSkill = vi.fn()
+const toggleSkills = vi.fn()
 const toggleToolset = vi.fn()
 const getToolsetConfig = vi.fn()
 const selectToolsetProvider = vi.fn()
@@ -13,6 +16,7 @@ vi.mock('@/hermes', () => ({
   getSkills: () => getSkills(),
   getToolsets: () => getToolsets(),
   toggleSkill: (name: string, enabled: boolean) => toggleSkill(name, enabled),
+  toggleSkills: (names: string[], enabled: boolean) => toggleSkills(names, enabled),
   toggleToolset: (name: string, enabled: boolean) => toggleToolset(name, enabled),
   getToolsetConfig: (name: string) => getToolsetConfig(name),
   selectToolsetProvider: (toolset: string, provider: string) => selectToolsetProvider(toolset, provider),
@@ -40,10 +44,10 @@ function toolset(overrides: Record<string, unknown> = {}) {
   }
 }
 
-function renderSkills() {
+function renderSkills(tab = 'toolsets') {
   return import('./index').then(({ SkillsView }) =>
     render(
-      <MemoryRouter initialEntries={['/skills?tab=toolsets']}>
+      <MemoryRouter initialEntries={[`/skills?tab=${tab}`]}>
         <SkillsView />
       </MemoryRouter>
     )
@@ -99,5 +103,38 @@ describe('SkillsView toolset management', () => {
     fireEvent.click(configureBtn)
 
     await waitFor(() => expect(getToolsetConfig).toHaveBeenCalledWith('web'))
+  })
+})
+
+describe('SkillsView bulk switches', () => {
+  beforeEach(() => {
+    getSkills.mockResolvedValue([
+      { category: 'apple', description: '', enabled: true, name: 'findmy' },
+      { category: 'apple', description: '', enabled: false, name: 'imessage' },
+      { category: 'github', description: '', enabled: true, name: 'github-issues' }
+    ])
+    toggleSkills.mockResolvedValue({ enabled: false, ok: true })
+  })
+
+  it('turns everything off, then back to the same selection with undo', async () => {
+    await renderSkills('skills')
+
+    const all = await screen.findByRole('switch', { name: 'Turn all on or off: Skills' })
+    fireEvent.click(all)
+    await waitFor(() => expect(all.getAttribute('aria-checked')).toBe('false'))
+    // imessage was already off: undo must not turn it on.
+    expect(toggleSkills).toHaveBeenLastCalledWith(['findmy', 'github-issues'], false)
+
+    act(() => vi.mocked(notify).mock.lastCall![0].action!.onClick())
+    await waitFor(() => expect(all.getAttribute('aria-checked')).toBe('true'))
+    expect(toggleSkills).toHaveBeenLastCalledWith(['findmy', 'github-issues'], true)
+  })
+
+  it('switches one category', async () => {
+    await renderSkills('skills')
+
+    fireEvent.click(await screen.findByRole('switch', { name: 'Turn all on or off: Apple' }))
+
+    await waitFor(() => expect(toggleSkills).toHaveBeenCalledWith(['findmy'], false))
   })
 })

@@ -3109,6 +3109,24 @@ class TestNewEndpoints:
         profiles = {p["name"]: p for p in self.client.get("/api/profiles").json()["profiles"]}
         assert profiles["fresh"]["skill_count"] == 1
 
+    def test_toggle_many_skills_leaves_the_others_alone(self):
+        from hermes_cli.config import load_config, save_config
+        from hermes_cli.skills_config import get_disabled_skills
+
+        cfg = load_config()
+        cfg.setdefault("skills", {})["disabled"] = ["already-off"]
+        save_config(cfg)
+
+        def toggle(enabled):
+            resp = self.client.put(
+                "/api/skills/toggle-many", json={"names": ["a", "b"], "enabled": enabled}
+            )
+            assert resp.status_code == 200
+            return get_disabled_skills(load_config())
+
+        assert toggle(False) == {"already-off", "a", "b"}
+        assert toggle(True) == {"already-off"}
+
     def test_profiles_create_builder_fields_model_mcp_and_keep_skills(self, monkeypatch):
         """Profile-builder create: model + MCP servers + keep-skills selection
         all land in the NEW profile's config, and hub installs are spawned
@@ -3131,6 +3149,10 @@ class TestNewEndpoints:
                 d = profile_dir / "skills" / "custom" / skill
                 d.mkdir(parents=True)
                 (d / "SKILL.md").write_text(f"---\nname: {skill}\n---\n", encoding="utf-8")
+            # The real seeding leaves new skills turned off.
+            (profile_dir / "config.yaml").write_text(
+                "skills:\n  disabled: [keep-me, drop-me]\n", encoding="utf-8"
+            )
             return {"copied": ["keep-me", "drop-me"]}
 
         monkeypatch.setattr(profiles_mod, "seed_profile_skills", fake_seed)

@@ -6077,6 +6077,8 @@ def _update_via_zip(args):
         result = sync_skills(quiet=True)
         if result["copied"]:
             print(f"  + {len(result['copied'])} new: {', '.join(result['copied'])}")
+            if result.get("disabled"):
+                print("    → turned off; turn on what you need: hermes skills")
         if result.get("updated"):
             print(
                 f"  ↑ {len(result['updated'])} updated: {', '.join(result['updated'])}"
@@ -9089,6 +9091,8 @@ def _cmd_update_impl(args, gateway_mode: bool):
             result = sync_skills(quiet=True)
             if result["copied"]:
                 print(f"  + {len(result['copied'])} new: {', '.join(result['copied'])}")
+                if result.get("disabled"):
+                    print("    → turned off; turn on what you need: hermes skills")
             if result.get("updated"):
                 print(
                     f"  ↑ {len(result['updated'])} updated: {', '.join(result['updated'])}"

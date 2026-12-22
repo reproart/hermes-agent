@@ -314,6 +314,49 @@ class TestSyncSkills:
         assert "new-skill" in result["copied"]
         assert (skills_dir / "category" / "new-skill" / "SKILL.md").exists()
 
+    def test_new_skills_arrive_turned_off_and_keep_later_choices(self, tmp_path):
+        """First install turns skills off; later syncs only touch new ones.
+        A skill Hermes force-loads itself (kanban-worker) must stay on."""
+        import yaml
+
+        bundled = self._setup_bundled(tmp_path)
+        worker = bundled / "devops" / "worker"
+        worker.mkdir(parents=True)
+        (worker / "SKILL.md").write_text("---\nname: worker\nenvironments: [kanban]\n---\n")
+        skills_dir = tmp_path / "user_skills"
+        config = tmp_path / "config.yaml"
+
+        def disabled():
+            return yaml.safe_load(config.read_text())["skills"]["disabled"]
+
+        with self._patches(bundled, skills_dir, skills_dir / ".bundled_manifest"):
+            sync_skills(quiet=True)
+            assert disabled() == ["new-skill", "old-skill"]
+
+            # The user turns one on, writes a comment, and an update ships another.
+            config.write_text("# mine\nskills:\n  disabled: [new-skill]\n")
+            (bundled / "later").mkdir()
+            (bundled / "later" / "SKILL.md").write_text("# Later")
+            sync_skills(quiet=True)
+            assert disabled() == ["later", "new-skill"]
+            assert config.read_text().startswith("# mine")
+
+            # Restoring a skill the user had on keeps it on.
+            reset_bundled_skill("old-skill", restore=True)
+            assert disabled() == ["later", "new-skill"]
+
+    def test_created_config_is_not_seen_as_legacy(self, tmp_path):
+        import yaml
+
+        from hermes_cli.config import DEFAULT_CONFIG
+
+        bundled = self._setup_bundled(tmp_path)
+        skills_dir = tmp_path / "user_skills"
+        with self._patches(bundled, skills_dir, skills_dir / ".bundled_manifest"):
+            sync_skills(quiet=True)
+        created = yaml.safe_load((tmp_path / "config.yaml").read_text())
+        assert created["_config_version"] == DEFAULT_CONFIG["_config_version"]
+
     def test_fresh_install_copies_all(self, tmp_path):
         bundled = self._setup_bundled(tmp_path)
         skills_dir = tmp_path / "user_skills"

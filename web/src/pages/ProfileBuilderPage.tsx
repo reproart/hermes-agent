@@ -64,8 +64,8 @@ export default function ProfileBuilderPage() {
 
   // ── Step 3: skills ────────────────────────────────────────────────
   const [skills, setSkills] = useState<SkillInfo[] | null>(null);
-  // keepAll = true: don't send a keep list (full bundle stays active).
-  const [keepAll, setKeepAll] = useState(true);
+  // A new profile starts with its skills off; the keep list turns some on.
+  const [keepAll, setKeepAll] = useState(false);
   const [keptSkills, setKeptSkills] = useState<Set<string>>(new Set());
   const [skillFilter, setSkillFilter] = useState("");
   const skillsLoading = useRef(false);
@@ -225,7 +225,7 @@ export default function ProfileBuilderPage() {
         provider: pickedModel?.provider,
         model: pickedModel?.model,
         mcp_servers: mcpServers.length ? mcpServers : undefined,
-        keep_skills: keepAll ? undefined : Array.from(keptSkills),
+        keep_skills: keepAll ? skills?.map((s) => s.name) : Array.from(keptSkills),
         hub_skills: hubSkills.length ? hubSkills.map((s) => s.identifier) : undefined,
       });
       const pending = (res.hub_installs ?? []).filter((h) => h.pid).length;
@@ -362,7 +362,7 @@ export default function ProfileBuilderPage() {
                   checked={keepAll}
                   onCheckedChange={(v) => setKeepAll(Boolean(v))}
                 />
-                Start from the full default skill bundle (recommended)
+                Turn on the full default skill bundle
               </label>
               {!keepAll && (
                 <div className="space-y-2">

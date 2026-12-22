@@ -140,6 +140,15 @@ HERMES_AGENT_HELP_GUIDANCE = (
     "truth when they differ."
 )
 
+# The same pointer for when the user has turned that skill off: skill_view would
+# only return an error.
+HERMES_AGENT_HELP_GUIDANCE_NO_SKILL = (
+    "You run on Hermes Agent (by Nous Research). For anything about configuring, "
+    "setting up, using, extending, or troubleshooting Hermes itself, don't guess "
+    "commands: check `hermes --help` or the docs at "
+    "https://hermes-agent.nousresearch.com/docs."
+)
+
 MEMORY_GUIDANCE = (
     "You have persistent memory across sessions (memory tool), injected into every "
     "turn — keep it compact. Save durable facts: user preferences, recurring "

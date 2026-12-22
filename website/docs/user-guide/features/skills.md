@@ -19,7 +19,7 @@ See also:
 
 ## Starting with a blank slate
 
-By default every profile is seeded with the bundled skill catalog, and each `hermes update` adds any newly bundled skills. If you want a profile with **no bundled skills** — and that stays empty across updates — you have two paths:
+By default every profile is seeded with the bundled skill catalog, and each `hermes update` adds any newly bundled skills. Bundled skills arrive **turned off** (listed in `skills.disabled`); turn on the ones you need with `hermes skills` or in the desktop app. Skills you already have keep their state. If you want a profile with **no bundled skills** — and that stays empty across updates — you have two paths:
 
 **At install time** (applies to the default `~/.hermes` profile):
 

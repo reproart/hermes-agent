@@ -26,10 +26,12 @@ from __future__ import annotations
 import json
 from typing import Any, Dict, List, Optional
 
+from agent.skill_utils import get_disabled_skill_names
 from agent.prompt_builder import (
     DEFAULT_AGENT_IDENTITY,
     GOOGLE_MODEL_OPERATIONAL_GUIDANCE,
     HERMES_AGENT_HELP_GUIDANCE,
+    HERMES_AGENT_HELP_GUIDANCE_NO_SKILL,
     KANBAN_GUIDANCE,
     MEMORY_GUIDANCE,
     OPENAI_MODEL_EXECUTION_GUIDANCE,
@@ -233,7 +235,11 @@ def build_system_prompt_parts(agent: Any, system_message: Optional[str] = None) 
         stable_parts.append(DEFAULT_AGENT_IDENTITY)
 
     # Pointer to the hermes-agent skill + docs for user questions about Hermes itself.
-    stable_parts.append(HERMES_AGENT_HELP_GUIDANCE)
+    stable_parts.append(
+        HERMES_AGENT_HELP_GUIDANCE_NO_SKILL
+        if "hermes-agent" in get_disabled_skill_names(agent.platform or None)
+        else HERMES_AGENT_HELP_GUIDANCE
+    )
     stable_parts.append(build_disabled_toolsets_hint(agent))
 
     # Universal task-completion / no-fabrication guidance.  Applied to ALL

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { Switch } from '@/components/ui/switch'
 import { TextTab, TextTabMeta } from '@/components/ui/text-tab'
-import { getSkills, getToolsets, toggleSkill, toggleToolset } from '@/hermes'
+import { getSkills, getToolsets, toggleSkill, toggleSkills, toggleToolset } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { notify, notifyError } from '@/store/notifications'
@@ -20,6 +20,8 @@ import { PageSearchShell } from '../page-search-shell'
 import { asText, includesQuery, prettyName, toolNames, toolsetDisplayLabel } from '../settings/helpers'
 import { ToolsetConfigPanel } from '../settings/toolset-config-panel'
 import type { SetStatusbarItemGroup } from '../shell/statusbar-controls'
+
+import { ToggleAll } from './toggle-all'
 
 const SKILLS_MODES = ['skills', 'toolsets'] as const
 type SkillsMode = (typeof SKILLS_MODES)[number]
@@ -82,6 +84,7 @@ export function SkillsView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...p
   const [activeCategory, setActiveCategory] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [savingSkill, setSavingSkill] = useState<string | null>(null)
+  const [savingAll, setSavingAll] = useState(false)
   const [savingToolset, setSavingToolset] = useState<string | null>(null)
   const [expandedToolset, setExpandedToolset] = useState<string | null>(null)
 
@@ -167,6 +170,40 @@ export function SkillsView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...p
     }
   }
 
+  async function handleToggleAll(list: SkillInfo[], enabled: boolean, undoable = true) {
+    // Only what changes, so that undo restores the exact earlier selection.
+    const changed = list.filter(skill => skill.enabled !== enabled)
+    const names = new Set(changed.map(skill => skill.name))
+
+    setSavingAll(true)
+
+    try {
+      await toggleSkills([...names], enabled)
+      setSkills(current => current?.map(row => (names.has(row.name) ? { ...row, enabled } : row)) ?? current)
+      notify({
+        action: undoable
+          ? {
+              label: t.skills.undo,
+              onClick: () =>
+                void handleToggleAll(
+                  changed.map(skill => ({ ...skill, enabled })),
+                  !enabled,
+                  false
+                )
+            }
+          : undefined,
+        durationMs: undoable ? 10_000 : undefined,
+        kind: 'success',
+        message: t.skills.skillsChanged(names.size),
+        title: enabled ? t.skills.skillsOn : t.skills.skillsOff
+      })
+    } catch (err) {
+      notifyError(err, t.skills.failedToUpdate(t.skills.tabSkills))
+    } finally {
+      setSavingAll(false)
+    }
+  }
+
   async function handleToggleToolset(toolset: ToolsetInfo, enabled: boolean) {
     setSavingToolset(toolset.name)
 
@@ -246,12 +283,29 @@ export function SkillsView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...p
             <EmptyState description={t.skills.noSkillsDesc} title={t.skills.noSkillsTitle} />
           ) : (
             <div className="space-y-4">
+              <ToggleAll
+                disabled={savingAll}
+                label={activeCategory ? prettyName(activeCategory) : t.skills.tabSkills}
+                onToggle={(list, enabled) => void handleToggleAll(list, enabled)}
+                skills={visibleSkills}
+              >
+                <div className="text-xs text-muted-foreground">
+                  {t.skills.skillsEnabled(visibleSkills.filter(skill => skill.enabled).length, visibleSkills.length)}
+                </div>
+              </ToggleAll>
               {skillGroups.map(([category, list]) => (
                 <div className="space-y-1.5" key={category}>
                   {activeCategory === null && (
-                    <div className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                      {prettyName(category)}
-                    </div>
+                    <ToggleAll
+                      disabled={savingAll}
+                      label={prettyName(category)}
+                      onToggle={(rows, enabled) => void handleToggleAll(rows, enabled)}
+                      skills={list}
+                    >
+                      <div className="text-[0.68rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                        {prettyName(category)}
+                      </div>
+                    </ToggleAll>
                   )}
                   <div>
                     {list.map(skill => (
@@ -267,7 +321,7 @@ export function SkillsView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...p
                         </div>
                         <Switch
                           checked={skill.enabled}
-                          disabled={savingSkill === skill.name}
+                          disabled={savingAll || savingSkill === skill.name}
                           onCheckedChange={checked => void handleToggleSkill(skill, checked)}
                         />
                       </div>

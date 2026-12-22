@@ -66,13 +66,14 @@ MAX_PAGE_BYTES = 2 * 1024 * 1024
 SHORT_FEED_TEXT = 600  # a feed that gives more than this already carries the story
 
 
-def ensure_article(store: FeedStore, item: Dict[str, Any], config: Dict[str, Any], *, fetcher=fetch) -> Dict[str, Any]:
+def ensure_article(store: FeedStore, item: Dict[str, Any], config: Dict[str, Any], *, fetcher=None) -> Dict[str, Any]:
     """Give a short item (title + link only) the text of its page, once.
 
     Fetches ``item["url"]`` (same safety rules as feeds), extracts the readable text and keeps it with
     the item; a failure is remembered so a dead link is not retried on every open. Returns the item
     with ``content`` set to the best text we have. Never raises: the item is simply returned as is.
     """
+    fetcher = fetcher or fetch
     own = (item.get("content") or item.get("summary") or "").strip()
     stored = (item.get("article") or "").strip()
     if stored:

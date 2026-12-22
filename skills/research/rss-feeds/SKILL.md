@@ -31,6 +31,14 @@ is true in `config.yaml`. Settings (`timeout_seconds`, `max_items_per_feed`, `re
 
 ## How to Run
 
+When the profile has feeds, the `feeds` tool is available. Use it FIRST to answer questions about the user's
+feeds: `action=search` (by meaning and words, several topics separated by commas) finds items already stored,
+`action=read` gives one item's full text (fetching the original page once if needed), `list` shows the feeds,
+`refresh` fetches new items only when the user asks for the latest. Do not re-download feeds or search the web
+for what is stored. For "everything about X": search, read the best matches, answer with their links.
+
+Managing the list (add, import, schedule) is done with the `terminal` tool.
+
 Use the `terminal` tool. Add `--json` where offered when you need to parse the output.
 
 ```bash

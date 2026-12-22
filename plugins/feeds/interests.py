@@ -65,7 +65,7 @@ def item_text(item: Dict[str, Any]) -> str:
     return f"{item.get('title') or ''}. {summary}".strip()
 
 
-def score_items(items: Sequence[Dict[str, Any]], interests: str, *, model: Any = None) -> Optional[List[float]]:
+def score_items(items: Sequence[Dict[str, Any]], interests: str, *, model: Any = None, store: Optional[FeedStore] = None) -> Optional[List[float]]:
     """Relevance (0..1, the cosine to the closest topic) of each item, in order; None when it cannot be
     computed (no interests, or the model is not installed)."""
     topics = [line for line in clean_interests(interests).splitlines() if line]
@@ -77,17 +77,25 @@ def score_items(items: Sequence[Dict[str, Any]], interests: str, *, model: Any =
     import numpy as np
 
     topic_vectors = np.stack([model.encode(topic) for topic in topics])
+    if store is not None and all("id" in item for item in items):
+        # Cached vectors: no per-item embedding after the first time.
+        from .vectors import vectors_for
+
+        similarity = vectors_for(store, items, model) @ topic_vectors.T
+        return [max(0.0, min(1.0, float(row.max()))) for row in similarity] if len(items) else []
     scores: List[float] = []
     for item in items:
         vector = model.encode(item_text(item))
-        similarity = float((topic_vectors @ vector).max()) if vector.any() else 0.0
-        scores.append(max(0.0, min(1.0, similarity)))
+        value = float((topic_vectors @ vector).max()) if vector.any() else 0.0
+        scores.append(max(0.0, min(1.0, value)))
     return scores
 
 
-def rank_items(items: Sequence[Dict[str, Any]], interests: str, *, model: Any = None) -> Optional[List[Dict[str, Any]]]:
+def rank_items(
+    items: Sequence[Dict[str, Any]], interests: str, *, model: Any = None, store: Optional[FeedStore] = None
+) -> Optional[List[Dict[str, Any]]]:
     """Items with a ``relevance`` field, best first (ties keep the newest first); None when unavailable."""
-    scores = score_items(items, interests, model=model)
+    scores = score_items(items, interests, model=model, store=store)
     if scores is None:
         return None
     ranked = [{**item, "relevance": round(score, 4)} for item, score in zip(items, scores)]

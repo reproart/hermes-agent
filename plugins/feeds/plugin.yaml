@@ -3,3 +3,5 @@ version: 1.0.0
 description: "A list of RSS/Atom feeds: add, import OPML, scan for new items, and a cron digest. Use: hermes feeds --help"
 author: Hermes Agent
 kind: backend
+provides_tools:
+  - feeds

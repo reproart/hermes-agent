@@ -40,6 +40,8 @@ CREATE TABLE IF NOT EXISTS items (
     read INTEGER NOT NULL DEFAULT 0,
     article TEXT NOT NULL DEFAULT '',
     article_state TEXT NOT NULL DEFAULT '',
+    vec BLOB,
+    vec_tag TEXT NOT NULL DEFAULT '',
     UNIQUE(feed_id, guid)
 );
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -76,9 +78,14 @@ class FeedStore:
     def _migrate(self) -> None:
         """Add the columns an older feeds.db lacks (the list is per user; never rebuild it)."""
         have = {row[1] for row in self._conn.execute("PRAGMA table_info(items)").fetchall()}
-        for column in ("article", "article_state"):
+        for column, ddl in (
+            ("article", "TEXT NOT NULL DEFAULT ''"),
+            ("article_state", "TEXT NOT NULL DEFAULT ''"),
+            ("vec", "BLOB"),
+            ("vec_tag", "TEXT NOT NULL DEFAULT ''"),
+        ):
             if column not in have:
-                self._conn.execute(f"ALTER TABLE items ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+                self._conn.execute(f"ALTER TABLE items ADD COLUMN {column} {ddl}")
         self._conn.commit()
 
     def close(self) -> None:
@@ -216,8 +223,9 @@ class FeedStore:
                     # Already stored: take the feed's current text (it gets edited, and older versions of
                     # this program read it differently) but never touch the read/delivered state.
                     self._conn.execute(
-                        "UPDATE items SET title = ?, url = ?, author = ?, summary = ?, content = ? WHERE feed_id = ? AND guid = ?",
-                        (entry.title, entry.url, entry.author, entry.summary, entry.content, feed_id, entry.guid),
+                        "UPDATE items SET title = ?, url = ?, author = ?, summary = ?, content = ?, "
+                        "vec = CASE WHEN title != ? OR summary != ? THEN NULL ELSE vec END WHERE feed_id = ? AND guid = ?",
+                        (entry.title, entry.url, entry.author, entry.summary, entry.content, entry.title, entry.summary, feed_id, entry.guid),
                     )
             self._conn.commit()
         return new
@@ -290,6 +298,40 @@ class FeedStore:
     def get_item(self, item_id: int) -> Optional[Dict[str, Any]]:
         rows = self._item_query(["i.id = ?"], [item_id], 1, "i.id")
         return rows[0] if rows else None
+
+    # -- cached embedding vectors (so ranking and search do not re-embed every item every time) ----
+
+    def items_missing_vectors(self, tag: str, *, limit: int = 500) -> List[Dict[str, Any]]:
+        """Newest items that have no vector made by the model ``tag`` (title and summary only)."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT id, title, summary FROM items WHERE vec IS NULL OR vec_tag != ? ORDER BY published DESC, id DESC LIMIT ?",
+                (tag, int(limit)),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def set_vectors(self, pairs: Iterable[Any], tag: str) -> None:
+        """``[(item_id, float32 bytes)]``."""
+        with self._lock:
+            self._conn.executemany("UPDATE items SET vec = ?, vec_tag = ? WHERE id = ?", [(blob, tag, int(i)) for i, blob in pairs])
+            self._conn.commit()
+
+    def get_vectors(self, ids: Sequence[int], tag: str) -> Dict[int, bytes]:
+        found: Dict[int, bytes] = {}
+        ids = [int(i) for i in ids]
+        with self._lock:
+            for start in range(0, len(ids), 500):
+                chunk = ids[start : start + 500]
+                marks = ",".join("?" * len(chunk))
+                for row in self._conn.execute(
+                    f"SELECT id, vec FROM items WHERE id IN ({marks}) AND vec IS NOT NULL AND vec_tag = ?", [*chunk, tag]
+                ).fetchall():
+                    found[row["id"]] = row["vec"]
+        return found
+
+    def count_without_vectors(self, tag: str) -> int:
+        with self._lock:
+            return int(self._conn.execute("SELECT COUNT(*) FROM items WHERE vec IS NULL OR vec_tag != ?", (tag,)).fetchone()[0])
 
     def set_article(self, item_id: int, text: str, state: str) -> None:
         """Keep the page text fetched for an item (``state``: 'ok' or 'failed', so a dead link is tried once)."""

@@ -1,6 +1,7 @@
-"""RSS/Atom feed list — bundled plugin: CLI (``hermes feeds``) and a cron digest, no model tool.
+"""RSS/Atom feed list — bundled plugin: CLI (``hermes feeds``), cron digest, and a service-gated ``feeds`` tool.
 
-Capability lives behind the CLI + a skill so the model's tool schema stays unchanged.
+The tool is available only while the profile has at least one feed, so the model's tool schema is unchanged for
+everyone else.
 """
 
 from __future__ import annotations
@@ -9,6 +10,9 @@ from .cli import feeds_command, register_cli
 
 
 def register(ctx) -> None:
+    from .tool import FEEDS_SCHEMA, check_feeds, handle_feeds
+
+    ctx.register_tool(name="feeds", toolset="feeds", schema=FEEDS_SCHEMA, handler=handle_feeds, check_fn=check_feeds, emoji="📰")
     ctx.register_cli_command(
         name="feeds",
         help="RSS/Atom feeds: list, import OPML, scan, digest for cron",

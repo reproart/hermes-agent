@@ -252,7 +252,7 @@ def _run(command: str, args, store: FeedStore) -> int:
         if args.for_me:
             from . import interests as interests_mod
 
-            ranked = interests_mod.rank_items(items, interests_mod.get_interests(store))
+            ranked = interests_mod.rank_items(items, interests_mod.get_interests(store), store=store)
             if ranked is None:
                 print("No interests set, or the local model is not installed (hermes semantic install); showing newest first.", file=sys.stderr)
             else:

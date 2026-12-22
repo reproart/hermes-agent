@@ -169,7 +169,7 @@ def list_items(
         limit = max(1, min(limit, 500))
         if sort == "relevance":
             items = store.list_items(unread=unread, limit=500, feed=feed, group=group, since=since)
-            ranked = interests_mod.rank_items(items, interests_mod.get_interests(store))
+            ranked = interests_mod.rank_items(items, interests_mod.get_interests(store), store=store)
             if ranked is not None:
                 return {"items": [{**_public_item(i), "relevance": i["relevance"]} for i in ranked[:limit]], "ranked": True}
             return {"items": [_public_item(i) for i in items[:limit]], "ranked": False}

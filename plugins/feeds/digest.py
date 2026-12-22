@@ -75,7 +75,7 @@ def select_items(store, *, group: str = "", limit: int = DEFAULT_LIMIT, by_inter
 
     pending = store.pending_items(limit=MAX_CANDIDATES, group=group)
     topics = interests_mod.get_interests(store) if by_interests else ""
-    ranked = interests_mod.rank_items(pending, topics, model=model) if topics else None
+    ranked = interests_mod.rank_items(pending, topics, model=model, store=store) if topics else None
     if ranked is None:
         return pending[: max(1, limit)], store.pending_count(group), []
     kept = [item for item in ranked if item["relevance"] >= threshold]

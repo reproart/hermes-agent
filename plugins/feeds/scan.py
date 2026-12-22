@@ -112,4 +112,18 @@ def scan_feeds(
         )
         report.feeds.append(FeedReport(feed["id"], feed.get("title") or parsed.title or feed["url"], "ok", new=0 if baseline else new))
     store.prune(int(cfg["retention_days"]), int(cfg["max_items_per_feed"]))
+    _index_new_items(store)
     return report
+
+
+def _index_new_items(store: FeedStore, max_seconds: float = 20.0) -> None:
+    """Embed new items now (when the local model is installed), so search and ranking are instant later."""
+    try:
+        from .interests import _model
+        from .vectors import fill_vectors
+
+        model = _model()
+        if model is not None:
+            fill_vectors(store, model, max_seconds=max_seconds)
+    except Exception:  # noqa: BLE001 — indexing is an optimisation; a scan must not fail because of it
+        pass

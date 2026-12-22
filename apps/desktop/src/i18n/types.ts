@@ -1642,6 +1642,21 @@ export interface Translations {
     refresh: string
     stuck: string
     title: string
+    week: {
+      tab: string
+      title: string
+      previous: string
+      next: string
+      summary: (done: number, added: number) => string
+      discuss: string
+      done: string
+      quiet: string
+      quietFor: (days: number) => string
+      archived: (title: string) => string
+      undo: string
+      empty: string
+      showAll: (count: number) => string
+    }
   }
   feeds: {
     title: string

@@ -1,27 +1,30 @@
 import { useStore } from '@nanostores/react'
 import { useEffect } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
-import { DueChip } from '@/components/chat/due-chip'
 import { openCardChat } from '@/components/chat/open-card-chat'
 import { PageLoader } from '@/components/page-loader'
 import { Button } from '@/components/ui/button'
+import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useI18n } from '@/i18n'
 import { type OverviewCard } from '@/lib/direction-cards'
-import { cardOwner } from '@/lib/direction-cards'
-import { CircleIcon, MessageCircle, RefreshCw } from '@/lib/icons'
+import { RefreshCw } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { $overview, loadOverview, updateOverviewCard } from '@/store/directions-overview'
 import { $newChatProfile } from '@/store/profile'
+import { openWeekReview, refreshWeek } from '@/store/week-review'
 
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
 import { OverlayView } from '../overlays/overlay-view'
 import { NEW_CHAT_ROUTE } from '../routes'
 
+import { CardGroup } from './card-group'
+import { WeekReview } from './week-review'
+
 /**
  * "Today": everything open across all directions, by urgency: overdue, due today,
  * stuck, due this week, then what waits on the user and what agents are carrying. Cards open their chat (or start
- * it) exactly like on a direction's own start screen.
+ * it) exactly like on a direction's own start screen. "Week" (`?view=week`) is the weekly review of the same cards.
  */
 export function DirectionsView({ onClose }: { onClose: () => void }) {
   const copy = useI18n().t.directions
@@ -29,11 +32,21 @@ export function DirectionsView({ onClose }: { onClose: () => void }) {
   const { pathname } = useLocation()
   const state = useStore($overview)
 
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') === 'week' ? 'week' : 'today'
+  const refresh = () => void (view === 'week' ? refreshWeek() : loadOverview())
+
   useEffect(() => {
     void loadOverview()
   }, [])
 
-  useRefreshHotkey(() => void loadOverview())
+  useEffect(() => {
+    if (view === 'week') {
+      void openWeekReview()
+    }
+  }, [view])
+
+  useRefreshHotkey(refresh)
 
   const { agents, mine, overdue, soon, stuck, today } = state.overview
 
@@ -63,7 +76,16 @@ export function DirectionsView({ onClose }: { onClose: () => void }) {
       <div className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col gap-5 overflow-y-auto px-6 pt-[calc(var(--titlebar-height)+1rem)] pb-8">
         <div className="flex items-center justify-between">
           <h1 className="text-lg font-semibold">{copy.title}</h1>
-          <Button aria-label={copy.refresh} onClick={() => void loadOverview()} size="sm" variant="ghost">
+          <SegmentedControl
+            className="mr-2 ml-auto"
+            onChange={id => setParams(id === 'week' ? { view: 'week' } : {}, { replace: true })}
+            options={[
+              { id: 'today', label: copy.today },
+              { id: 'week', label: copy.week.tab }
+            ]}
+            value={view}
+          />
+          <Button aria-label={copy.refresh} onClick={refresh} size="sm" variant="ghost">
             <RefreshCw />
             {copy.refresh}
           </Button>
@@ -79,7 +101,9 @@ export function DirectionsView({ onClose }: { onClose: () => void }) {
 
         {state.error && state.status === 'ready' && <p className="text-xs text-destructive">{state.error}</p>}
 
-        {state.status === 'ready' && (
+        {state.status === 'ready' && view === 'week' && <WeekReview onClose={onClose} onOpen={open} />}
+
+        {state.status === 'ready' && view === 'today' && (
           <>
             <div className="flex flex-wrap gap-2">
               {state.directions.map(({ counts, slug }) => (
@@ -104,7 +128,12 @@ export function DirectionsView({ onClose }: { onClose: () => void }) {
             {nothing && <p className="py-8 text-center text-sm text-(--ui-text-secondary)">{copy.empty}</p>}
 
             {groups.map(group => (
-              <Group key={group.title} onOpen={open} {...group} />
+              <CardGroup
+                key={group.title}
+                onChange={(card, patch) => void updateOverviewCard(card, patch)}
+                onOpen={open}
+                {...group}
+              />
             ))}
           </>
         )}
@@ -130,77 +159,5 @@ function Count({ label, tone, value }: { label: string; tone: 'agent' | 'me' | '
     >
       {value}
     </span>
-  )
-}
-
-function Group({
-  cards,
-  onOpen,
-  title,
-  urgent = false
-}: {
-  cards: OverviewCard[]
-  onOpen: (card: OverviewCard) => void
-  title: string
-  urgent?: boolean
-}) {
-  const copy = useI18n().t.direction
-
-  if (!cards.length) {
-    return null
-  }
-
-  return (
-    <section className="flex flex-col gap-1">
-      <h2
-        className={cn(
-          'text-xs font-semibold tracking-wide uppercase',
-          urgent ? 'text-destructive' : 'text-(--ui-text-secondary)'
-        )}
-      >
-        {title} <span className="text-(--ui-text-tertiary)">{cards.length}</span>
-      </h2>
-      <ul className="flex flex-col">
-        {cards.map(card => (
-          <li
-            className="flex items-center gap-2 rounded-md px-1 py-1.5 hover:bg-(--chrome-action-hover)"
-            key={`${card.direction}:${card.id}`}
-          >
-            <button
-              aria-label={`${copy.markDone}: ${card.title}`}
-              className="shrink-0 text-(--ui-text-tertiary) hover:text-foreground"
-              onClick={() => void updateOverviewCard(card, { status: 'done' })}
-              title={copy.markDone}
-              type="button"
-            >
-              <CircleIcon className="size-4" />
-            </button>
-            <span className="shrink-0 rounded-sm bg-(--ui-bg-quaternary) px-1.5 py-0.5 text-[0.6875rem] text-(--ui-text-secondary)">
-              {card.direction}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-sm">{card.title}</span>
-            {card.status !== 'todo' && card.status !== 'ready' && (
-              <span className="shrink-0 text-[0.6875rem] text-(--ui-text-tertiary)">{card.status}</span>
-            )}
-            <DueChip
-              due={card.due_date ?? null}
-              onPick={due => void updateOverviewCard(card, { due_date: due ?? '' })}
-            />
-            <span className="shrink-0 text-[0.6875rem] text-(--ui-text-tertiary)">
-              {cardOwner(card) === 'agent' ? copy.agent : copy.me}
-            </span>
-            <Button
-              aria-label={card.chat_session_id ? copy.openChat : copy.startChat}
-              onClick={() => onOpen(card)}
-              size="icon-xs"
-              title={card.chat_session_id ? copy.openChat : copy.startChat}
-              variant={card.chat_session_id ? 'secondary' : 'ghost'}
-            >
-              <MessageCircle />
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </section>
   )
 }

@@ -2185,6 +2185,14 @@ def search_cards_endpoint(q: str = Query(""), limit: int = Query(20)):
     return {"results": search_cards(q, limit)}
 
 
+@router.get("/review")
+def week_review_endpoint(since: int = Query(...), until: int = Query(...)):
+    """What was finished and added on every board in [since, until), and when each open card last moved."""
+    from plugins.kanban.dashboard.week_review import week_review
+
+    return week_review(since, until)
+
+
 @router.post("/boards")
 def create_board_endpoint(payload: CreateBoardBody):
     """Create a new board. Idempotent — ``slug`` collision returns existing."""

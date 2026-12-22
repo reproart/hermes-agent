@@ -2191,7 +2191,22 @@ export const zh: Translations = {
     openDirection: '打开方向',
     refresh: '刷新',
     stuck: '卡住',
-    title: '今天与所有方向'
+    title: '今天与所有方向',
+    week: {
+      tab: '本周',
+      title: '每周回顾',
+      previous: '上一周',
+      next: '下一周',
+      summary: (done, added) => `完成 ${done}，新增 ${added}`,
+      discuss: '与智能体一起回顾',
+      done: '已完成',
+      quiet: '被遗忘',
+      quietFor: days => `${days} 天没有变化`,
+      archived: title => `已归档：${title}`,
+      undo: '撤销',
+      empty: '本周没有完成的卡片，也没有需要决定的事项。',
+      showAll: count => `显示全部 (${count})`
+    }
   },
   feeds: {
     title: 'RSS 订阅',

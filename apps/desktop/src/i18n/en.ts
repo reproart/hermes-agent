@@ -2015,7 +2015,22 @@ export const en: Translations = {
     openDirection: 'Open direction',
     refresh: 'Refresh',
     stuck: 'Stuck',
-    title: 'Today & all directions'
+    title: 'Today & all directions',
+    week: {
+      tab: 'Week',
+      title: 'Weekly review',
+      previous: 'Previous week',
+      next: 'Next week',
+      summary: (done, added) => `${done} done, ${added} added`,
+      discuss: 'Review with the agent',
+      done: 'Done',
+      quiet: 'Forgotten',
+      quietFor: days => `no change for ${days} days`,
+      archived: title => `Archived: ${title}`,
+      undo: 'Undo',
+      empty: 'Nothing was finished this week, and no open card needs a decision.',
+      showAll: count => `Show all (${count})`
+    }
   },
   feeds: {
     title: 'Feeds',

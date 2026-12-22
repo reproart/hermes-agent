@@ -356,6 +356,13 @@ export function CommandPalette() {
           },
           { icon: Layers3, id: 'nav-directions', label: t.directions.title, run: go(DIRECTIONS_ROUTE) },
           {
+            icon: Layers3,
+            id: 'nav-week',
+            keywords: ['week', 'review', 'done', 'overdue'],
+            label: t.directions.week.title,
+            run: go(`${DIRECTIONS_ROUTE}?view=week`)
+          },
+          {
             icon: FileText,
             id: 'nav-notes',
             keywords: ['notes', 'iA Writer', 'markdown'],

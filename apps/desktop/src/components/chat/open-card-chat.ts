@@ -1,14 +1,8 @@
-import type { NavigateFunction } from 'react-router-dom'
-
-import { requestComposerFocus, requestComposerInsert } from '@/app/chat/composer/focus'
-import { isNewChatRoute, NEW_CHAT_ROUTE, sessionRoute } from '@/app/routes'
+import { sessionRoute } from '@/app/routes'
 import type { DirectionCard } from '@/lib/direction-cards'
 import { beginCardChat, sessionExists, unlinkCardChat } from '@/store/direction'
-import { $newChatProfile } from '@/store/profile'
 
-// Leaving a session for the new-chat route resets the composer draft in a
-// follow-up effect; inserting before that would be wiped, so wait it out.
-const ROUTE_SETTLE_MS = 250
+import { type ChatNavigation, startChatWith } from './start-chat'
 
 /**
  * A card has exactly one chat. Already started (and still there) → open it.
@@ -20,11 +14,11 @@ const ROUTE_SETTLE_MS = 250
 export async function openCardChat(
   card: DirectionCard,
   direction: string,
-  { navigate, pathname }: { navigate: NavigateFunction; pathname: string }
+  navigation: ChatNavigation
 ) {
   if (card.chat_session_id) {
     if (await sessionExists(direction, card.chat_session_id)) {
-      navigate(sessionRoute(card.chat_session_id))
+      navigation.navigate(sessionRoute(card.chat_session_id))
 
       return
     }
@@ -34,19 +28,5 @@ export async function openCardChat(
     void unlinkCardChat(direction, card)
   }
 
-  const text = beginCardChat(direction, card)
-
-  $newChatProfile.set(direction)
-
-  const insert = () => {
-    requestComposerInsert(text, { mode: 'block' })
-    requestComposerFocus()
-  }
-
-  if (isNewChatRoute(pathname)) {
-    insert()
-  } else {
-    navigate(NEW_CHAT_ROUTE)
-    window.setTimeout(insert, ROUTE_SETTLE_MS)
-  }
+  startChatWith(beginCardChat(direction, card), direction, navigation)
 }

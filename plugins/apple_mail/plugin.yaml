@@ -1,0 +1,7 @@
+name: apple_mail
+version: 1.0.0
+description: "Reads recent mail from the Mail app on this Mac and prepares drafts for you to send. Never sends, moves or deletes."
+author: Hermes Agent
+kind: backend
+provides_tools:
+  - mail

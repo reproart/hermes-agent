@@ -1,0 +1,104 @@
+"""The one script that talks to Mail, and the call that runs it.
+
+Mail is asked through ``osascript``, which ships with macOS, so accounts and passwords stay in Mail. The request is
+passed as a JSON argument and never becomes part of the script. macOS asks the user once whether Hermes may control Mail.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from typing import Any, Dict
+
+TIMEOUT_SECONDS = 90  # a large inbox answers slowly, and the first call may wait for the permission prompt
+
+
+class MailError(ValueError):
+    """A problem the model can act on; the message is shown to it."""
+
+
+# Every property read is an Apple event, so the list first asks for ids and dates in bulk and reads the rest only for
+# the messages it returns.
+SCRIPT = r"""
+function run(argv) {
+  const ask = JSON.parse(argv[0])
+  const Mail = Application('Mail')
+  return JSON.stringify(ACTIONS[ask.action](Mail, ask))
+}
+
+const safe = (read, fallback) => { try { const v = read(); return v === undefined ? fallback : v } catch (e) { return fallback } }
+
+function view(m) {
+  return {
+    id: m.id(),
+    subject: safe(() => m.subject(), ''),
+    from: safe(() => m.sender(), ''),
+    received: safe(() => m.dateReceived().toISOString(), null),
+    unread: !safe(() => m.readStatus(), true),
+    account: safe(() => m.mailbox().account().name(), ''),
+    message_id: safe(() => m.messageId(), '')
+  }
+}
+
+function find(Mail, id) {
+  const found = Mail.inbox.messages.whose({ id: id })
+  if (found.length === 0) throw new Error('NO_MESSAGE')
+  return found[0]
+}
+
+const addresses = list => safe(() => list.address(), [])
+
+const ACTIONS = {
+  list(Mail, ask) {
+    const tests = [{ dateReceived: { _greaterThan: new Date(ask.since) } }]
+    if (ask.unread_only) tests.push({ readStatus: false })
+    if (ask.query) tests.push({ _or: [{ subject: { _contains: ask.query } }, { sender: { _contains: ask.query } }] })
+    const found = Mail.inbox.messages.whose(tests.length > 1 ? { _and: tests } : tests[0])
+    const ids = found.id()
+    const dates = found.dateReceived()
+    const newest = ids.map((id, i) => ({ id, i, at: dates[i] ? dates[i].getTime() : 0 })).sort((a, b) => b.at - a.at)
+    return { total: ids.length, messages: newest.slice(0, ask.limit).map(entry => view(find(Mail, entry.id))) }
+  },
+
+  read(Mail, ask) {
+    const m = find(Mail, ask.id)
+    return Object.assign(view(m), {
+      to: addresses(m.toRecipients),
+      cc: addresses(m.ccRecipients),
+      attachments: safe(() => m.mailAttachments.name(), []),
+      body: safe(() => m.content(), '') || ''
+    })
+  },
+
+  draft(Mail, ask) {
+    const draft = Mail.OutgoingMessage({ subject: ask.subject, content: ask.body, visible: true })
+    Mail.outgoingMessages.push(draft)
+    ask.to.forEach(address => draft.toRecipients.push(Mail.ToRecipient({ address })))
+    ask.cc.forEach(address => draft.ccRecipients.push(Mail.CcRecipient({ address })))
+    draft.save()
+    return { subject: draft.subject(), to: addresses(draft.toRecipients), cc: addresses(draft.ccRecipients) }
+  }
+}
+"""
+
+# What osascript says, and what to tell the model. The numbers are Apple event errors, the same in every language.
+FAILURES = (
+    ("NO_MESSAGE", "There is no message with this id in the inbox. Find it again with action=list."),
+    ("-1743", "macOS does not let Hermes control Mail. Ask the user to allow it: System Settings → Privacy & Security → Automation → Hermes → Mail."),
+    ("-1712", "Mail did not answer in time. Try fewer days."),
+    ("-600", "The Mail app could not be started."),
+)
+
+
+def ask_mail(action: str, **request: Any) -> Dict[str, Any]:
+    command = ["/usr/bin/osascript", "-l", "JavaScript", "-e", SCRIPT, json.dumps({"action": action, **request})]
+    try:
+        done = subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", timeout=TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired:
+        raise MailError(
+            "Mail did not answer in time. Either macOS is waiting for the user to allow Hermes to control Mail, or the inbox is large: try fewer days."
+        ) from None
+    if done.returncode != 0:
+        error = done.stderr.strip()
+        raise MailError(next((text for mark, text in FAILURES if mark in error), f"Mail refused: {error[-300:]}"))
+    return json.loads(done.stdout)

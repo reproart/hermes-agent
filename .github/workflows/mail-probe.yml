@@ -1,0 +1,23 @@
+name: Mail probe
+on:
+  push:
+    branches: [claude/zealous-cray-vcdfv5]
+    paths: ['.github/probe/**', '.github/workflows/mail-probe.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - name: Allow controlling Mail
+        run: |
+          clients="/bin/bash /usr/bin/osascript $(ps -axo comm= | grep -iE '^/.*(runner|provisioner|agent)' | grep -v ' ' | sort -u)"
+          for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
+            for c in $clients; do sudo sqlite3 "$db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier_type, indirect_object_identifier) VALUES ('kTCCServiceAppleEvents', '$c', 1, 2, 4, 1, 0, 'com.apple.mail');"; done
+          done
+          sudo pkill -9 tccd || true
+      - run: bash .github/probe/mail.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with: { name: screen, path: '${{ runner.temp }}/s.png' }

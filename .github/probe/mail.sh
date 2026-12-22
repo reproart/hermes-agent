@@ -6,7 +6,15 @@ java -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap -Dgreenmail.verbose
 sleep 8; python3 .github/probe/server.py send; tail -3 $T/g.log
 try() { echo "== $1"; n=$1; shift; perl -e 'alarm 45; exec @ARGV' "$@" 2>&1 | head -c 2500; echo " [rc ${PIPESTATUS[0]}] $SECONDS s"; screencapture -x "$T/$n.png"; }
 j() { try "$1" osascript -l JavaScript -e "$2"; }
-j account 'const M=Application("Mail"); M.launch(); delay(5); const a=M.ImapAccount({name:"Test",userName:"test",password:"secret",serverName:"127.0.0.1",port:3143,usesSsl:false,authentication:"password",emailAddresses:["test@example.com"],fullName:"Test"}); M.imapAccounts.push(a); delay(3); for (let i=0;i<14 && M.inbox.messages.length<3;i++) { M.checkForNewMail(); delay(2) } JSON.stringify({n:M.inbox.messages.length, s:M.inbox.messages.subject(), boxes:M.imapAccounts[0].mailboxes.name()})'
+N='M.imapAccounts[0]'
+j account 'const M=Application("Mail"); M.launch(); delay(4); const a=M.ImapAccount({name:"Test",userName:"test",password:"secret",serverName:"127.0.0.1",emailAddresses:["test@example.com"],fullName:"Test"}); M.imapAccounts.push(a); delay(1); JSON.stringify(M.imapAccounts[0].properties())'
+for kv in 'port=3143' 'usesSsl=false' 'authentication="password"' 'password="secret"' 'enabled=true'; do j "set-${kv%%=*}" "const M=Application('Mail'); $N.$kv; JSON.stringify(1)"; done
+j props "const M=Application('Mail'); JSON.stringify($N.properties())"
+W='for (let i=0;i<10 && M.inbox.messages.length<3;i++) { M.checkForNewMail(); delay(2) } JSON.stringify({n:M.inbox.messages.length, boxes:M.imapAccounts[0].mailboxes.name()})'
+j wait1 "const M=Application('Mail'); $W"
+osascript -e 'quit app "Mail"'; sleep 3
+j wait2 "const M=Application('Mail'); M.activate(); delay(6); $W"
+grep -c "Handling new client connection imap" $T/g.log; lsof -nP -iTCP -a -c Mail | head
 P() { PYTHONPATH=. python3 -c "from plugins.apple_mail.script import ask_mail
 import json
 r=$1

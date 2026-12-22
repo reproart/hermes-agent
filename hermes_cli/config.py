@@ -2032,6 +2032,16 @@ DEFAULT_CONFIG = {
         "sessions": True,
     },
 
+    # RSS/Atom feed list (`hermes feeds ...`, plugins/feeds). Feeds on private/loopback
+    # addresses are refused unless allow_private_hosts is true (e.g. a self-hosted feed).
+    "feeds": {
+        "timeout_seconds": 15,
+        "allow_private_hosts": False,
+        "max_items_per_feed": 200,
+        "retention_days": 90,
+        "workers": 8,
+    },
+
     # Curator — background skill maintenance.
     #
     # Periodically reviews AGENT-CREATED skills (never bundled or

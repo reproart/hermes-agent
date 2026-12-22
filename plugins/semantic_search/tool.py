@@ -9,9 +9,9 @@ from typing import Optional
 
 from tools.registry import tool_error, tool_result
 
-from . import hybrid
+from . import hybrid, links
 from .index import MAX_FILES, Index
-from .model import get_model, is_installed
+from .model import PotionModel, get_model, is_installed
 
 logger = logging.getLogger(__name__)
 
@@ -24,16 +24,20 @@ SEMANTIC_SEARCH_SCHEMA = {
         "matching sections with file paths (open one with read_file). Searches the working directory when "
         "it is a notes folder, otherwise the user's configured notes library (if none is configured and the "
         "working directory is not a notes folder, pass `path`). `path` picks a folder; \"library\" means all "
-        "configured notes folders. Use search_files for exact strings."
+        "configured notes folders. Use search_files for exact strings.\n"
+        "Pass `note` instead of `query` to walk the notes graph: it returns the notes this one links to, the "
+        "notes linking to it, and notes similar in meaning; call it again on any of them to go further. Notes "
+        "link to each other as [[file name]] or [[title]]; add such links when you write or update notes."
     ),
     "parameters": {
         "type": "object",
         "properties": {
             "query": {"type": "string", "description": "What to look for, as a question or phrase."},
+            "note": {"type": "string", "description": "A note (path, file name or title): return its connections."},
             "path": {"type": "string", "description": "Folder to search, or \"library\" (default: automatic)."},
             "limit": {"type": "integer", "description": "Max results (default 6, max 20)."},
         },
-        "required": ["query"],
+        "required": [],
     },
 }
 
@@ -197,15 +201,47 @@ def search_folders(folders: list[Path], query: str, limit: int = hybrid.DEFAULT_
     return out
 
 
+def _graph_folders(note: str, path: Optional[str]) -> list[Path]:
+    """Folders whose graph may hold *note*. A chat working in a subfolder still sees the whole library
+    around it: links do not stop at a subfolder."""
+    library = configured_folders()
+    named = Path(note).expanduser()
+    if named.is_absolute():
+        around = [folder for folder in library if _inside(named, folder)]
+        return around[:1] or [named.parent]
+    if (path or "").strip():
+        return target_folders(path)
+    cwd = default_folder()
+    around = [folder for folder in library if _inside(cwd, folder)]
+    # A name unknown there may belong to another folder of the library.
+    return [*around, *(folder for folder in library if folder not in around)] or target_folders(None)
+
+
+def related_notes(note: str, folders: list[Path], model: Optional[PotionModel] = None) -> dict:
+    """What *note* is connected to. Raises FileNotFoundError when none of the folders has it."""
+    for folder in folders:
+        if not folder.is_dir():
+            continue
+        graph = links.Graph.load(folder)
+        rel = links.find_note(folder, graph, note)
+        if rel:
+            return links.related(folder, rel, graph, model)
+    raise FileNotFoundError(f"Note not found: {note}. Use `query` to find it first.")
+
+
 def handle_semantic_search(args: dict, **_kw) -> str:
     query = str((args or {}).get("query") or "").strip()
-    if not query:
-        return tool_error("query is required")
+    note = str((args or {}).get("note") or "").strip()
+    if not query and not note:
+        return tool_error("query or note is required")
     try:
         limit = int((args or {}).get("limit") or hybrid.DEFAULT_TOP_K)
     except (TypeError, ValueError):
         limit = hybrid.DEFAULT_TOP_K
     try:
+        if note:
+            path = (args or {}).get("path")
+            return tool_result(related_notes(note, _graph_folders(note, path), get_model()))
         out = search_folders(target_folders((args or {}).get("path")), query, limit)
         # `score` only orders the hits (it is 1.0 for the first one whatever the query); a model
         # reading it as relevance misreports weak matches as strong. `relevance` is the real signal.

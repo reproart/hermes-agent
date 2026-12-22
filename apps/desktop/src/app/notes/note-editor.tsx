@@ -24,6 +24,7 @@ import { notifyError } from '@/store/notifications'
 
 import { NoteAiPanel, type NoteAiReview } from './note-ai-panel'
 import { NoteBlocksPreview } from './note-blocks-preview'
+import { NoteLinkSuggestions, useLinkSuggestions } from './note-link-suggestions'
 import { useScrollSync } from './note-scroll-sync'
 
 const SYNC_KEY = 'hermes:notes:sync-scroll'
@@ -59,10 +60,13 @@ type Command = { command?: string; instruction?: string; label: string }
  */
 export function NoteEditor({
   file,
+  notes = [],
   onClose,
   onSaved
 }: {
   file: HermesNoteFile
+  /** Offered while a [[link]] is being typed. */
+  notes?: HermesNoteFile[]
   onClose: () => void
   onSaved: () => void
 }) {
@@ -102,6 +106,8 @@ export function NoteEditor({
       abortRef.current?.abort()
     }
   }, [file.path])
+
+  const suggestions = useLinkSuggestions({ editorRef, file, insert: applyEdit, notes })
 
   const { onEditorScroll, onPreviewScroll } = useScrollSync({
     editorRef,
@@ -454,10 +460,17 @@ export function NoteEditor({
         </div>
       )}
 
+      {!review && <NoteLinkSuggestions state={suggestions} />}
+
       <div className={cn('grid min-h-0 flex-1', paneOpen ? 'grid-cols-2' : 'grid-cols-1')}>
         <textarea
           className="min-h-0 w-full resize-none border-0 bg-transparent px-4 py-3 font-mono text-sm leading-relaxed text-foreground outline-none"
-          onChange={event => setText(event.target.value)}
+          onChange={event => {
+            setText(event.target.value)
+            suggestions.update(event.target)
+          }}
+          onClick={event => suggestions.update(event.currentTarget)}
+          onKeyDown={suggestions.onKeyDown}
           onScroll={onEditorScroll}
           readOnly={Boolean(review) || !loaded}
           ref={editorRef}

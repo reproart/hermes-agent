@@ -2418,6 +2418,20 @@ export const zh: Translations = {
   },
 
   directionNotes: {
+    links: {
+      linksTo: '链接到',
+      linkedFrom: '被链接自',
+      similar: '相似笔记',
+      missing: '尚不存在的笔记',
+      link: '链接',
+      linkTitle: '在文末添加指向该笔记的链接',
+      linkFailed: '无法添加链接',
+      create: '创建',
+      createFailed: '无法创建笔记',
+      back: '返回上一篇笔记',
+      suggestions: '可链接的笔记',
+      suggestionsHint: '↑↓ 选择 · Enter 插入 · Esc 关闭'
+    },
     editor: {
       accept: '接受',
       aiMenu: '用 AI 编辑',

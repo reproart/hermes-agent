@@ -1858,6 +1858,20 @@ export interface Translations {
     askPrompt: string
   }
   directionNotes: {
+    links: {
+      linksTo: string
+      linkedFrom: string
+      similar: string
+      missing: string
+      link: string
+      linkTitle: string
+      linkFailed: string
+      create: string
+      createFailed: string
+      back: string
+      suggestions: string
+      suggestionsHint: string
+    }
     editor: {
       accept: string
       aiMenu: string

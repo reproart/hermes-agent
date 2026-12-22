@@ -2663,6 +2663,20 @@ export const ru: Translations = {
   },
 
   directionNotes: {
+    links: {
+      linksTo: 'Ссылается на',
+      linkedFrom: 'Сюда ссылаются',
+      similar: 'Похожие заметки',
+      missing: 'Таких заметок ещё нет',
+      link: 'Связать',
+      linkTitle: 'Добавить ссылку на эту заметку в конец текста',
+      linkFailed: 'Не удалось добавить ссылку',
+      create: 'Создать',
+      createFailed: 'Не удалось создать заметку',
+      back: 'К предыдущей заметке',
+      suggestions: 'На какую заметку сослаться',
+      suggestionsHint: '↑↓ — выбор · Enter — вставить · Esc — закрыть'
+    },
     editor: {
       accept: 'Принять',
       aiMenu: 'Правка с ИИ',

@@ -13,14 +13,14 @@ import type {
   CronJobCreatePayload,
   CronJobUpdates,
   CustomProvider,
-  MemoryState,
-  LocalApiState,
   ElevenLabsVoicesResponse,
   EnvVarInfo,
   HermesConfig,
   HermesConfigRecord,
+  LocalApiState,
   LogsResponse,
   MemoryProviderConfig,
+  MemoryState,
   MessagingPlatformsResponse,
   MessagingPlatformTestResponse,
   MessagingPlatformUpdate,
@@ -37,6 +37,7 @@ import type {
   ProfileSetupCommand,
   ProfileSoul,
   ProfilesResponse,
+  RelatedNotes,
   SemanticSearchResponse,
   SemanticStatus,
   SessionInfo,
@@ -71,16 +72,16 @@ export type {
   CronJobSchedule,
   CronJobUpdates,
   CustomProvider,
-  MemoryState,
-  LocalApiState,
   ElevenLabsVoice,
   ElevenLabsVoicesResponse,
   EnvVarInfo,
   GatewayReadyPayload,
   HermesConfig,
   HermesConfigRecord,
+  LocalApiState,
   LogsResponse,
   MemoryProviderConfig,
+  MemoryState,
   MessagingEnvVarInfo,
   MessagingHomeChannel,
   MessagingPlatformInfo,
@@ -476,6 +477,18 @@ export function searchNotesByMeaning(path: string, query: string, limit = 20): P
     method: 'POST',
     body: { limit, path, query },
     // The first search of a folder builds its index.
+    timeoutMs: 120_000
+  })
+}
+
+/** What a note links to, what links to it, and (with the model installed) similar notes. */
+export function getRelatedNotes(path: string, note: string): Promise<RelatedNotes> {
+  return window.hermesDesktop.api<RelatedNotes>({
+    ...profileScoped(),
+    path: '/api/semantic-search/related',
+    method: 'POST',
+    body: { note, path },
+    // The first call reads the folder and may build its index.
     timeoutMs: 120_000
   })
 }

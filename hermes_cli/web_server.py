@@ -4578,6 +4578,34 @@ def semantic_search_run(body: SemanticSearchBody, profile: Optional[str] = None)
             raise HTTPException(status_code=500, detail="Internal server error")
 
 
+class RelatedNotesBody(BaseModel):
+    path: str
+    note: str
+    profile: Optional[str] = None
+
+
+@app.post("/api/semantic-search/related")
+def related_notes_run(body: RelatedNotesBody, profile: Optional[str] = None):
+    """Links to and from a note, plus similar notes when the model is installed (``similar`` is null
+    without it: links need no model)."""
+    from plugins.semantic_search import model as sem_model
+    from plugins.semantic_search.tool import related_notes
+
+    with _profile_scope(body.profile or profile):
+        try:
+            model = sem_model.get_model() if sem_model.is_installed() else None
+        except Exception:
+            _log.warning("related notes: the model did not load, returning links only", exc_info=True)
+            model = None
+        try:
+            return related_notes(body.note, [Path(body.path).expanduser()], model)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except Exception:
+            _log.exception("POST /api/semantic-search/related failed")
+            raise HTTPException(status_code=500, detail="Internal server error")
+
+
 class NoteAiBody(BaseModel):
     text: str
     command: Optional[str] = None

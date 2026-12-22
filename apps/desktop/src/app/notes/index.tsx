@@ -11,6 +11,7 @@ import { noteCardDraft } from '@/lib/card-drafts'
 import { directionBoardSlug } from '@/lib/direction-cards'
 import { FileText } from '@/lib/icons'
 import { localeDateFormat } from '@/lib/locale-format'
+import { linkNotes, noteLinkAt } from '@/lib/note-links'
 import { filterNotes, parseNotesQuery, tagCounts } from '@/lib/notes-filter'
 import { cn } from '@/lib/utils'
 import {
@@ -32,6 +33,7 @@ import { PageSearchShell } from '../page-search-shell'
 import type { SetStatusbarItemGroup } from '../shell/statusbar-controls'
 
 import { NoteEditor } from './note-editor'
+import { NoteLinksPanel, useRelatedNotes } from './note-links-panel'
 import { SemanticResultList, SemanticSetup, useSemanticResults } from './semantic-results'
 import { NotesTagFilter } from './tag-filter'
 
@@ -59,6 +61,8 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
   const [editing, setEditing] = useState(false)
   const semanticStatus = useStore($semanticStatus)
   const [selected, setSelected] = useState<HermesNoteFile | null>(null)
+  // Notes walked through by links, oldest first; picking one from a list starts over.
+  const [trail, setTrail] = useState<HermesNoteFile[]>([])
   const profile = normalizeProfileKey(newChatProfile ?? gatewayProfile)
   const dir = dirs[directionBoardSlug(profile)] ?? null
 
@@ -102,17 +106,45 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
     })
   }, [chipTags, parsed.tags, semanticState.results, state.notes])
 
-  const openResult = (result: { file: string; path: string }) =>
-    setSelected(
-      state.notes.find(file => file.path === result.path) ?? {
-        folder: '',
-        mtimeMs: 0,
-        name: result.file,
-        path: result.path,
-        size: 0,
-        tags: []
-      }
-    )
+  const noteFile = (result: { file: string; path: string }): HermesNoteFile =>
+    state.notes.find(file => file.path === result.path) ?? {
+      folder: '',
+      mtimeMs: 0,
+      name: result.file,
+      path: result.path,
+      size: 0,
+      tags: []
+    }
+
+  const open = (file: HermesNoteFile | null) => {
+    setTrail([])
+    setSelected(file)
+  }
+
+  const openResult = (result: { file: string; path: string }) => open(noteFile(result))
+
+  const follow = (result: { file: string; path: string }) => {
+    if (selected) {
+      setTrail([...trail, selected])
+    }
+
+    setSelected(noteFile(result))
+  }
+
+  const back = () => {
+    setSelected(trail.at(-1) ?? null)
+    setTrail(trail.slice(0, -1))
+  }
+
+  const createLinked = async (name: string) => {
+    if (dir) {
+      const created = await window.hermesDesktop.notes.create(dir, name, `# ${name}\n`)
+
+      await loadNotes(profile)
+      follow({ file: created.name, path: created.path })
+      setEditing(true)
+    }
+  }
 
   // A note picked on the search page.
   const noteToOpen = useStore($noteToOpen)
@@ -249,7 +281,7 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
                 <FileText className="size-4 shrink-0 text-(--ui-text-tertiary)" />
                 <button
                   className="min-w-0 flex-1 truncate text-left text-sm"
-                  onClick={() => setSelected(file)}
+                  onClick={() => open(file)}
                   title={file.path}
                   type="button"
                 >
@@ -291,11 +323,24 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
             <NoteEditor
               file={selected}
               key={selected.path}
+              notes={state.notes}
               onClose={() => setEditing(false)}
               onSaved={() => void loadNotes(profile)}
             />
           ) : (
-            <NotePreview act={act} file={selected} onClose={() => setSelected(null)} onEdit={() => setEditing(true)} profile={profile} />
+            <NotePreview
+              act={act}
+              dir={dir}
+              file={selected}
+              key={selected.path}
+              notes={state.notes}
+              onBack={trail.length > 0 ? back : undefined}
+              onClose={() => open(null)}
+              onCreate={createLinked}
+              onEdit={() => setEditing(true)}
+              onFollow={follow}
+              profile={profile}
+            />
           ))}
       </div>
     </PageSearchShell>
@@ -309,25 +354,36 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
  */
 function NotePreview({
   act,
+  dir,
   file,
+  notes,
+  onBack,
   onClose,
+  onCreate,
   onEdit,
+  onFollow,
   profile
 }: {
   act: (run: () => Promise<{ error?: string; ok: boolean }>) => void
+  dir: null | string
   file: HermesNoteFile
+  notes: HermesNoteFile[]
+  onBack?: () => void
   onClose: () => void
+  onCreate: (name: string) => Promise<void>
   onEdit: () => void
+  onFollow: (note: { file: string; path: string }) => void
   profile: string
 }) {
   const copy = useI18n().t.directionNotes
   const cardCopy = useI18n().t.direction
   const [state, setState] = useState<{ error?: string; text?: string; truncated?: boolean }>({})
+  const [version, setVersion] = useState(0)
+  const related = useRelatedNotes(dir, file.path, version)
 
   useEffect(() => {
     let live = true
 
-    setState({})
     window.hermesDesktop.readFileText(file.path).then(
       result => live && setState({ text: result.text, truncated: result.truncated }),
       (err: unknown) => live && setState({ error: err instanceof Error ? err.message : String(err) })
@@ -336,7 +392,23 @@ function NotePreview({
     return () => {
       live = false
     }
-  }, [file.path])
+  }, [file.path, version])
+
+  const onTextClick = (event: React.MouseEvent) => {
+    const name = noteLinkAt(event.target)
+
+    if (name === null) {
+      return
+    }
+
+    event.preventDefault()
+
+    const target = related?.links_to.find(note => note.link === name)
+
+    if (target) {
+      onFollow(target)
+    }
+  }
 
   useEffect(() => {
     // An open dialog above takes Escape for itself (and marks it handled).
@@ -350,6 +422,11 @@ function NotePreview({
   return (
     <aside className="flex min-h-0 min-w-0 flex-col border-l border-(--ui-stroke-tertiary)">
       <header className="flex shrink-0 items-center gap-2 px-4 py-2">
+        {onBack && (
+          <Button aria-label={copy.links.back} onClick={onBack} size="icon-xs" title={copy.links.back} variant="ghost">
+            <Codicon name="arrow-left" size="0.875rem" />
+          </Button>
+        )}
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-sm font-semibold">{file.name}</h2>
           {file.folder && <p className="truncate text-[0.6875rem] text-(--ui-text-tertiary)">{file.folder}</p>}
@@ -403,8 +480,25 @@ function NotePreview({
         {!state.error && state.text === undefined && (
           <p className="text-sm text-(--ui-text-tertiary)">{copy.previewLoading}</p>
         )}
-        {state.text !== undefined && <CompactMarkdown className="text-sm text-foreground" text={state.text} />}
+        {state.text !== undefined && (
+          <div className="[&_a[href^='#no-note:']]:text-(--ui-text-tertiary)" onClick={onTextClick}>
+            <CompactMarkdown
+              className="text-sm text-foreground"
+              text={linkNotes(state.text, related?.links_to.map(note => note.link) ?? [])}
+            />
+          </div>
+        )}
         {state.truncated && <p className="pt-3 text-xs text-(--ui-text-tertiary)">{copy.previewTruncated}</p>}
+        {state.text !== undefined && related && (
+          <NoteLinksPanel
+            file={file}
+            notes={notes}
+            onCreate={onCreate}
+            onLinked={() => setVersion(current => current + 1)}
+            onOpen={onFollow}
+            related={related}
+          />
+        )}
       </div>
     </aside>
   )

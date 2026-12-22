@@ -139,3 +139,14 @@ def test_library_endpoint_adds_and_removes_folders_idempotently(client):
 def test_library_endpoint_validates_input(client):
     assert client.post("/api/semantic-search/library", json={"path": "  ", "action": "add"}).status_code == 400
     assert client.post("/api/semantic-search/library", json={"path": "/x", "action": "drop"}).status_code == 400
+
+
+def test_related_notes_work_without_the_model(client, model_dir, tmp_path):
+    (tmp_path / "a.md").write_text("[[b]] [[later]]", encoding="utf-8")
+    (tmp_path / "b.md").write_text("text", encoding="utf-8")
+    url = "/api/semantic-search/related"
+
+    body = client.post(url, json={"path": str(tmp_path), "note": str(tmp_path / "a.md")}).json()
+    assert [item["file"] for item in body["links_to"]] == ["b.md"]
+    assert body["missing"] == ["later"] and body["similar"] is None
+    assert client.post(url, json={"path": str(tmp_path), "note": str(tmp_path / "c.md")}).status_code == 404

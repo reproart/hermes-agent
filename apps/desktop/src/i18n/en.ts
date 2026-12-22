@@ -2247,6 +2247,20 @@ export const en: Translations = {
   },
 
   directionNotes: {
+    links: {
+      linksTo: 'Links to',
+      linkedFrom: 'Linked from',
+      similar: 'Similar notes',
+      missing: 'Notes that do not exist yet',
+      link: 'Link',
+      linkTitle: 'Add a link to this note at the end of the text',
+      linkFailed: 'Could not add the link',
+      create: 'Create',
+      createFailed: 'Could not create the note',
+      back: 'Back to the previous note',
+      suggestions: 'Notes to link to',
+      suggestionsHint: '↑↓ choose · Enter insert · Esc close'
+    },
     editor: {
       accept: 'Accept',
       aiMenu: 'Edit with AI',

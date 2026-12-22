@@ -175,6 +175,25 @@ export interface SemanticSearchResponse {
   results: SemanticResult[]
 }
 
+export interface RelatedNote {
+  file: string
+  path: string
+  title: string
+}
+
+/** Everything one step away from a note. */
+export interface RelatedNotes {
+  /** `link` is how the text names the note. */
+  links_to: (RelatedNote & { link: string })[]
+  /** `text` is the line with the link. */
+  linked_from: (RelatedNote & { text: string })[]
+  /** Names in [[links]] that no note has yet. */
+  missing: string[]
+  note: RelatedNote
+  /** null: the model that compares meaning is not installed. */
+  similar: null | RelatedNote[]
+}
+
 /** A named OpenAI-compatible endpoint from `custom_providers` (the key itself is never sent to the UI). */
 export interface CustomProvider {
   api_mode: string

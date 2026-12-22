@@ -22,8 +22,10 @@ import {
   $currentProvider,
   $currentReasoningEffort,
   $messages,
-  $sessions,
   $yoloActive,
+  findStoredSession,
+  forgetStoredSession,
+  sessionMatchesStoredId,
   sessionPinId,
   setActiveSessionId,
   setAwaitingResponse,
@@ -45,7 +47,6 @@ import {
   setSelectedStoredSessionId,
   setSessions,
   setSessionStartedAt,
-  setSessionsTotal,
   setTurnStartedAt,
   setYoloActive,
   workspaceCwdForNewSession
@@ -219,9 +220,10 @@ function patchSessionWorkspace(sessionId: string, cwd: string | undefined) {
   setSessions(prev => prev.map(session => (session.id === sessionId ? { ...session, cwd } : session)))
 }
 
-function sessionMatchesStoredId(session: SessionInfo, storedSessionId: string): boolean {
-  return session.id === storedSessionId || session._lineage_root_id === storedSessionId
-}
+// The backend's answer for a chat that is not in its database, over REST (404)
+// and over the gateway (4007) alike.
+const isSessionGone = (err: unknown): boolean =>
+  /session not found/i.test(err instanceof Error ? err.message : String(err))
 
 function upsertResolvedSession(session: SessionInfo, storedSessionId: string) {
   const lineage = session._lineage_root_id ?? session.id
@@ -239,7 +241,7 @@ function upsertResolvedSession(session: SessionInfo, storedSessionId: string) {
 }
 
 async function resolveStoredSession(storedSessionId: string): Promise<SessionInfo | undefined> {
-  const cached = $sessions.get().find(session => sessionMatchesStoredId(session, storedSessionId))
+  const cached = findStoredSession(storedSessionId)
 
   if (cached) {
     return cached
@@ -626,7 +628,7 @@ export function useSessionActions({
       const cachedState = cachedRuntimeId && sessionStateByRuntimeIdRef.current.get(cachedRuntimeId)
 
       if (cachedRuntimeId && cachedState) {
-        const stored = $sessions.get().find(session => session.id === storedSessionId)
+        const stored = findStoredSession(storedSessionId)
 
         const cachedViewState =
           !cachedState.model && stored?.model != null
@@ -688,7 +690,7 @@ export function useSessionActions({
       setSelectedStoredSessionId(storedSessionId)
       selectedStoredSessionIdRef.current = storedSessionId
       setSessionStartedAt(Date.now())
-      const stored = $sessions.get().find(session => sessionMatchesStoredId(session, storedSessionId))
+      const stored = findStoredSession(storedSessionId)
       applyStoredSessionPreviewRuntimeInfo(stored)
 
       if (stored) {
@@ -719,6 +721,7 @@ export function useSessionActions({
           ...(watchWindow ? { lazy: true } : {}),
           ...(sessionProfile ? { profile: sessionProfile } : {})
         })
+
         // The rejection is consumed by the `await` below; this guard only
         // keeps it from surfacing as unhandled while the prefetch settles.
         resumePromise.catch(() => undefined)
@@ -790,6 +793,17 @@ export function useSessionActions({
           return
         }
 
+        // The chat was deleted elsewhere and the sidebar still had its row.
+        // Retrying cannot help, so drop the row instead. Only for a chat whose
+        // owner profile was known: otherwise we may have asked the wrong one.
+        if (sessionProfile && !isWatchWindow() && $messages.get().length === 0 && isSessionGone(err)) {
+          forgetStoredSession(storedSessionId)
+          startFreshSessionDraft(true)
+          notify({ kind: 'info', message: copy.sessionGone })
+
+          return
+        }
+
         // The gateway resume RPC failed. Try the REST transcript as a fallback
         // so the window at least shows history. CRITICAL: this fallback must be
         // wrapped in its own try — if it ALSO throws (wedged/unreachable backend,
@@ -842,6 +856,7 @@ export function useSessionActions({
       runtimeIdByStoredSessionIdRef,
       selectedStoredSessionIdRef,
       sessionStateByRuntimeIdRef,
+      startFreshSessionDraft,
       syncSessionStateToView,
       updateSessionState
     ]
@@ -971,7 +986,7 @@ export function useSessionActions({
     async (storedSessionId: string) => {
       clearNotifications()
 
-      const removed = $sessions.get().find(session => sessionMatchesStoredId(session, storedSessionId))
+      const removed = findStoredSession(storedSessionId)
       const wasSelected = selectedStoredSessionId === storedSessionId
       const closingRuntimeId = wasSelected ? activeSessionId : null
       const previousMessages = $messages.get()
@@ -980,10 +995,7 @@ export function useSessionActions({
       // live tip after compression. Drop both so the pin can't linger.
       const removedPinId = removed ? sessionPinId(removed) : storedSessionId
 
-      setSessions(prev => prev.filter(session => !sessionMatchesStoredId(session, storedSessionId)))
-      // Keep $sessionsTotal in sync so the sidebar's "Load N more" footer
-      // doesn't keep claiming the removed row is still on the server.
-      setSessionsTotal(prev => Math.max(0, prev - 1))
+      const restoreRow = forgetStoredSession(storedSessionId)
       $pinnedSessionIds.set(previousPinned.filter(id => id !== storedSessionId && id !== removedPinId))
 
       // Tear down before awaiting so the route effect can't resume the
@@ -998,24 +1010,22 @@ export function useSessionActions({
         }
 
         await deleteSession(storedSessionId, removed?.profile)
+        // A refresh that raced the delete may have put the row back.
+        forgetStoredSession(storedSessionId)
         clearQueuedPrompts(storedSessionId)
 
         if (closingRuntimeId) {
           clearQueuedPrompts(closingRuntimeId)
         }
       } catch (err) {
-        if (removed) {
-          setSessions(prev => [removed, ...prev])
-          setSessionsTotal(prev => prev + 1)
-        }
-
+        restoreRow()
         $pinnedSessionIds.set(previousPinned)
 
         if (wasSelected) {
           setFreshDraftReady(false)
           setSelectedStoredSessionId(storedSessionId)
           selectedStoredSessionIdRef.current = storedSessionId
-          const stored = $sessions.get().find(session => sessionMatchesStoredId(session, storedSessionId))
+          const stored = findStoredSession(storedSessionId)
 
           if (stored) {
             setCurrentUsage(current => ({
@@ -1054,7 +1064,7 @@ export function useSessionActions({
     async (storedSessionId: string) => {
       clearNotifications()
 
-      const archived = $sessions.get().find(session => sessionMatchesStoredId(session, storedSessionId))
+      const archived = findStoredSession(storedSessionId)
       const wasSelected = selectedStoredSessionId === storedSessionId
       const previousPinned = $pinnedSessionIds.get()
       // Pins are keyed on the durable lineage-root id; the stored id may be the
@@ -1062,11 +1072,7 @@ export function useSessionActions({
       const archivedPinId = archived ? sessionPinId(archived) : storedSessionId
 
       // Soft-hide: drop from the sidebar immediately, keep the data.
-      setSessions(prev => prev.filter(session => !sessionMatchesStoredId(session, storedSessionId)))
-      // Archived sessions are hidden by the listSessions(min_messages=1) query
-      // on the next refresh, so they count as "removed" for the load-more
-      // footer math.
-      setSessionsTotal(prev => Math.max(0, prev - 1))
+      const restoreRow = forgetStoredSession(storedSessionId)
       $pinnedSessionIds.set(previousPinned.filter(id => id !== storedSessionId && id !== archivedPinId))
 
       if (wasSelected) {
@@ -1079,15 +1085,19 @@ export function useSessionActions({
         // in flight and briefly reinsert the still-unarchived backend row. Win
         // that race after the mutation succeeds so right-click → Archive does
         // not appear to do nothing until the next full refresh.
-        setSessions(prev => prev.filter(session => !sessionMatchesStoredId(session, storedSessionId)))
+        forgetStoredSession(storedSessionId)
         $pinnedSessionIds.set($pinnedSessionIds.get().filter(id => id !== storedSessionId && id !== archivedPinId))
         notify({ durationMs: 2_000, kind: 'success', message: copy.archived })
       } catch (err) {
-        if (archived) {
-          setSessions(prev => [archived, ...prev.filter(session => !sessionMatchesStoredId(session, storedSessionId))])
-          setSessionsTotal(prev => prev + 1)
+        // Already deleted elsewhere: the row was stale, so leave it out.
+        if (isSessionGone(err)) {
+          forgetStoredSession(storedSessionId)
+          notify({ kind: 'info', message: copy.sessionGone })
+
+          return
         }
 
+        restoreRow()
         $pinnedSessionIds.set(previousPinned)
         notifyError(err, copy.archiveFailed)
       }

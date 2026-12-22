@@ -4,6 +4,7 @@ import { lastVisibleMessageIsUser } from '@/app/chat/thread-loading'
 import type { ContextSuggestion } from '@/app/types'
 import type { HermesConnection } from '@/global'
 import type { ChatMessage } from '@/lib/chat-messages'
+import { normalizeSessionSource } from '@/lib/session-source'
 import { persistBoolean, persistString, storedBoolean, storedString } from '@/lib/storage'
 import type { SessionInfo, UsageStats } from '@/types/hermes'
 
@@ -473,4 +474,53 @@ export function setSessionWorking(sessionId: string | null | undefined, working:
       markSessionSettled(sessionId)
     }
   }
+}
+
+export const sessionMatchesStoredId = (session: SessionInfo, storedSessionId: string): boolean =>
+  session.id === storedSessionId || session._lineage_root_id === storedSessionId
+
+// Every list the sidebar shows. Messaging and cron rows live outside $sessions,
+// so anything acting on "the row the user clicked" has to look in all of them.
+const SESSION_LISTS = [$sessions, $messagingSessions, $cronSessions]
+
+export const findStoredSession = (storedSessionId: string): SessionInfo | undefined =>
+  SESSION_LISTS.flatMap(list => list.get()).find(session => sessionMatchesStoredId(session, storedSessionId))
+
+function shiftSessionTotals(session: SessionInfo, list: (typeof SESSION_LISTS)[number], by: number) {
+  if (list === $sessions) {
+    setSessionsTotal(prev => Math.max(0, prev + by))
+  } else if (list === $messagingSessions) {
+    const platform = normalizeSessionSource(session.source)
+
+    if (platform && $messagingPlatformTotals.get()[platform] !== undefined) {
+      setMessagingPlatformTotals(prev => ({ ...prev, [platform]: Math.max(0, prev[platform] + by) }))
+    }
+  }
+}
+
+/** Drops the row from every sidebar list, totals included. Returns the undo. */
+export function forgetStoredSession(storedSessionId: string): () => void {
+  const undo: (() => void)[] = []
+
+  for (const list of SESSION_LISTS) {
+    const row = list.get().find(session => sessionMatchesStoredId(session, storedSessionId))
+
+    if (!row) {
+      continue
+    }
+
+    list.set(list.get().filter(session => !sessionMatchesStoredId(session, storedSessionId)))
+    shiftSessionTotals(row, list, -1)
+    undo.push(() => {
+      // A refresh may have brought the row (and its total) back already.
+      if (list.get().some(session => sessionMatchesStoredId(session, storedSessionId))) {
+        return
+      }
+
+      list.set([row, ...list.get()])
+      shiftSessionTotals(row, list, 1)
+    })
+  }
+
+  return () => undo.forEach(restore => restore())
 }

@@ -13543,6 +13543,19 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
         if release_running_state:
             self._release_running_agent_state(session_key)
 
+    @staticmethod
+    def _cached_agent_is_stale(
+        cached_count: Optional[int],
+        current_count: Optional[int],
+        session_deleted: bool,
+    ) -> bool:
+        """Whether the stored session changed behind the cached agent's back."""
+        if cached_count is None:
+            return False
+        if session_deleted:
+            return True
+        return current_count is not None and current_count != cached_count
+
     def _refresh_agent_cache_message_count(
         self, session_key: str, session_id: Optional[str]
     ) -> None:
@@ -15223,12 +15236,18 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
             # the session's current message_count against the count recorded
             # when the agent was cached; on mismatch, invalidate the cache
             # so a fresh agent re-reads from disk. (#45966)
+            # A row that is gone (the chat was deleted in the desktop app) is
+            # stale too: the cached agent believes the row exists, so every
+            # message it saves would fail; a fresh agent creates it again.
             _current_msg_count = None
+            _session_deleted = False
             if self._session_db is not None and session_id:
                 try:
                     _sess_row = self._session_db.get_session(session_id)
                     if _sess_row:
                         _current_msg_count = _sess_row.get("message_count", 0)
+                    else:
+                        _session_deleted = True
                 except Exception:
                     pass
 
@@ -15239,10 +15258,8 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
                         # cached[2] is the message_count at cache time;
                         # stale when a second process appended rows.
                         _cached_mc = cached[2] if len(cached) > 2 else None
-                        if (
-                            _cached_mc is not None
-                            and _current_msg_count is not None
-                            and _current_msg_count != _cached_mc
+                        if self._cached_agent_is_stale(
+                            _cached_mc, _current_msg_count, _session_deleted
                         ):
                             # Cross-process write detected — discard stale
                             # agent so it rebuilds from fresh DB transcript.

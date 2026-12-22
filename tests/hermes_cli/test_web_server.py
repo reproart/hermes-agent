@@ -4636,6 +4636,52 @@ class TestDeleteSessionEndpoint:
         assert resp.json().get("ok") is True
         assert not self._exists("real_one")
 
+    def test_delete_removes_every_segment_of_a_compressed_chat(self):
+        # The list shows one row per conversation. Deleting only the latest
+        # segment made the chat reappear under an earlier one.
+        from hermes_state import SessionDB
+
+        db = SessionDB()
+        try:
+            parent = None
+            for sid in ("first", "second", "latest"):
+                db.create_session(session_id=sid, source="telegram", parent_session_id=parent)
+                db.append_message(sid, role="user", content=sid)
+                if sid != "latest":
+                    db.end_session(sid, "compression")
+                parent = sid
+        finally:
+            db.close()
+
+        def listed():
+            url = "/api/profiles/sessions?min_messages=1"
+            return {s["id"] for s in self.auth_client.get(url).json()["sessions"]}
+
+        assert listed() == {"latest"}
+        assert self.auth_client.delete("/api/sessions/latest").status_code == 200
+        assert listed() == set()
+        assert not self._exists("first")
+
+    def test_delete_branch_keeps_the_chat_it_came_from(self):
+        from hermes_state import SessionDB
+
+        db = SessionDB()
+        try:
+            db.create_session(session_id="origin", source="cli")
+            db.end_session("origin", "compression")
+            db.create_session(
+                session_id="branch",
+                source="cli",
+                parent_session_id="origin",
+                model_config={"_branched_from": "origin"},
+            )
+        finally:
+            db.close()
+
+        assert self.auth_client.delete("/api/sessions/branch").status_code == 200
+        assert not self._exists("branch")
+        assert self._exists("origin")
+
     def test_delete_absent_session_is_idempotent(self):
         # PREMISE / regression: deleting a row that no longer exists must NOT
         # 404 — the desktop would resurrect the ghost row and show

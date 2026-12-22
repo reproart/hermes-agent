@@ -1718,6 +1718,7 @@ export interface Translations {
     deleteFailed: string
     archived: string
     archiveFailed: string
+    sessionGone: string
     cwdChangeFailed: string
     cwdStagedTitle: string
     cwdStagedMessage: string

@@ -2490,6 +2490,7 @@ export const ru: Translations = {
     deleteFailed: 'Не удалось удалить',
     archived: 'Убран в архив',
     archiveFailed: 'Не удалось убрать в архив',
+    sessionGone: 'Этого чата больше нет, он убран из списка.',
     cwdChangeFailed: 'Не удалось сменить рабочую папку',
     cwdStagedTitle: 'Рабочая папка запомнена',
     cwdStagedMessage: 'Чтобы она подействовала в этом чате, перезапустите сервер приложения.',

@@ -1936,6 +1936,46 @@ class SessionDB:
             row = cursor.fetchone()
         return row["title"] if row else None
 
+    def compression_lineage(self, session_id: str) -> List[str]:
+        """Return every segment of the conversation *session_id* belongs to.
+
+        A long chat is split into several rows by compression, while session
+        lists show it as one. Follows compression edges only: branches and
+        subagent runs are separate sessions. Empty when the id is unknown.
+        """
+        # The marker, not _BRANCH_CHILD_SQL: a branch taken from a compressed
+        # chat also starts after its parent ended, and is still its own chat.
+        edge = (
+            f"{_COMPRESSION_CHILD_SQL.format(a='child')}"
+            " AND json_extract(COALESCE(child.model_config, '{}'), '$._branched_from') IS NULL"
+            f" AND {_delegate_from_json('child.model_config')} IS NULL"
+        )
+        with self._lock:
+            rows = self._conn.execute(
+                f"""
+                WITH RECURSIVE
+                  ancestors(id) AS (
+                    SELECT id FROM sessions WHERE id = ?
+                    UNION
+                    SELECT child.parent_session_id
+                    FROM ancestors a
+                    JOIN sessions child ON child.id = a.id
+                    WHERE {edge}
+                  ),
+                  lineage(id) AS (
+                    SELECT id FROM ancestors
+                    UNION
+                    SELECT child.id
+                    FROM lineage l
+                    JOIN sessions child ON child.parent_session_id = l.id
+                    WHERE {edge}
+                  )
+                SELECT id FROM lineage
+                """,
+                (session_id,),
+            ).fetchall()
+        return [row["id"] for row in rows]
+
     def set_session_archived(self, session_id: str, archived: bool) -> bool:
         """Archive or unarchive a session.
 
@@ -4031,6 +4071,18 @@ class SessionDB:
                 self._remove_session_files(sessions_dir, delegate_id)
             self._remove_session_files(sessions_dir, session_id)
         return bool(deleted)
+
+    def delete_conversation(
+        self,
+        session_id: str,
+        sessions_dir: Optional[Path] = None,
+    ) -> bool:
+        """Delete the whole conversation shown as one row in session lists.
+
+        Deleting only the latest segment of a compressed chat leaves the
+        earlier ones behind, and the list then shows the chat again.
+        """
+        return self.delete_sessions(self.compression_lineage(session_id), sessions_dir) > 0
 
     def delete_session_if_empty(
         self,

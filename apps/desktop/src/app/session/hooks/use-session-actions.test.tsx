@@ -1,11 +1,22 @@
 import { cleanup, render, waitFor } from '@testing-library/react'
 import type { MutableRefObject } from 'react'
 import { useEffect } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getSessionMessages } from '@/hermes'
+import { deleteSession, getSessionMessages, setSessionArchived } from '@/hermes'
 import { $activeGatewayProfile, $newChatProfile } from '@/store/profile'
-import { $currentCwd, $messages, $resumeFailedSessionId, setMessages, setResumeFailedSessionId } from '@/store/session'
+import {
+  $currentCwd,
+  $messages,
+  $messagingPlatformTotals,
+  $messagingSessions,
+  $resumeFailedSessionId,
+  $sessions,
+  $sessionsTotal,
+  setMessages,
+  setResumeFailedSessionId
+} from '@/store/session'
+import type { SessionInfo } from '@/types/hermes'
 
 import type { ClientSessionState } from '../../types'
 
@@ -125,10 +136,12 @@ describe('createBackendSessionForSend profile routing', () => {
 // (b) arm $resumeFailedSessionId so use-route-resume can retry. A resume that
 // succeeds must NOT leave the flag armed.
 function ResumeHarness({
+  onActions,
   onReady,
   requestGateway
 }: {
-  onReady: (resume: (storedSessionId: string, replaceRoute?: boolean) => Promise<unknown>) => void
+  onActions?: (actions: ReturnType<typeof useSessionActions>) => void
+  onReady?: (resume: (storedSessionId: string, replaceRoute?: boolean) => Promise<unknown>) => void
   requestGateway: <T>(method: string, params?: Record<string, unknown>) => Promise<T>
 }) {
   const ref = <T,>(value: T): MutableRefObject<T> => ({ current: value })
@@ -151,8 +164,12 @@ function ResumeHarness({
   })
 
   useEffect(() => {
-    onReady(actions.resumeSession)
+    onReady?.(actions.resumeSession)
   }, [actions.resumeSession, onReady])
+
+  useEffect(() => {
+    onActions?.(actions)
+  })
 
   return null
 }
@@ -254,6 +271,93 @@ describe('resumeSession failure recovery', () => {
 
     await runResume(requestGateway)
 
+    expect($resumeFailedSessionId.get()).toBeNull()
+  })
+})
+
+// ── Messaging rows (Telegram, API, ...) ───────────────────────────────────────
+// They live in $messagingSessions, not $sessions. Every action on a sidebar row
+// has to find it there, or the row stays and the request goes to the wrong profile.
+describe('actions on a messaging session', () => {
+  type Actions = ReturnType<typeof useSessionActions>
+
+  const row = { id: 'tg-1', profile: 'work', source: 'telegram', title: 'Greeting' } as SessionInfo
+
+  beforeEach(() => {
+    $sessions.set([{ id: 'local-1', source: 'cli' } as SessionInfo])
+    $sessionsTotal.set(1)
+    $messagingSessions.set([row])
+    $messagingPlatformTotals.set({ telegram: 1 })
+  })
+
+  afterEach(() => {
+    cleanup()
+    $sessions.set([])
+    $sessionsTotal.set(0)
+    $messagingSessions.set([])
+    $messagingPlatformTotals.set({})
+    setResumeFailedSessionId(null)
+    setMessages([])
+    vi.restoreAllMocks()
+  })
+
+  async function mountActions(requestGateway = vi.fn(async () => ({}) as never)): Promise<Actions> {
+    let actions: Actions | null = null
+    render(<ResumeHarness onActions={next => (actions = next)} requestGateway={requestGateway} />)
+    await waitFor(() => expect(actions).not.toBeNull())
+
+    return actions!
+  }
+
+  it('deletes the row, in the profile that owns it, without touching the local chats', async () => {
+    vi.mocked(deleteSession).mockResolvedValue({ ok: true })
+
+    await (await mountActions()).removeSession('tg-1')
+
+    expect(deleteSession).toHaveBeenCalledWith('tg-1', 'work')
+    expect($messagingSessions.get()).toEqual([])
+    expect($messagingPlatformTotals.get()).toEqual({ telegram: 0 })
+    expect($sessionsTotal.get()).toBe(1)
+  })
+
+  it('puts the row back when the delete fails', async () => {
+    vi.mocked(deleteSession).mockRejectedValue(new Error('network down'))
+
+    await (await mountActions()).removeSession('tg-1')
+
+    expect($messagingSessions.get()).toEqual([row])
+    expect($messagingPlatformTotals.get()).toEqual({ telegram: 1 })
+  })
+
+  it('archives the row, and keeps it only when the failure is not "already gone"', async () => {
+    const { archiveSession } = await mountActions()
+
+    vi.mocked(setSessionArchived).mockRejectedValue(new Error('network down'))
+    await archiveSession('tg-1')
+    expect($messagingSessions.get()).toEqual([row])
+
+    vi.mocked(setSessionArchived).mockRejectedValue(new Error('404: {"detail":"Session not found"}'))
+    await archiveSession('tg-1')
+    expect(setSessionArchived).toHaveBeenLastCalledWith('tg-1', true, 'work')
+    expect($messagingSessions.get()).toEqual([])
+  })
+
+  it('drops the row on open when the chat no longer exists, instead of retrying', async () => {
+    vi.mocked(getSessionMessages).mockRejectedValue(new Error('404: {"detail":"Session not found"}'))
+
+    const { resumeSession } = await mountActions(
+      vi.fn(async (method: string) => {
+        if (method === 'session.resume') {
+          throw new Error('session not found')
+        }
+
+        return {} as never
+      }) as never
+    )
+
+    await resumeSession('tg-1', true)
+
+    expect($messagingSessions.get()).toEqual([])
     expect($resumeFailedSessionId.get()).toBeNull()
   })
 })

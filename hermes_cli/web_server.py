@@ -7781,7 +7781,9 @@ async def delete_session_endpoint(session_id: str, profile: Optional[str] = None
         sid = db.resolve_session_id(session_id)
         if not sid:
             return {"ok": True, "already_absent": True}
-        db.delete_session(sid)
+        # One row in the list is one conversation, however many segments
+        # compression has split it into.
+        db.delete_conversation(sid)
         return {"ok": True}
     finally:
         db.close()

@@ -1579,17 +1579,14 @@ class TestAgentCacheMessageCountRebaseline:
         try:
             row = runner._session_db.get_session(session_id)
             live = row.get("message_count", 0) if row else None
+            deleted = row is None
         except Exception:
             live = None
+            deleted = False
         with runner._agent_cache_lock:
             cached = runner._agent_cache.get(session_key)
         cached_mc = cached[2] if cached and len(cached) > 2 else None
-        invalidate = (
-            cached_mc is not None
-            and live is not None
-            and live != cached_mc
-        )
-        return not invalidate
+        return not runner._cached_agent_is_stale(cached_mc, live, deleted)
 
     def test_same_process_turns_preserve_cached_agent(self, tmp_path):
         """The regression guard: consecutive same-process turns must REUSE
@@ -1629,6 +1626,23 @@ class TestAgentCacheMessageCountRebaseline:
         # The same agent instance is still cached (never rebuilt).
         with runner._agent_cache_lock:
             assert runner._agent_cache["telegram:s1"][0] is agent
+
+    def test_deleted_session_invalidates_cached_agent(self, tmp_path):
+        """Deleting the chat elsewhere must rebuild the agent: the cached one
+        would try to save into a row that no longer exists."""
+        from hermes_state import SessionDB
+
+        db = SessionDB(db_path=tmp_path / "s.db")
+        db.create_session("s1", source="telegram")
+        db.append_message("s1", role="user", content="hi")
+        runner = self._runner_with_db(db)
+        with runner._agent_cache_lock:
+            runner._agent_cache["telegram:s1"] = (object(), "sig", 1)
+        assert self._guard_would_reuse(runner, "telegram:s1", "s1") is True
+
+        db.delete_session("s1")
+
+        assert self._guard_would_reuse(runner, "telegram:s1", "s1") is False
 
     def test_cross_process_write_still_invalidates(self, tmp_path):
         """After the re-baseline, a DIFFERENT process appending to the same

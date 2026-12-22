@@ -982,6 +982,8 @@ export const en: Translations = {
     unknown: 'Unknown',
     hintPendingRestart: 'Restart the gateway from the status bar to apply this change.',
     hintGatewayStopped: 'Start the gateway from the status bar to connect.',
+    tokenShared:
+      "Another program is using this bot's token, so it answers some of your messages instead of Hermes. Stop that program, or get a new token from @BotFather (/revoke) and save it only here.",
     credentialsSet: 'Credentials set',
     needsSetup: 'Needs setup',
     gatewayStopped: 'Messaging gateway stopped',

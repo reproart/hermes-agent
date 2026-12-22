@@ -937,6 +937,8 @@ export const ja = defineLocale({
     unknown: '不明',
     hintPendingRestart: 'この変更を適用するにはステータスバーからゲートウェイを再起動してください。',
     hintGatewayStopped: 'ステータスバーからゲートウェイを起動して接続してください。',
+    tokenShared:
+      '別のプログラムがこのボットのトークンを使っているため、一部のメッセージには Hermes ではなくそのプログラムが応答しています。そのプログラムを停止するか、@BotFather（/revoke）で新しいトークンを取得し、ここだけに保存してください。',
     credentialsSet: '認証情報を設定しました',
     needsSetup: '設定が必要',
     gatewayStopped: 'メッセージングゲートウェイが停止中',

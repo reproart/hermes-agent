@@ -910,6 +910,8 @@ export const zhHant = defineLocale({
     unknown: '未知',
     hintPendingRestart: '在狀態列重新啟動閘道以套用此變更。',
     hintGatewayStopped: '在狀態列啟動閘道以建立連線。',
+    tokenShared:
+      '另一個程式正在使用此機器人的權杖，因此部分訊息由它而不是 Hermes 回覆。請停止該程式，或透過 @BotFather（/revoke）取得新權杖並只儲存在這裡。',
     credentialsSet: '憑證已設定',
     needsSetup: '需要設定',
     gatewayStopped: '訊息閘道已停止',

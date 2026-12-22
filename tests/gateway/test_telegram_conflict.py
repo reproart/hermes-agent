@@ -398,3 +398,25 @@ async def test_polling_conflict_reschedule_uses_running_loop(monkeypatch):
         await adapter._polling_error_task
     except (asyncio.CancelledError, Exception):
         pass
+
+
+@pytest.mark.asyncio
+async def test_recurring_conflicts_are_reported_until_they_stop(monkeypatch):
+    """Polling resumes after every conflict, so only their repetition shows a second program."""
+    adapter = TelegramAdapter(PlatformConfig(enabled=True, token="***"))
+    adapter._app = SimpleNamespace(updater=SimpleNamespace(running=False, start_polling=AsyncMock()))
+    monkeypatch.setattr(adapter, "_drain_polling_connections", AsyncMock())
+    monkeypatch.setattr("asyncio.sleep", AsyncMock())
+    codes = []
+    monkeypatch.setattr(adapter, "_write_runtime_status_safe", lambda context, **kw: codes.append(kw["error_code"]))
+
+    await adapter._handle_polling_conflict(Exception("conflict"))
+    assert codes == [], "one conflict is normal after a restart"
+    for _ in range(4):
+        await adapter._handle_polling_conflict(Exception("conflict"))
+    assert codes == ["telegram_token_shared"]
+    assert adapter.has_fatal_error is False
+
+    adapter._shared_token._quiet()
+    assert codes == ["telegram_token_shared", None]
+    adapter._shared_token.stop()

@@ -1168,6 +1168,8 @@ export const zh: Translations = {
     unknown: '未知',
     hintPendingRestart: '在状态栏重启网关以应用此更改。',
     hintGatewayStopped: '在状态栏启动网关以建立连接。',
+    tokenShared:
+      '另一个程序正在使用此机器人的令牌，因此部分消息由它而不是 Hermes 回复。请停止该程序，或通过 @BotFather（/revoke）获取新令牌并只保存在这里。',
     credentialsSet: '凭据已设置',
     needsSetup: '需要设置',
     gatewayStopped: '消息网关已停止',

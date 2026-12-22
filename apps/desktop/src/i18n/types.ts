@@ -810,6 +810,7 @@ export interface Translations {
     unknown: string
     hintPendingRestart: string
     hintGatewayStopped: string
+    tokenShared: string
     credentialsSet: string
     needsSetup: string
     gatewayStopped: string

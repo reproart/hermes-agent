@@ -87,6 +87,11 @@ from gateway.platforms.telegram_network import (
     discover_fallback_ips,
     parse_fallback_ip_env,
 )
+from gateway.platforms.telegram_shared_token import (
+    ERROR_CODE as SHARED_TOKEN_ERROR,
+    MESSAGE as SHARED_TOKEN_MESSAGE,
+    SharedTokenWatch,
+)
 from utils import atomic_replace
 
 _TELEGRAM_IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif"}

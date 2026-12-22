@@ -3,18 +3,17 @@
 from __future__ import annotations
 
 import json
-import re
 import sys
 import time
-import urllib.parse
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from . import digest as digest_mod
-from .fetch import FetchError, discover_feed_urls, fetch
-from .opml import build_opml, parse_opml
-from .parser import FeedParseError, parse_feed
+from .fetch import FetchError
+from .opml import build_opml
+from .parser import FeedParseError
 from .scan import scan_feeds, settings
+from .service import add_feed_by_address, import_opml
 from .store import FeedNotFound, FeedStore
 
 SCRIPT_NAME = "feeds_digest.py"
@@ -108,24 +107,6 @@ def _emit(data: Any) -> None:
     print(json.dumps(data, ensure_ascii=False, indent=2))
 
 
-def _resolve_feed_url(url: str, config: Dict[str, Any]) -> Dict[str, Any]:
-    """Fetch *url*; if it is a web page, follow its advertised feed. Returns url/title/site_url."""
-    result = fetch(url, timeout=float(config["timeout_seconds"]), allow_private=bool(config["allow_private_hosts"]))
-    try:
-        parsed = parse_feed(result.body)
-        return {"url": result.final_url or url, "title": parsed.title, "site_url": parsed.site_url}
-    except FeedParseError as first_error:
-        candidates = discover_feed_urls(result.body.decode("utf-8", "replace"), result.final_url or url)
-        for candidate in candidates:
-            try:
-                inner = fetch(candidate, timeout=float(config["timeout_seconds"]), allow_private=bool(config["allow_private_hosts"]))
-                parsed = parse_feed(inner.body)
-            except (FetchError, FeedParseError):
-                continue
-            return {"url": inner.final_url or candidate, "title": parsed.title, "site_url": parsed.site_url or url}
-        raise FeedParseError(f"{first_error}; and no feed link was found on that page") from first_error
-
-
 def _since(days: Optional[float]) -> Optional[float]:
     return time.time() - days * 86400 if days else None
 
@@ -170,18 +151,14 @@ def _run(command: str, args, store: FeedStore) -> int:
     config = settings()
 
     if command == "add":
-        url = args.url.strip()
-        if not re.match(r"^[a-z][a-z0-9+.-]*://", url, re.I):
-            url = "https://" + url
         try:
-            found = _resolve_feed_url(url, config)
+            feed = add_feed_by_address(store, args.url, config, title=args.title, group=args.group)
         except (FetchError, FeedParseError) as exc:
-            print(f"Cannot add {url}: {exc}", file=sys.stderr)
+            print(f"Cannot add {args.url}: {exc}", file=sys.stderr)
             return 1
-        feed = store.add_feed(found["url"], title=args.title or found["title"], group=args.group, site_url=found["site_url"])
         print(("Added" if feed["created"] else "Already in the list") + f": [{feed['id']}] {feed['title'] or feed['url']}")
-        if found["url"] != url:
-            print(f"  (feed found at {found['url']})")
+        if feed["discovered_from"]:
+            print(f"  (feed found at {feed['url']})")
         return 0
 
     if command == "list":
@@ -214,18 +191,11 @@ def _run(command: str, args, store: FeedStore) -> int:
     if command == "import":
         path = Path(args.file).expanduser()
         try:
-            entries = parse_opml(path.read_bytes())
+            counts = import_opml(store, path.read_bytes(), args.group)
         except (OSError, ValueError) as exc:
             print(f"Cannot import {path}: {exc}", file=sys.stderr)
             return 1
-        added = skipped = rejected = 0
-        for entry in entries:
-            if urllib.parse.urlparse(entry["url"]).scheme not in ("http", "https"):
-                rejected += 1
-                continue
-            created = store.add_feed(entry["url"], title=entry["title"], group=entry["group"] or args.group)["created"]
-            added += created
-            skipped += not created
+        added, skipped, rejected = counts["added"], counts["skipped"], counts["rejected"]
         print(f"Imported {added} feeds ({skipped} already there, {rejected} skipped: not http/https). Fetch them with: hermes feeds scan")
         return 0
 

@@ -251,7 +251,12 @@ class TestDoctorCommandInstallation:
         monkeypatch.setattr(doctor_mod, "HERMES_HOME", home)
         monkeypatch.setattr(doctor_mod, "PROJECT_ROOT", project)
         monkeypatch.setattr(doctor_mod, "_DHH", str(home))
-        monkeypatch.setattr(sys, "platform", "win32")
+        # Only doctor sees Windows. Patching sys.platform for the whole process breaks
+        # whatever doctor imports for the first time here (discord -> aiohttp -> ssl).
+        win_sys = types.ModuleType("sys")
+        win_sys.__dict__.update(vars(sys))
+        win_sys.platform = "win32"
+        monkeypatch.setattr(doctor_mod, "sys", win_sys)
 
         fake_model_tools = types.SimpleNamespace(
             check_tool_availability=lambda *a, **kw: ([], []),

@@ -1,6 +1,7 @@
 import { AssistantRuntimeProvider, type ThreadMessage, useExternalStoreRuntime } from '@assistant-ui/react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { useEffect, useState } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Thread } from './thread'
@@ -372,9 +373,11 @@ function IntroHarness() {
   })
 
   return (
-    <AssistantRuntimeProvider runtime={runtime}>
-      <Thread intro={{ personality: 'default', seed: 1 }} />
-    </AssistantRuntimeProvider>
+    <MemoryRouter>
+      <AssistantRuntimeProvider runtime={runtime}>
+        <Thread intro={{ personality: 'default', seed: 1 }} />
+      </AssistantRuntimeProvider>
+    </MemoryRouter>
   )
 }
 

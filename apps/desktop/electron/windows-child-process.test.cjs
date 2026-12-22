@@ -11,10 +11,15 @@ function readElectronFile(name) {
   return fs.readFileSync(path.join(ELECTRON_DIR, name), 'utf8').replace(/\r\n/g, '\n')
 }
 
-function requireHiddenChildOptions(source, needle) {
+// The formatter may wrap a call over several lines, so match without whitespace.
+const compact = text => text.replace(/\s+/g, '')
+
+function requireHiddenChildOptions(rawSource, rawNeedle) {
+  const source = compact(rawSource)
+  const needle = compact(rawNeedle)
   const index = source.indexOf(needle)
   assert.notEqual(index, -1, `missing call site: ${needle}`)
-  const snippet = source.slice(index, index + 700)
+  const snippet = source.slice(index, index + 500)
   assert.match(
     snippet,
     /hiddenWindowsChildOptions\(/,

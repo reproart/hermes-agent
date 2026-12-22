@@ -95,6 +95,7 @@ import { DATA_IMAGE_URL_RE } from '@/lib/embedded-images'
 import { LinkifiedText } from '@/lib/external-link'
 import { triggerHaptic } from '@/lib/haptics'
 import { GitBranchIcon, Loader2Icon, Volume2Icon, VolumeXIcon, XIcon } from '@/lib/icons'
+import { localeDateFormat } from '@/lib/locale-format'
 import { extractPreviewTargets } from '@/lib/preview-targets'
 import { useEnterAnimation } from '@/lib/use-enter-animation'
 import { cn } from '@/lib/utils'
@@ -630,9 +631,9 @@ const MESSAGE_PARTS_COMPONENTS = {
   tools: { Fallback: ChainToolFallback }
 } as const
 
-const TIME_FMT = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+const TIME_FMT = localeDateFormat({ hour: 'numeric', minute: '2-digit' })
 
-const SHORT_FMT = new Intl.DateTimeFormat(undefined, {
+const SHORT_FMT = localeDateFormat({
   day: 'numeric',
   hour: 'numeric',
   minute: '2-digit',
@@ -660,14 +661,14 @@ function formatMessageTimestamp(
   const dayDelta = Math.round((startOfDay(new Date()) - startOfDay(date)) / 86_400_000)
 
   if (dayDelta === 0) {
-    return labels.today(TIME_FMT.format(date))
+    return labels.today(TIME_FMT().format(date))
   }
 
   if (dayDelta === 1) {
-    return labels.yesterday(TIME_FMT.format(date))
+    return labels.yesterday(TIME_FMT().format(date))
   }
 
-  return SHORT_FMT.format(date)
+  return SHORT_FMT().format(date)
 }
 
 const AssistantActionBar: FC<MessageActionProps> = ({ messageId, getMessageText, onBranchInNewChat }) => {

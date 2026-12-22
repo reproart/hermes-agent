@@ -14,6 +14,7 @@ import {
   useState
 } from 'react'
 
+import { translateNow } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { $paneStates, ensurePaneRegistered, setPaneWidthOverride } from '@/store/panes'
 
@@ -421,7 +422,7 @@ export function Pane({
     >
       {canResize && (
         <div
-          aria-label={`Resize ${id}`}
+          aria-label={translateNow('shell.resizePane', id)}
           aria-orientation="vertical"
           className={cn(
             'group absolute bottom-0 top-0 z-20 w-1 cursor-col-resize [-webkit-app-region:no-drag]',

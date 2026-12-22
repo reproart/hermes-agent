@@ -1,3 +1,5 @@
+import { formatLocale } from '@/lib/locale-format'
+
 /**
  * Card deadlines are calendar dates ('YYYY-MM-DD'), compared as strings in the user's own time zone:
  * no time of day, so nothing shifts when the zone does.
@@ -41,7 +43,7 @@ export function dueState(due: string, today: string): DueState {
 export function formatDue(due: string, today: string): string {
   const sameYear = due.slice(0, 4) === today.slice(0, 4)
 
-  return parse(due).toLocaleDateString(undefined, {
+  return parse(due).toLocaleDateString(formatLocale(), {
     day: 'numeric',
     month: 'short',
     ...(dueState(due, today) === 'soon' ? { weekday: 'short' } : {}),

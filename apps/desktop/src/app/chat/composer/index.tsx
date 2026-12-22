@@ -111,7 +111,8 @@ const COMPOSER_SINGLE_LINE_MAX_PX = 36
 const COMPOSER_FADE_BACKGROUND =
   'linear-gradient(to bottom, transparent, color-mix(in srgb, var(--dt-background) 10%, transparent))'
 
-const pickPlaceholder = (pool: readonly string[]) => pool[Math.floor(Math.random() * pool.length)]
+/** Which phrase to show, not the phrase itself: the language loads after the composer has mounted. */
+const rollPlaceholder = (followUp: boolean) => ({ followUp, roll: Math.random() })
 
 /** Completion items can carry an `action` (set in use-slash-completions) that
  *  runs a side effect on pick instead of inserting a chip — e.g. the session
@@ -253,8 +254,6 @@ export function ChatBar({
 
   const { t } = useI18n()
   const gatewayState = useStore($gatewayState)
-  const newSessionPlaceholders = t.composer.newSessionPlaceholders
-  const followUpPlaceholders = t.composer.followUpPlaceholders
   const reconnecting = gatewayState === 'closed' || gatewayState === 'error'
   const inputDisabled = disabled && !reconnecting
 
@@ -263,9 +262,7 @@ export function ChatBar({
   // *different* conversation. Critically, the first id assignment of a freshly
   // started session (null → id, on the first send) is treated as the same
   // conversation so the placeholder doesn't visibly flip mid-stream.
-  const [restingPlaceholder, setRestingPlaceholder] = useState(() =>
-    pickPlaceholder(sessionId ? followUpPlaceholders : newSessionPlaceholders)
-  )
+  const [restingPlaceholder, setRestingPlaceholder] = useState(() => rollPlaceholder(Boolean(sessionId)))
 
   const prevSessionIdRef = useRef(sessionId)
 
@@ -284,8 +281,10 @@ export function ChatBar({
     }
 
     resetBrowseState(prev)
-    setRestingPlaceholder(pickPlaceholder(sessionId ? followUpPlaceholders : newSessionPlaceholders))
-  }, [followUpPlaceholders, newSessionPlaceholders, sessionId])
+    setRestingPlaceholder(rollPlaceholder(Boolean(sessionId)))
+  }, [sessionId])
+
+  const restingPool = restingPlaceholder.followUp ? t.composer.followUpPlaceholders : t.composer.newSessionPlaceholders
 
   // When the transport is disabled it's because the gateway isn't open.
   // Distinguish a cold start ("Starting Hermes...") from a dropped connection
@@ -296,7 +295,7 @@ export function ChatBar({
     ? reconnecting
       ? t.composer.placeholderReconnecting
       : t.composer.placeholderStarting
-    : restingPlaceholder
+    : restingPool[Math.floor(restingPlaceholder.roll * restingPool.length)]
 
   const focusInput = useCallback(() => {
     focusComposerInput(editorRef.current)

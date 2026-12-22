@@ -38,6 +38,7 @@ import {
   X
 } from '@/lib/icons'
 import { normalizeOrLocalPreviewTarget } from '@/lib/local-preview'
+import { localeDateFormat } from '@/lib/locale-format'
 import { cn } from '@/lib/utils'
 import {
   $direction,
@@ -363,7 +364,7 @@ function CardRow({
             )}
             title={card.status === 'blocked' ? (card.last_failure_error ?? undefined) : undefined}
           >
-            {card.status}
+            {copy.statuses[card.status] ?? card.status}
           </span>
         )}
 
@@ -484,14 +485,14 @@ function CardRow({
   )
 }
 
-const reminderFormat = new Intl.DateTimeFormat(undefined, {
+const reminderFormat = localeDateFormat({
   day: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
   month: 'short'
 })
 
-const formatReminder = (epochSeconds: number) => reminderFormat.format(new Date(epochSeconds * 1000))
+const formatReminder = (epochSeconds: number) => reminderFormat().format(new Date(epochSeconds * 1000))
 
 function ReminderForm({ card, onClose, profile }: { card: DirectionCard; onClose: () => void; profile: string }) {
   const copy = useI18n().t.direction
@@ -589,7 +590,7 @@ function ReminderForm({ card, onClose, profile }: { card: DirectionCard; onClose
   )
 }
 
-const commentTime = new Intl.DateTimeFormat(undefined, {
+const commentTime = localeDateFormat({
   day: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
@@ -747,7 +748,7 @@ function CommentItem({ entry, onChanged, profile }: { entry: CardComment; onChan
     <li className="group/comment flex flex-col">
       <span className="flex items-center gap-2 text-[0.6875rem] text-(--ui-text-tertiary)">
         <span>
-          {entry.author} · {commentTime.format(new Date(entry.created_at * 1000))}
+          {entry.author} · {commentTime().format(new Date(entry.created_at * 1000))}
         </span>
         {!editing && (
           <span className="flex gap-1.5 opacity-0 group-hover/comment:opacity-100">

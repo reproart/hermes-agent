@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react'
 import { atom } from 'nanostores'
 import { useCallback, useEffect, useMemo } from 'react'
 
+import { translateNow } from '@/i18n'
 import { $connection } from '@/store/session'
 
 import { clearProjectDirCache, readProjectDir } from './ipc'
@@ -48,14 +49,14 @@ function patchNode(nodes: TreeNode[] | undefined | null, id: string, patch: (n: 
 }
 
 function placeholderChild(parentId: string): TreeNode {
-  return { id: `${parentId}::${PLACEHOLDER_ID}`, isDirectory: false, name: 'Loading…', placeholder: 'loading' }
+  return { id: `${parentId}::${PLACEHOLDER_ID}`, isDirectory: false, name: translateNow('common.loading'), placeholder: 'loading' }
 }
 
 function errorChild(parentId: string, error: string | undefined): TreeNode {
   return {
     id: `${parentId}::${ERROR_PLACEHOLDER_ID}`,
     isDirectory: false,
-    name: `Unable to read (${error || 'read-error'})`,
+    name: translateNow('rightSidebar.unreadableBody', error || 'read-error'),
     placeholder: 'error'
   }
 }

@@ -5,7 +5,7 @@ import { CopyButton } from '@/components/ui/copy-button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { applyLocalApi, getLocalApi, setLocalApi } from '@/hermes'
-import { useI18n } from '@/i18n'
+import { translateNow, useI18n } from '@/i18n'
 import { Eye, EyeOff } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { notifyError } from '@/store/notifications'
@@ -189,7 +189,7 @@ export function LocalApiSettings() {
                   value={state.token}
                 />
                 <button
-                  aria-label={reveal ? 'Hide' : 'Show'}
+                  aria-label={translateNow(reveal ? 'notifications.hide' : 'notifications.show')}
                   className="absolute top-1/2 right-2 -translate-y-1/2 text-(--ui-text-tertiary) hover:text-foreground"
                   onClick={() => setReveal(on => !on)}
                   type="button"

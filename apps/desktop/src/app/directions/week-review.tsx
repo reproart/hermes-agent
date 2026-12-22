@@ -9,6 +9,7 @@ import { useI18n } from '@/i18n'
 import type { OverviewCard } from '@/lib/direction-cards'
 import { formatDue, localDate } from '@/lib/due-dates'
 import { CheckCircle2, ChevronLeft, ChevronRight, Sparkles } from '@/lib/icons'
+import { localeDateFormat } from '@/lib/locale-format'
 import { type DoneCard, planWeek, weekPrompt } from '@/lib/week-review'
 import { $pendingCardChat } from '@/store/direction'
 import { $overview } from '@/store/directions-overview'
@@ -20,7 +21,7 @@ import { CardGroup } from './card-group'
 /** Finished cards shown before "show all": the decisions below are the point of a review. */
 const DONE_PREVIEW = 8
 
-const weekFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+const weekFormat = localeDateFormat({ day: 'numeric', month: 'long', year: 'numeric' })
 
 /** The status to give a card back when putting it away is undone (anything else is the worker's to set). */
 const RESTORABLE = new Set(['ready', 'todo', 'triage'])
@@ -68,7 +69,7 @@ export function WeekReview({ onClose, onOpen }: { onClose: () => void; onOpen: (
           <ChevronLeft />
         </Button>
         <span className="text-sm font-medium">
-          {weekFormat.formatRange(week.since * 1000, week.until * 1000 - 1)}
+          {weekFormat().formatRange(week.since * 1000, week.until * 1000 - 1)}
         </span>
         <Button
           aria-label={copy.week.next}

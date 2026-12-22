@@ -226,6 +226,7 @@ const attachToMain = (attachment: ComposerAttachment) => {
 export function useComposerActions({ activeSessionId, currentCwd, requestGateway }: ComposerActionsOptions) {
   const { t } = useI18n()
   const copy = t.desktop
+
   const addTextToDraft = useCallback((text: string) => {
     requestComposerInsert(text, { mode: 'block' })
   }, [copy.imagePreviewFailed])
@@ -262,7 +263,7 @@ export function useComposerActions({ activeSessionId, currentCwd, requestGateway
   const pickContextPaths = useCallback(
     async (kind: 'file' | 'folder') => {
       const paths = await window.hermesDesktop?.selectPaths({
-        title: kind === 'file' ? 'Add files as context' : 'Add folders as context',
+        title: kind === 'file' ? copy.addFiles : copy.addFolders,
         defaultPath: currentCwd || undefined,
         directories: kind === 'folder'
       })
@@ -284,7 +285,7 @@ export function useComposerActions({ activeSessionId, currentCwd, requestGateway
         })
       }
     },
-    [currentCwd]
+    [copy.addFiles, copy.addFolders, currentCwd]
   )
 
   const insertContextPathInlineRef = useCallback(
@@ -486,7 +487,7 @@ export function useComposerActions({ activeSessionId, currentCwd, requestGateway
               continue
             }
 
-            lastFailure = `Could not attach ${knownPath}`
+            lastFailure = copy.attachPathFailed(knownPath)
 
             continue
           }
@@ -535,7 +536,7 @@ export function useComposerActions({ activeSessionId, currentCwd, requestGateway
 
       return attached
     },
-    [attachContextFilePath, attachContextFolderPath, attachImageBlob, attachImagePath, copy.dropFiles]
+    [attachContextFilePath, attachContextFolderPath, attachImageBlob, attachImagePath, copy]
   )
 
   const removeAttachment = useCallback(

@@ -1,3 +1,5 @@
+import { currentTranslations } from '@/i18n'
+
 /**
  * Tiny user-facing changelog builder. Takes a list of raw commit summaries,
  * parses the Conventional Commits 1.0 header (`type(scope)!: subject`),
@@ -35,13 +37,7 @@ interface BuildOptions {
   maxTotal?: number
 }
 
-const GROUP_META: Record<CommitGroupId, { label: string; order: number }> = {
-  new: { label: "What's new", order: 0 },
-  fixed: { label: 'Fixed', order: 1 },
-  faster: { label: 'Faster', order: 2 },
-  improved: { label: 'Improved', order: 3 },
-  other: { label: 'Other improvements', order: 4 }
-}
+const GROUP_ORDER: Record<CommitGroupId, number> = { new: 0, fixed: 1, faster: 2, improved: 3, other: 4 }
 
 const TYPE_TO_GROUP: Record<string, CommitGroupId> = {
   feat: 'new',
@@ -74,7 +70,11 @@ const HIDDEN_TYPES = new Set([
   'wip'
 ])
 
-const FALLBACK_GROUP: CommitGroup = { id: 'other', items: ['Improvements and fixes'], label: 'In this update' }
+const fallbackGroup = (): CommitGroup => {
+  const { generic, inThisUpdate } = currentTranslations().updates.changelog
+
+  return { id: 'other', items: [generic], label: inThisUpdate }
+}
 
 const CONVENTIONAL_HEADER = /^(?<type>[a-zA-Z][a-zA-Z0-9_-]*)(?:\((?<scope>[^)]+)\))?(?<bang>!)?:\s+(?<subject>.+)$/
 
@@ -166,13 +166,13 @@ export function buildCommitChangelog(
   }
 
   const result = Array.from(groups.entries())
-    .map(([id, items]) => ({ id, items, label: GROUP_META[id].label, order: GROUP_META[id].order }))
+    .map(([id, items]) => ({ id, items, label: currentTranslations().updates.changelog[id], order: GROUP_ORDER[id] }))
     .sort((a, b) => a.order - b.order)
     .slice(0, maxGroups)
     .map(({ id, items, label }): CommitGroup => ({ id, items, label }))
 
   if (result.length === 0) {
-    return [FALLBACK_GROUP]
+    return [fallbackGroup()]
   }
 
   return result

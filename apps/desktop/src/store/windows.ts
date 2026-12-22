@@ -1,3 +1,5 @@
+import { translateNow } from '@/i18n'
+
 import { notifyError } from './notifications'
 
 // Window flag set by the Electron main process when it opens a standalone
@@ -102,7 +104,7 @@ export async function openSessionInNewWindow(sessionId: string, opts?: { watch?:
     return
   }
 
-  await openWindow(() => window.hermesDesktop.openSessionWindow(sessionId, opts), 'Could not open chat in a new window')
+  await openWindow(() => window.hermesDesktop.openSessionWindow(sessionId, opts), translateNow('desktop.openWindowFailed'))
 }
 
 // Open a fresh compact window on the new-session draft.
@@ -111,5 +113,5 @@ export async function openNewSessionInNewWindow(): Promise<void> {
     return
   }
 
-  await openWindow(() => window.hermesDesktop.openNewSessionWindow(), 'Could not open new session window')
+  await openWindow(() => window.hermesDesktop.openNewSessionWindow(), translateNow('desktop.openNewWindowFailed'))
 }

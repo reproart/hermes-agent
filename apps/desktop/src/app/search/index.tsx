@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
 import { formatDue, localDate } from '@/lib/due-dates'
 import { CheckCircle2, CircleIcon, FileText, type IconComponent, Loader2, MessageCircle, Rss } from '@/lib/icons'
+import { localeDateFormat } from '@/lib/locale-format'
 import type { SearchHit, SearchSource } from '@/lib/search-hits'
 import { cn } from '@/lib/utils'
 import { $search, MIN_QUERY, type SearchSection, setSearchQuery } from '@/store/global-search'
@@ -28,7 +29,7 @@ const ICONS: Record<SearchSource, IconComponent> = {
   notes: FileText
 }
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+const dateFormat = localeDateFormat({ day: 'numeric', month: 'short', year: 'numeric' })
 
 /** Point the page at the thing itself and say which page that is. */
 function target(hit: SearchHit): string {
@@ -176,7 +177,7 @@ function details(hit: SearchHit, today: string): string {
       return hit.due && !hit.done ? formatDue(hit.due, today) : ''
 
     case 'chats':
-      return hit.started ? dateFormat.format(new Date(hit.started * 1000)) : ''
+      return hit.started ? dateFormat().format(new Date(hit.started * 1000)) : ''
 
     case 'feeds':
       return hit.item.feed_title

@@ -16,5 +16,5 @@ export {
   localeConfigValue,
   normalizeLocale
 } from './languages'
-export { setRuntimeI18nLocale, translateNow } from './runtime'
+export { currentTranslations, getRuntimeI18nLocale, setRuntimeI18nLocale, translateNow } from './runtime'
 export type { Locale, Translations } from './types'

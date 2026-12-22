@@ -18,6 +18,7 @@ import type { ActionStatusResponse, AnalyticsResponse, StatusResponse } from '@/
 import { useI18n } from '@/i18n'
 import { sessionTitle } from '@/lib/chat-runtime'
 import { Activity, AlertCircle, BarChart3, Pin } from '@/lib/icons'
+import { formatLocale } from '@/lib/locale-format'
 import { exportSession } from '@/lib/session-export'
 import { cn } from '@/lib/utils'
 import { upsertDesktopActionTask } from '@/store/activity'
@@ -56,7 +57,7 @@ function formatTimestamp(value?: number | null): string {
     return ''
   }
 
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+  return new Intl.DateTimeFormat(formatLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
 function useDebouncedValue<T>(value: T, delayMs: number): T {
@@ -452,7 +453,7 @@ function formatTokens(value: null | number | undefined): string {
     return `${(num / 1_000).toFixed(1)}K`
   }
 
-  return num.toLocaleString()
+  return num.toLocaleString(formatLocale())
 }
 
 function formatCost(value: null | number | undefined): string {
@@ -470,7 +471,7 @@ function formatCost(value: null | number | undefined): string {
 }
 
 function formatInteger(value: null | number | undefined): string {
-  return Number(value ?? 0).toLocaleString()
+  return Number(value ?? 0).toLocaleString(formatLocale())
 }
 
 interface UsagePanelProps {
@@ -605,7 +606,7 @@ function UsagePanel({ error, loading, onRefresh, period, usage }: UsagePanelProp
           rows={topSkills.slice(0, 6).map(entry => ({
             key: entry.skill,
             label: entry.skill,
-            value: cc.actions(entry.total_count.toLocaleString())
+            value: cc.actions(entry.total_count.toLocaleString(formatLocale()))
           }))}
           title={cc.topSkills}
         />

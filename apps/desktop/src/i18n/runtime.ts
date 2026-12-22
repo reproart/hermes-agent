@@ -34,6 +34,18 @@ export function setRuntimeI18nLocale(locale: Locale) {
   runtimeLocale = locale
 }
 
+export function getRuntimeI18nLocale(): Locale {
+  return runtimeLocale
+}
+
+/**
+ * Current language's strings, for code outside components. Use it for optional tables (tool titles, command
+ * descriptions) where a missing entry means the built-in English text; otherwise prefer `useI18n`.
+ */
+export function currentTranslations(): Translations {
+  return TRANSLATIONS[runtimeLocale]
+}
+
 export function translateNow(key: string, ...args: unknown[]): string {
   const active = renderTranslation(resolvePath(TRANSLATIONS[runtimeLocale], key), args)
 

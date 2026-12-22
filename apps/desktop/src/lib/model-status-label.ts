@@ -1,3 +1,5 @@
+import { currentTranslations } from '@/i18n'
+
 const REASONING_LABELS: Record<string, string> = {
   none: 'Off',
   minimal: 'Min',
@@ -14,7 +16,7 @@ export function reasoningEffortLabel(effort: string): string {
     return ''
   }
 
-  return REASONING_LABELS[key] ?? effort
+  return currentTranslations().shell.modelMenu.efforts[key] ?? REASONING_LABELS[key] ?? effort
 }
 
 /** Which model/provider a picker should mark "current". With a live session the
@@ -111,12 +113,12 @@ export function formatModelStatusLabel(
   // Fast is shown when the speed=fast param is on (options.fastMode) OR the
   // active model is a `…-fast` variant (fast via a separate model id).
   if (options?.fastMode || /-fast$/i.test(modelBaseId(model))) {
-    parts.push('Fast')
+    parts.push(currentTranslations().shell.modelMenu.fast)
   }
 
   // Always surface the effort (empty = Hermes default of medium) so the
   // current reasoning level is visible at a glance, not just when non-default.
-  parts.push(reasoningEffortLabel(options?.reasoningEffort ?? '') || 'Med')
+  parts.push(reasoningEffortLabel(options?.reasoningEffort ?? '') || reasoningEffortLabel('medium'))
 
   return `${name} · ${parts.join(' ')}`
 }

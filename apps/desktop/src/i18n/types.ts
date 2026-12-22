@@ -5,7 +5,7 @@
 // partial locales should use `defineLocale()` so missing desktop-only strings
 // fall back to English while new keys remain type-checked.
 
-export type Locale = 'en' | 'zh' | 'zh-hant' | 'ja'
+export type Locale = 'en' | 'ru' | 'zh' | 'zh-hant' | 'ja'
 
 interface ModeOptionCopy {
   label: string
@@ -296,6 +296,8 @@ export interface Translations {
     searchPlaceholder: Record<'about' | 'config' | 'gateway' | 'keys' | 'mcp' | 'sessions', string>
     modeOptions: Record<'light' | 'dark' | 'system', ModeOptionCopy>
     appearance: {
+      /** Descriptions of the built-in themes by name. */
+      themeDescriptions: Record<string, string>
       title: string
       intro: string
       colorMode: string
@@ -323,6 +325,34 @@ export interface Translations {
     }
     fieldLabels: Record<string, string>
     fieldDescriptions: Record<string, string>
+    /** Labels of select options by `<config key>.<option>`; an option without an entry shows its own name. */
+    optionLabels: Record<string, string>
+    /** Completion sound names by variant id; without an entry the built-in English name is used. */
+    completionSounds: Record<string, string>
+    uninstall: {
+      title: string
+      checking: string
+      confirmTitle: string
+      removes: (what: string) => string
+      app: string
+      uninstalling: string
+      confirm: string
+      heading: string
+      intro: string
+      startFailed: string
+      modes: Record<'full' | 'gui' | 'lite', { title: string; description: string; consequence: string }>
+    }
+    memoryProvider: {
+      loading: string
+      loadFailed: string
+      title: (label: string) => string
+      saved: (label: string) => string
+      savedMessage: string
+      saveFailed: (label: string) => string
+      fieldSet: (label: string) => string
+      fieldNotSet: (label: string) => string
+      keepValue: string
+    }
     about: {
       heading: string
       version: (value: string) => string
@@ -492,6 +522,8 @@ export interface Translations {
       auxiliaryTitle: string
       resetAllToMain: string
       auxiliaryDesc: string
+      staleAuxiliary: (count: number, names: string, provider: string) => string
+      otherProviders: string
       setToMain: string
       change: string
       autoUseMain: string
@@ -1136,6 +1168,15 @@ export interface Translations {
     errorTitle: string
     errorBody: string
     notNow: string
+    changelog: {
+      new: string
+      fixed: string
+      faster: string
+      improved: string
+      other: string
+      inThisUpdate: string
+      generic: string
+    }
     applyStatus: {
       preparing: string
       pulling: string
@@ -1195,6 +1236,18 @@ export interface Translations {
     getKey: string
     replaceCurrent: string
     pasteApiKey: string
+    ready: string
+    connectedMessage: (provider: string) => string
+    directAccess: (provider: string) => string
+    startFailed: (error: string) => string
+    pollingFailed: (error: string) => string
+    enterEndpoint: string
+    unreachable: (url: string) => string
+    noServedModels: (url: string) => string
+    stillUnreachable: (url: string) => string
+    localEndpoint: string
+    saveLabelFailed: (label: string) => string
+    changeModelFailed: string
     localApiKeyPlaceholder: string
     couldNotSave: string
     connecting: string
@@ -1254,10 +1307,13 @@ export interface Translations {
   }
 
   shell: {
+    resizePane: (id: string) => string
     windowControls: string
     paneControls: string
     appControls: string
     modelMenu: {
+      /** Short effort labels by level; without an entry the English one is used. */
+      efforts: Record<string, string>
       search: string
       noModels: string
       editModels: string
@@ -1511,6 +1567,48 @@ export interface Translations {
       skip: string
       send: string
     }
+    /** Action names by tool; a tool without an entry uses the built-in English one. */
+    toolTitles: Record<string, { done: string; pending: string }>
+    /** Result counters by singular English noun ("result", "file"); others stay in English. */
+    toolCounts: Record<string, (count: number) => string>
+    toolText: {
+      running: (action: string) => string
+      read: (target: string, done: boolean) => string
+      open: (target: string, done: boolean) => string
+      search: (query: string, done: boolean) => string
+      command: (command: string, done: boolean) => string
+      code: (code: string, done: boolean) => string
+      navigated: string
+      snapshotTaken: string
+      snapshotStats: (buttons: number, links: number, inputs: number) => string
+      topControls: (labels: string) => string
+      clickedPage: string
+      clickedRef: (ref: string) => string
+      clicked: (target: string) => string
+      field: (name: string) => string
+      value: (value: string) => string
+      filledInput: string
+      query: (query: string) => string
+      queriedWeb: string
+      executed: string
+      changedFile: string
+      fetchedPage: string
+      cronJobs: (count: number) => string
+      cronNone: string
+      cronSchedule: string
+      cronRepeat: string
+      cronDelivery: string
+      cronNextRun: string
+      details: string
+      searchResults: string
+      snapshotSummary: string
+      commandOutput: string
+      errorDetails: string
+      error: string
+      unsuccessful: string
+      badStatus: (status: string) => string
+      exitCode: (code: number) => string
+    }
     tool: {
       code: string
       copyCode: string
@@ -1610,6 +1708,30 @@ export interface Translations {
     noClipboardImage: string
     clipboardPasteFailed: string
     dropFiles: string
+    slash: {
+      /** Command descriptions by name; a command without an entry keeps its English one. */
+      descriptions: Record<string, string>
+      advanced: (command: string) => string
+      messaging: (command: string) => string
+      settings: (command: string) => string
+      terminal: (command: string) => string
+      modelPicker: (command: string) => string
+      sessionPicker: (command: string) => string
+      none: string
+      skinList: string
+      skinNext: string
+      skinCurrent: string
+      browseSessions: string
+      titleSet: (title: string, queued: boolean) => string
+      titleCleared: string
+      sessionBusy: string
+    }
+    gatewayError: string
+    openWindowFailed: string
+    openNewWindowFailed: string
+    addFiles: string
+    addFolders: string
+    attachPathFailed: (path: string) => string
     handoff: {
       pickPlatform: string
       success: (platform: string) => string
@@ -1803,6 +1925,8 @@ export interface Translations {
     truncated: string
   }
   direction: {
+    /** Card states by their board name; without an entry the name itself is shown. */
+    statuses: Record<string, string>
     due: string
     dueToday: string
     dueTomorrow: string

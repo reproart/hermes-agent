@@ -15,6 +15,8 @@ describe('desktop i18n languages', () => {
     expect(normalizeLocale('zh_HK')).toBe('zh-hant')
     expect(normalizeLocale('ja')).toBe('ja')
     expect(normalizeLocale('ja-JP')).toBe('ja')
+    expect(normalizeLocale('ru')).toBe('ru')
+    expect(normalizeLocale('ru_RU')).toBe('ru')
   })
 
   it('falls back to English for empty or unsupported values', () => {
@@ -39,5 +41,6 @@ describe('desktop i18n languages', () => {
     expect(localeConfigValue('zh')).toBe('zh')
     expect(localeConfigValue('zh-hant')).toBe('zh-hant')
     expect(localeConfigValue('ja')).toBe('ja')
+    expect(localeConfigValue('ru')).toBe('ru')
   })
 })

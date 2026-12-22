@@ -31,6 +31,7 @@ import {
 } from '@/hermes'
 import { type Translations, useI18n } from '@/i18n'
 import { AlertTriangle, Clock } from '@/lib/icons'
+import { formatLocale } from '@/lib/locale-format'
 import { cn } from '@/lib/utils'
 import { $cronFocusJobId, $cronJobs, setCronFocusJobId, setCronJobs, updateCronJobs } from '@/store/cron'
 import { notify, notifyError } from '@/store/notifications'
@@ -115,7 +116,7 @@ function formatCronTime(minute: string, hour: string): string {
     return `${hour}:${minute}`
   }
 
-  return new Date(2000, 0, 1, numericHour, numericMinute).toLocaleTimeString(undefined, {
+  return new Date(2000, 0, 1, numericHour, numericMinute).toLocaleTimeString(formatLocale(), {
     hour: 'numeric',
     minute: '2-digit'
   })
@@ -223,7 +224,7 @@ function formatTime(iso?: null | string): string {
     return iso
   }
 
-  return date.toLocaleString()
+  return date.toLocaleString(formatLocale())
 }
 
 function matchesQuery(job: CronJob, q: string): boolean {
@@ -621,7 +622,7 @@ function formatRunTime(seconds?: null | number): string {
 
   const date = new Date(seconds * 1000)
 
-  return Number.isNaN(date.valueOf()) ? '—' : date.toLocaleString()
+  return Number.isNaN(date.valueOf()) ? '—' : date.toLocaleString(formatLocale())
 }
 
 // Runs are produced by the background scheduler tick (no UI signal), so poll

@@ -89,9 +89,12 @@ export function I18nProvider({ children, configClient = defaultConfigClient, ini
   const [saveError, setSaveError] = useState<Error | null>(null)
   const localeRef = useRef(locale)
 
+  // During render, not in an effect: children format dates and tool titles outside React's context, and an
+  // effect would run only after they had rendered in the previous language.
+  setRuntimeI18nLocale(locale)
+
   useEffect(() => {
     localeRef.current = locale
-    setRuntimeI18nLocale(locale)
   }, [locale])
 
   useEffect(() => {

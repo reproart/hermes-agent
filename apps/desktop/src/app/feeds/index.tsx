@@ -12,6 +12,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useI18n } from '@/i18n'
 import { feedCardDraft } from '@/lib/card-drafts'
 import { type FeedItem, feedLabel, filterItems, groupFeeds, itemMarkdown, unreadIn } from '@/lib/feeds'
+import { formatLocale, localeDateFormat } from '@/lib/locale-format'
 import { cn } from '@/lib/utils'
 import { saveAnswerToNotes } from '@/store/direction-notes'
 import {
@@ -54,7 +55,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
   )
 }
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
+const dateFormat = localeDateFormat({ day: 'numeric', month: 'short' })
 
 interface FeedsViewProps extends React.ComponentProps<'section'> {
   setStatusbarItemGroup?: SetStatusbarItemGroup
@@ -341,7 +342,7 @@ export function FeedsView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
                       {item.title}
                     </span>
                     <span className="block truncate text-xs text-(--ui-text-tertiary)">
-                      {item.feed_title} · {dateFormat.format(new Date(item.published * 1000))}
+                      {item.feed_title} · {dateFormat().format(new Date(item.published * 1000))}
                     </span>
                   </span>
                 </button>
@@ -548,7 +549,7 @@ function ManageFeeds({ profile }: { profile: string }) {
           <p className="truncate px-1.5 text-[0.6875rem] text-(--ui-text-tertiary)" title={feed.url}>
             {feed.url} ·{' '}
             {feed.last_checked
-              ? `${copy.checked} ${new Date(feed.last_checked * 1000).toLocaleString()}`
+              ? `${copy.checked} ${new Date(feed.last_checked * 1000).toLocaleString(formatLocale())}`
               : copy.neverChecked}
           </p>
           {feed.error && <p className="px-1.5 text-[0.6875rem] text-destructive">{feed.error}</p>}
@@ -651,7 +652,7 @@ function ItemPreview({ item, onClose, profile }: { item: FeedItem; onClose: () =
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold">{item.title}</h2>
           <p className="truncate text-[0.6875rem] text-(--ui-text-tertiary)">
-            {[item.feed_title, item.author, new Date(item.published * 1000).toLocaleDateString()]
+            {[item.feed_title, item.author, new Date(item.published * 1000).toLocaleDateString(formatLocale())]
               .filter(Boolean)
               .join(' · ')}
           </p>

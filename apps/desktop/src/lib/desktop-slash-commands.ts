@@ -1,3 +1,5 @@
+import { currentTranslations } from '@/i18n'
+
 export interface CommandsCatalogSection {
   name: string
   pairs: [string, string][]
@@ -172,18 +174,10 @@ const ALIAS_TO_CANONICAL = new Map<string, string>(
   ALL_SPECS.flatMap(spec => (spec.aliases ?? []).map(alias => [alias, spec.name] as const))
 )
 
-const UNAVAILABLE_MESSAGE: Record<DesktopUnavailableReason, (command: string) => string> = {
-  advanced: command =>
-    `${command} is not shown in the desktop slash palette. Use the relevant desktop control or terminal interface instead.`,
-  messaging: command => `${command} is only used from messaging platforms.`,
-  settings: command => `${command} is managed from the desktop sidebar.`,
-  terminal: command => `${command} is only available in the terminal interface.`
-}
-
-const PICKER_UNAVAILABLE_MESSAGE: Record<DesktopPickerId, (command: string) => string> = {
-  model: command => `${command} uses the desktop model picker instead of a slash command.`,
-  session: command => `${command} uses the desktop session picker instead of a slash command.`
-}
+const PICKER_MESSAGE = { model: 'modelPicker', session: 'sessionPicker' } as const satisfies Record<
+  DesktopPickerId,
+  string
+>
 
 function normalizeCommand(command: string): string {
   const trimmed = command.trim()
@@ -283,18 +277,22 @@ export function desktopSlashUnavailableMessage(command: string): string | null {
   }
 
   if (surface.kind === 'unavailable') {
-    return UNAVAILABLE_MESSAGE[surface.reason](canonical)
+    return currentTranslations().desktop.slash[surface.reason](canonical)
   }
 
   if (surface.kind === 'picker') {
-    return PICKER_UNAVAILABLE_MESSAGE[surface.picker](canonical)
+    return currentTranslations().desktop.slash[PICKER_MESSAGE[surface.picker]](canonical)
   }
 
   return null
 }
 
 export function desktopSlashDescription(command: string, fallback = ''): string {
-  return SPEC_BY_NAME.get(canonicalDesktopSlashCommand(command))?.description || fallback
+  const canonical = canonicalDesktopSlashCommand(command)
+
+  return (
+    currentTranslations().desktop.slash.descriptions[canonical] || SPEC_BY_NAME.get(canonical)?.description || fallback
+  )
 }
 
 /**
@@ -317,17 +315,17 @@ export function desktopSkinSlashCompletions(
     {
       text: '/skin list',
       display: '/skin list',
-      meta: 'Show available desktop themes'
+      meta: currentTranslations().desktop.slash.skinList
     },
     {
       text: '/skin next',
       display: '/skin next',
-      meta: 'Cycle to the next desktop theme'
+      meta: currentTranslations().desktop.slash.skinNext
     },
     ...themes.map(theme => ({
       text: `/skin ${theme.name}`,
       display: `/skin ${theme.name}`,
-      meta: `${theme.label}${theme.name === activeThemeName ? ' (current)' : ''} - ${theme.description}`
+      meta: `${theme.label}${theme.name === activeThemeName ? ` (${currentTranslations().desktop.slash.skinCurrent})` : ''} - ${currentTranslations().settings.appearance.themeDescriptions[theme.name] ?? theme.description}`
     }))
   ]
 

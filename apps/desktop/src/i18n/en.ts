@@ -404,6 +404,7 @@ export const en: Translations = {
       system: { label: 'System', description: 'Follow OS appearance' }
     },
     appearance: {
+      themeDescriptions: {},
       title: 'Appearance',
       intro:
         'These are desktop-only display preferences. Mode controls brightness; theme controls the accent palette and chat surface styling.',
@@ -433,6 +434,49 @@ export const en: Translations = {
     },
     fieldLabels: FIELD_LABELS,
     fieldDescriptions: FIELD_DESCRIPTIONS,
+    optionLabels: {},
+    completionSounds: {},
+    uninstall: {
+      title: 'Danger zone',
+      checking: "Checking what's installed…",
+      confirmTitle: 'Confirm uninstall',
+      removes: what => `This removes ${what}. This can't be undone.`,
+      app: 'App:',
+      uninstalling: 'Uninstalling…',
+      confirm: 'Yes, uninstall',
+      heading: 'Uninstall Hermes',
+      intro: 'Choose how much to remove. The app closes to finish the job; reopen the installer any time to come back.',
+      startFailed: 'Uninstall could not start.',
+      modes: {
+        gui: {
+          title: 'Uninstall Chat GUI only',
+          description: 'Remove this desktop app. The Hermes agent, your config, and chats all stay.',
+          consequence: 'the desktop Chat GUI (this app and its data)'
+        },
+        lite: {
+          title: 'Uninstall GUI + agent, keep my data',
+          description:
+            'Remove the app and the Hermes agent, but keep config, chats, and secrets for a future reinstall.',
+          consequence: 'the Chat GUI and the Hermes agent (config, chats, and secrets are kept)'
+        },
+        full: {
+          title: 'Uninstall everything',
+          description: 'Remove the app, the agent, and all user data — config, chats, scheduled jobs, secrets, logs.',
+          consequence: 'EVERYTHING — the Chat GUI, the Hermes agent, and all of your config, chats, secrets, and logs'
+        }
+      }
+    },
+    memoryProvider: {
+      loading: 'Loading memory provider settings...',
+      loadFailed: 'Memory provider settings failed to load',
+      title: label => `${label} settings`,
+      saved: label => `${label} saved`,
+      savedMessage: 'Memory provider configuration updated.',
+      saveFailed: label => `Failed to save ${label} settings`,
+      fieldSet: label => `${label} set`,
+      fieldNotSet: label => `${label} not set`,
+      keepValue: 'Leave blank to keep current value'
+    },
     about: {
       heading: 'Hermes Desktop',
       version: value => `Version ${value}`,
@@ -608,6 +652,9 @@ export const en: Translations = {
       auxiliaryTitle: 'Auxiliary models',
       resetAllToMain: 'Reset all to main',
       auxiliaryDesc: 'Helper tasks run on the main model by default. Assign a dedicated model to any task to override.',
+      staleAuxiliary: (count, names, provider) =>
+        `${count} auxiliary task${count === 1 ? '' : 's'} (${names}) still run on ${provider}, not your main model.`,
+      otherProviders: 'other providers',
       setToMain: 'Set to main',
       change: 'Change',
       autoUseMain: 'auto · use main model',
@@ -1478,6 +1525,15 @@ export const en: Translations = {
     errorTitle: 'Update didn’t finish',
     errorBody: 'No worries — nothing was lost. You can try again now.',
     notNow: 'Not now',
+    changelog: {
+      new: "What's new",
+      fixed: 'Fixed',
+      faster: 'Faster',
+      improved: 'Improved',
+      other: 'Other improvements',
+      inThisUpdate: 'In this update',
+      generic: 'Improvements and fixes'
+    },
     applyStatus: {
       preparing: 'Updating backend…',
       pulling: 'Backend updating…',
@@ -1558,6 +1614,19 @@ export const en: Translations = {
     getKey: 'Get a key',
     replaceCurrent: 'Replace current value',
     pasteApiKey: 'Paste API key',
+    ready: 'Hermes is ready',
+    connectedMessage: provider => `${provider} connected.`,
+    directAccess: provider => `Direct API access to ${provider}.`,
+    startFailed: error => `Could not start sign-in: ${error}`,
+    pollingFailed: error => `Polling failed: ${error}`,
+    enterEndpoint: 'Enter the endpoint URL first.',
+    unreachable: url => `Could not reach ${url}.`,
+    noServedModels: url =>
+      `Connected to ${url}, but it advertised no models at /v1/models. Start a model on that endpoint and try again.`,
+    stillUnreachable: url => `Saved, but Hermes still cannot reach ${url}.`,
+    localEndpoint: 'Local / custom endpoint',
+    saveLabelFailed: label => `Could not save ${label}`,
+    changeModelFailed: 'Could not change model',
     localApiKeyPlaceholder: 'API key (optional — only if your endpoint requires one)',
     couldNotSave: 'Could not save credential.',
     connecting: 'Connecting',
@@ -1624,10 +1693,12 @@ export const en: Translations = {
   },
 
   shell: {
+    resizePane: id => `Resize ${id}`,
     windowControls: 'Window controls',
     paneControls: 'Pane controls',
     appControls: 'App controls',
     modelMenu: {
+      efforts: {},
       search: 'Search models',
       noModels: 'No models found',
       editModels: 'Edit Models…',
@@ -1884,6 +1955,46 @@ export const en: Translations = {
       skip: 'Skip',
       send: 'Send'
     },
+    toolTitles: {},
+    toolCounts: {},
+    toolText: {
+      running: action => `Running ${action}`,
+      read: (target, done) => `${done ? 'Read' : 'Reading'} ${target}`,
+      open: (target, done) => `${done ? 'Opened' : 'Opening'} ${target}`,
+      search: (query, done) => `${done ? 'Searched' : 'Searching'} “${query}”`,
+      command: (command, done) => `${done ? 'Ran' : 'Running'} · ${command}`,
+      code: (code, done) => `${done ? 'Ran code' : 'Running code'} · ${code}`,
+      navigated: 'Navigated in browser',
+      snapshotTaken: 'Captured a browser accessibility snapshot',
+      snapshotStats: (buttons, links, inputs) => `${buttons} buttons · ${links} links · ${inputs} inputs`,
+      topControls: labels => `Top controls: ${labels}`,
+      clickedPage: 'Clicked on page',
+      clickedRef: ref => `Clicked page element (internal ref ${ref})`,
+      clicked: target => `Clicked ${target}`,
+      field: name => `Field: ${name}`,
+      value: value => `Value: ${value}`,
+      filledInput: 'Filled page input',
+      query: query => `Query: ${query}`,
+      queriedWeb: 'Queried web sources',
+      executed: 'Executed command',
+      changedFile: 'Changed file',
+      fetchedPage: 'Fetched webpage',
+      cronJobs: count => (count ? `${count} cron job${count === 1 ? '' : 's'}` : 'No cron jobs'),
+      cronNone: 'No cron jobs scheduled',
+      cronSchedule: 'Schedule',
+      cronRepeat: 'Repeat',
+      cronDelivery: 'Delivery',
+      cronNextRun: 'Next run',
+      details: 'Details',
+      searchResults: 'Search results',
+      snapshotSummary: 'Snapshot summary',
+      commandOutput: 'Command output',
+      errorDetails: 'Error details',
+      error: 'Tool returned an error.',
+      unsuccessful: 'Tool returned success=false.',
+      badStatus: status => `Tool returned status "${status}".`,
+      exitCode: code => `Command failed with exit code ${code}.`
+    },
     tool: {
       code: 'Code',
       copyCode: 'Copy code',
@@ -1984,6 +2095,31 @@ export const en: Translations = {
     noClipboardImage: 'No image found in clipboard',
     clipboardPasteFailed: 'Clipboard paste failed',
     dropFiles: 'Drop files',
+    slash: {
+      descriptions: {},
+      advanced: command =>
+        `${command} is not shown in the desktop slash palette. Use the relevant desktop control or terminal interface instead.`,
+      messaging: command => `${command} is only used from messaging platforms.`,
+      settings: command => `${command} is managed from the desktop sidebar.`,
+      terminal: command => `${command} is only available in the terminal interface.`,
+      modelPicker: command => `${command} uses the desktop model picker instead of a slash command.`,
+      sessionPicker: command => `${command} uses the desktop session picker instead of a slash command.`,
+      none: 'No desktop commands available.',
+      skinList: 'Show available desktop themes',
+      skinNext: 'Cycle to the next desktop theme',
+      skinCurrent: 'current',
+      browseSessions: 'Browse all sessions…',
+      titleSet: (title, queued) =>
+        `Session title set: ${title}${queued ? ' (queued while session initializes)' : ''}`,
+      titleCleared: 'Session title cleared.',
+      sessionBusy: 'session busy — /interrupt the current turn before sending this command'
+    },
+    gatewayError: 'Hermes error',
+    openWindowFailed: 'Could not open chat in a new window',
+    openNewWindowFailed: 'Could not open new session window',
+    addFiles: 'Add files as context',
+    addFolders: 'Add folders as context',
+    attachPathFailed: path => `Could not attach ${path}`,
     handoff: {
       pickPlatform: 'Choose a destination',
       success: platform => `Handed off to ${platform}. Resume here anytime.`,
@@ -2179,6 +2315,7 @@ export const en: Translations = {
     truncated: 'Showing the newest notes only.'
   },
   direction: {
+    statuses: {},
     due: 'Due date',
     dueToday: 'Today',
     dueTomorrow: 'Tomorrow',

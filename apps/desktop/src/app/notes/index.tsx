@@ -10,6 +10,7 @@ import { useI18n } from '@/i18n'
 import { noteCardDraft } from '@/lib/card-drafts'
 import { directionBoardSlug } from '@/lib/direction-cards'
 import { FileText } from '@/lib/icons'
+import { localeDateFormat } from '@/lib/locale-format'
 import { filterNotes, parseNotesQuery, tagCounts } from '@/lib/notes-filter'
 import { cn } from '@/lib/utils'
 import {
@@ -34,7 +35,7 @@ import { NoteEditor } from './note-editor'
 import { SemanticResultList, SemanticSetup, useSemanticResults } from './semantic-results'
 import { NotesTagFilter } from './tag-filter'
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+const dateFormat = localeDateFormat({ day: 'numeric', month: 'short', year: 'numeric' })
 
 interface NotesViewProps extends React.ComponentProps<'section'> {
   setStatusbarItemGroup?: SetStatusbarItemGroup
@@ -257,7 +258,7 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
                 </button>
                 {!selected && (
                   <span className="shrink-0 text-xs text-(--ui-text-tertiary)">
-                    {dateFormat.format(new Date(file.mtimeMs))}
+                    {dateFormat().format(new Date(file.mtimeMs))}
                   </span>
                 )}
                 {!selected && (

@@ -1137,7 +1137,7 @@ export function useMessageStream({
           notify({
             id: `gateway-error:${errorMessage}`,
             kind: 'error',
-            title: 'Hermes error',
+            title: translateNow('desktop.gatewayError'),
             message: errorMessage
           })
         }

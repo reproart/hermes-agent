@@ -23,6 +23,7 @@ import { ExpandableBlock } from '@/components/chat/expandable-block'
 import { PreviewAttachment } from '@/components/chat/preview-attachment'
 import { chunkByLines, SyntaxHighlighter } from '@/components/chat/shiki-highlighter'
 import { ZoomableImage } from '@/components/chat/zoomable-image'
+import { translateNow } from '@/i18n'
 import { normalizeExternalUrl, openExternalLink, PrettyLink } from '@/lib/external-link'
 import { createMemoizedMathPlugin } from '@/lib/katex-memo'
 import { preprocessMarkdown } from '@/lib/markdown-preprocess'
@@ -220,7 +221,7 @@ function MediaAttachment({ path }: { path: string }) {
         openExternalLink(mediaExternalUrl(path))
       }}
     >
-      {failed ? `Open ${name}` : `Loading ${name}...`}
+      {failed ? translateNow('preview.web.openTarget', name) : `${translateNow('common.loading')} ${name}`}
     </a>
   )
 }

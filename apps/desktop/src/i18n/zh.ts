@@ -397,6 +397,7 @@ export const zh: Translations = {
       system: { label: '跟随系统', description: '跟随系统外观' }
     },
     appearance: {
+      themeDescriptions: {},
       title: '外观',
       intro: '这些是仅桌面端的显示偏好。模式控制明暗；主题控制强调色与对话界面样式。',
       colorMode: '颜色模式',
@@ -630,6 +631,48 @@ export const zh: Translations = {
           'Hermes 从应用内更新时（无终端提示），保留本地源码修改（暂存）或丢弃（放弃）。通过终端更新时始终会询问。'
       }
     }),
+    optionLabels: {},
+    completionSounds: {},
+    uninstall: {
+      title: '危险区域',
+      checking: '正在检查已安装的内容…',
+      confirmTitle: '确认卸载',
+      removes: what => `这将移除${what}。此操作无法撤销。`,
+      app: '应用：',
+      uninstalling: '正在卸载…',
+      confirm: '是，卸载',
+      heading: '卸载 Hermes',
+      intro: '选择要移除的内容。应用将关闭以完成卸载；随时可以重新运行安装程序。',
+      startFailed: '无法开始卸载。',
+      modes: {
+        gui: {
+          title: '仅卸载聊天界面',
+          description: '移除此桌面应用。Hermes 智能体、配置和聊天都会保留。',
+          consequence: '桌面聊天界面（此应用及其数据）'
+        },
+        lite: {
+          title: '卸载界面和智能体，保留我的数据',
+          description: '移除应用和 Hermes 智能体，但保留配置、聊天和密钥，以便日后重新安装。',
+          consequence: '聊天界面和 Hermes 智能体（保留配置、聊天和密钥）'
+        },
+        full: {
+          title: '全部卸载',
+          description: '移除应用、智能体和所有用户数据：配置、聊天、定时任务、密钥、日志。',
+          consequence: '全部内容：聊天界面、Hermes 智能体，以及您的所有配置、聊天、密钥和日志'
+        }
+      }
+    },
+    memoryProvider: {
+      loading: '正在加载记忆提供方设置...',
+      loadFailed: '记忆提供方设置加载失败',
+      title: label => `${label} 设置`,
+      saved: label => `${label} 已保存`,
+      savedMessage: '记忆提供方配置已更新。',
+      saveFailed: label => `保存 ${label} 设置失败`,
+      fieldSet: label => `${label} 已设置`,
+      fieldNotSet: label => `${label} 未设置`,
+      keepValue: '留空以保留当前值'
+    },
     about: {
       heading: 'Hermes Desktop',
       version: value => `版本 ${value}`,
@@ -801,6 +844,8 @@ export const zh: Translations = {
       auxiliaryTitle: '辅助模型',
       resetAllToMain: '全部重置为主模型',
       auxiliaryDesc: '辅助任务默认使用主模型。你可以为任意任务指定专用模型。',
+      staleAuxiliary: (count, names, provider) => `${count} 个辅助任务（${names}）仍在 ${provider} 上运行，而不是主模型。`,
+      otherProviders: '其他提供方',
       setToMain: '设为主模型',
       change: '更改',
       autoUseMain: '自动 · 使用主模型',
@@ -1662,6 +1707,15 @@ export const zh: Translations = {
     errorTitle: '更新未完成',
     errorBody: '没有数据丢失。你可以现在重试。',
     notNow: '暂不',
+    changelog: {
+      new: '新功能',
+      fixed: '修复',
+      faster: '性能',
+      improved: '改进',
+      other: '其他改进',
+      inThisUpdate: '本次更新',
+      generic: '改进和修复'
+    },
     applyStatus: {
       preparing: '正在更新后端…',
       pulling: '后端更新中…',
@@ -1738,6 +1792,18 @@ export const zh: Translations = {
     getKey: '获取密钥',
     replaceCurrent: '替换当前值',
     pasteApiKey: '粘贴 API 密钥',
+    ready: 'Hermes 已就绪',
+    connectedMessage: provider => `${provider} 已连接。`,
+    directAccess: provider => `直接访问 ${provider} API。`,
+    startFailed: error => `无法开始登录：${error}`,
+    pollingFailed: error => `轮询失败：${error}`,
+    enterEndpoint: '请先输入端点 URL。',
+    unreachable: url => `无法访问 ${url}。`,
+    noServedModels: url => `已连接到 ${url}，但 /v1/models 未列出任何模型。请在该端点启动模型后重试。`,
+    stillUnreachable: url => `已保存，但 Hermes 仍无法访问 ${url}。`,
+    localEndpoint: '本地 / 自定义端点',
+    saveLabelFailed: label => `无法保存 ${label}`,
+    changeModelFailed: '无法更改模型',
     localApiKeyPlaceholder: 'API 密钥（可选 — 仅当端点需要时填写）',
     couldNotSave: '无法保存凭据。',
     connecting: '连接中',
@@ -1802,10 +1868,12 @@ export const zh: Translations = {
   },
 
   shell: {
+    resizePane: id => `调整面板大小：${id}`,
     windowControls: '窗口控件',
     paneControls: '面板控件',
     appControls: '应用控件',
     modelMenu: {
+      efforts: {},
       search: '搜索模型',
       noModels: '未找到模型',
       editModels: '编辑模型…',
@@ -2061,6 +2129,46 @@ export const zh: Translations = {
       skip: '跳过',
       send: '发送'
     },
+    toolTitles: {},
+    toolCounts: {},
+    toolText: {
+      running: action => `正在运行 ${action}`,
+      read: (target, done) => `${done ? '已读取' : '正在读取'} ${target}`,
+      open: (target, done) => `${done ? '已打开' : '正在打开'} ${target}`,
+      search: (query, done) => `${done ? '已搜索' : '正在搜索'}“${query}”`,
+      command: (command, done) => `${done ? '已运行' : '正在运行'} · ${command}`,
+      code: (code, done) => `${done ? '已运行代码' : '正在运行代码'} · ${code}`,
+      navigated: '已在浏览器中导航',
+      snapshotTaken: '已捕获浏览器无障碍快照',
+      snapshotStats: (buttons, links, inputs) => `${buttons} 个按钮 · ${links} 个链接 · ${inputs} 个输入框`,
+      topControls: labels => `主要控件：${labels}`,
+      clickedPage: '已点击页面',
+      clickedRef: ref => `已点击页面元素（内部引用 ${ref}）`,
+      clicked: target => `已点击 ${target}`,
+      field: name => `字段：${name}`,
+      value: value => `值：${value}`,
+      filledInput: '已填写页面输入框',
+      query: query => `查询：${query}`,
+      queriedWeb: '已查询网络来源',
+      executed: '已执行命令',
+      changedFile: '已更改文件',
+      fetchedPage: '已获取网页',
+      cronJobs: count => (count ? `${count} 个定时任务` : '没有定时任务'),
+      cronNone: '没有已安排的定时任务',
+      cronSchedule: '计划',
+      cronRepeat: '重复',
+      cronDelivery: '投递',
+      cronNextRun: '下次运行',
+      details: '详情',
+      searchResults: '搜索结果',
+      snapshotSummary: '快照摘要',
+      commandOutput: '命令输出',
+      errorDetails: '错误详情',
+      error: '工具返回错误。',
+      unsuccessful: '工具返回 success=false。',
+      badStatus: status => `工具返回状态“${status}”。`,
+      exitCode: code => `命令失败，退出代码 ${code}。`
+    },
     tool: {
       code: '代码',
       copyCode: '复制代码',
@@ -2160,6 +2268,29 @@ export const zh: Translations = {
     noClipboardImage: '剪贴板中没有图片',
     clipboardPasteFailed: '粘贴剪贴板失败',
     dropFiles: '拖放文件',
+    slash: {
+      descriptions: {},
+      advanced: command => `${command} 不在桌面斜杠命令面板中显示。请使用相应的桌面控件或终端界面。`,
+      messaging: command => `${command} 仅用于消息平台。`,
+      settings: command => `${command} 在桌面侧边栏中管理。`,
+      terminal: command => `${command} 仅在终端界面中可用。`,
+      modelPicker: command => `${command} 使用桌面模型选择器，而不是斜杠命令。`,
+      sessionPicker: command => `${command} 使用桌面会话选择器，而不是斜杠命令。`,
+      none: '没有可用的桌面命令。',
+      skinList: '显示可用的桌面主题',
+      skinNext: '切换到下一个桌面主题',
+      skinCurrent: '当前',
+      browseSessions: '浏览所有会话…',
+      titleSet: (title, queued) => `会话标题已设置：${title}${queued ? '（会话初始化期间已排队）' : ''}`,
+      titleCleared: '会话标题已清除。',
+      sessionBusy: '会话忙 — 发送此命令前请先用 /interrupt 中断当前轮次'
+    },
+    gatewayError: 'Hermes 错误',
+    openWindowFailed: '无法在新窗口中打开聊天',
+    openNewWindowFailed: '无法打开新会话窗口',
+    addFiles: '添加文件作为上下文',
+    addFolders: '添加文件夹作为上下文',
+    attachPathFailed: path => `无法附加 ${path}`,
     handoff: {
       pickPlatform: '选择目标平台',
       success: platform => `已移交到 ${platform}。随时可在此处恢复。`,
@@ -2354,6 +2485,7 @@ export const zh: Translations = {
     truncated: '仅显示最新的笔记。'
   },
   direction: {
+    statuses: {},
     due: '截止日期',
     dueToday: '今天',
     dueTomorrow: '明天',

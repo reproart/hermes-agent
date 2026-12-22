@@ -2330,6 +2330,23 @@ export const zh: Translations = {
     sources: { cards: '卡片', chats: '对话', feeds: '订阅', notes: '笔记' }
   },
   directions: {
+    calendar: {
+      title: '日历',
+      connect: '显示我的日历',
+      connectHint: '来自这台 Mac 上“日历”应用的日程：iCloud、Google 以及其中添加的其他账户。Hermes 只读取。',
+      disconnect: '隐藏日历',
+      settings: '日历设置',
+      loading: '正在加载日历…',
+      denied: 'macOS 不允许 Hermes 读取日历。请在“系统设置 → 隐私与安全性 → 日历”中允许完全访问。',
+      openSettings: '打开系统设置',
+      retry: '重试',
+      failed: '无法读取日历。',
+      free: '今天没有日程。',
+      allDay: '全天',
+      untitled: '无标题',
+      hideWeek: '收起未来 7 天',
+      showWeek: count => `未来 7 天：${count}`
+    },
     overdue: '已逾期',
     today: '今天',
     soon: '未来 7 天',

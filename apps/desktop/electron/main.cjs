@@ -25,7 +25,7 @@ const https = require('node:https')
 const net = require('node:net')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
-const { execFileSync, spawn } = require('node:child_process')
+const { execFile, execFileSync, spawn } = require('node:child_process')
 const { detectRemoteDisplay, isWindowsBinaryPathInWsl, isWslEnvironment } = require('./bootstrap-platform.cjs')
 const { runBootstrap } = require('./bootstrap-runner.cjs')
 const {
@@ -35,6 +35,7 @@ const {
   SESSION_WINDOW_MIN_HEIGHT,
   SESSION_WINDOW_MIN_WIDTH
 } = require('./session-windows.cjs')
+const { PRIVACY_SETTINGS, readCalendarForIpc } = require('./calendar.cjs')
 const { captureBounds, captureWindowUrl, createCaptureShortcut } = require('./quick-capture.cjs')
 const { canImportHermesCli, verifyHermesCli } = require('./backend-probes.cjs')
 const { probeGatewayWebSocket } = require('./gateway-ws-probe.cjs')
@@ -6194,10 +6195,13 @@ function disposeTerminalSession(id) {
 
 ipcMain.handle('hermes:fs:readDir', async (_event, dirPath) => readDirForIpc(dirPath))
 
+ipcMain.handle('hermes:calendar:events', async (_event, range) => readCalendarForIpc(range, { execFile }))
+ipcMain.handle('hermes:calendar:openSettings', () => shell.openExternal(PRIVACY_SETTINGS))
+
 ipcMain.handle('hermes:notes:list', async (_event, dirPath) => listNotesForIpc(dirPath))
 
 ipcMain.handle('hermes:notes:open', async (_event, filePath, app) =>
-  openNoteForIpc(filePath, { app, execFile: require('node:child_process').execFile, shell })
+  openNoteForIpc(filePath, { app, execFile, shell })
 )
 
 ipcMain.handle('hermes:notes:reveal', async (_event, filePath) => revealNoteForIpc(filePath, { shell }))

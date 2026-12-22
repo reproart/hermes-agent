@@ -190,6 +190,8 @@
         "CFBundleDisplayName": "Hermes",
         "CFBundleExecutable": "Hermes",
         "CFBundleName": "Hermes",
+        "NSCalendarsFullAccessUsageDescription": "Hermes shows your calendar events on the Today page. It only reads them.",
+        "NSCalendarsUsageDescription": "Hermes shows your calendar events on the Today page. It only reads them.",
         "NSAudioCaptureUsageDescription": "Hermes uses audio capture for voice conversations.",
         "NSMicrophoneUsageDescription": "Hermes uses the microphone for voice input and voice conversations."
       },

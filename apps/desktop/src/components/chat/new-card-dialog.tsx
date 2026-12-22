@@ -37,7 +37,7 @@ export function NewCardDialog() {
       setTitle(draft.title)
       setBody(draft.body)
       setOwner('me')
-      setDue(null)
+      setDue(draft.due ?? null)
       setProfile(directionBoardSlug(draft.profile))
       setBusy(false)
       setError(null)

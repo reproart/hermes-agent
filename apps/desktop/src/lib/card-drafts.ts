@@ -5,6 +5,8 @@ import { plainTitle } from '@/lib/note-slug'
 
 export interface CardDraft {
   body: string
+  /** 'YYYY-MM-DD' */
+  due?: string
   title: string
 }
 

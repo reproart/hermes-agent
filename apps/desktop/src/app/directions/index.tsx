@@ -10,6 +10,7 @@ import { useI18n } from '@/i18n'
 import { type OverviewCard } from '@/lib/direction-cards'
 import { RefreshCw } from '@/lib/icons'
 import { cn } from '@/lib/utils'
+import { loadCalendar } from '@/store/calendar'
 import { $overview, loadOverview, updateOverviewCard } from '@/store/directions-overview'
 import { $newChatProfile } from '@/store/profile'
 import { openWeekReview, refreshWeek } from '@/store/week-review'
@@ -18,6 +19,7 @@ import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
 import { OverlayView } from '../overlays/overlay-view'
 import { NEW_CHAT_ROUTE } from '../routes'
 
+import { CalendarSection } from './calendar-section'
 import { CardGroup } from './card-group'
 import { WeekReview } from './week-review'
 
@@ -34,7 +36,15 @@ export function DirectionsView({ onClose }: { onClose: () => void }) {
 
   const [params, setParams] = useSearchParams()
   const view = params.get('view') === 'week' ? 'week' : 'today'
-  const refresh = () => void (view === 'week' ? refreshWeek() : loadOverview())
+
+  const refresh = () => {
+    if (view === 'week') {
+      void refreshWeek()
+    } else {
+      void loadOverview()
+      void loadCalendar()
+    }
+  }
 
   useEffect(() => {
     void loadOverview()
@@ -124,6 +134,8 @@ export function DirectionsView({ onClose }: { onClose: () => void }) {
                 </button>
               ))}
             </div>
+
+            <CalendarSection />
 
             {nothing && <p className="py-8 text-center text-sm text-(--ui-text-secondary)">{copy.empty}</p>}
 

@@ -1771,6 +1771,23 @@ export interface Translations {
     sources: Record<'cards' | 'chats' | 'feeds' | 'notes', string>
   }
   directions: {
+    calendar: {
+      title: string
+      connect: string
+      connectHint: string
+      disconnect: string
+      settings: string
+      loading: string
+      denied: string
+      openSettings: string
+      retry: string
+      failed: string
+      free: string
+      allDay: string
+      untitled: string
+      hideWeek: string
+      showWeek: (count: number) => string
+    }
     overdue: string
     today: string
     soon: string

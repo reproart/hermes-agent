@@ -2159,6 +2159,23 @@ export const en: Translations = {
     sources: { cards: 'Cards', chats: 'Chats', feeds: 'Feeds', notes: 'Notes' }
   },
   directions: {
+    calendar: {
+      title: 'Calendar',
+      connect: 'Show my calendar',
+      connectHint: 'Events from the Calendar app on this Mac: iCloud, Google and other accounts added there. Hermes only reads them.',
+      disconnect: 'Hide the calendar',
+      settings: 'Calendar settings',
+      loading: 'Loading the calendar…',
+      denied: 'macOS does not let Hermes read the calendar. Allow full access in System Settings → Privacy & Security → Calendars.',
+      openSettings: 'Open System Settings',
+      retry: 'Try again',
+      failed: 'Could not read the calendar.',
+      free: 'No events today.',
+      allDay: 'All day',
+      untitled: 'Untitled',
+      hideWeek: 'Hide the next 7 days',
+      showWeek: count => `Next 7 days: ${count}`
+    },
     overdue: 'Overdue',
     today: 'Today',
     soon: 'Next 7 days',

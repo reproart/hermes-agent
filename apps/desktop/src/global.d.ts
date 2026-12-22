@@ -1,3 +1,4 @@
+import type { CalendarEvent } from '@/lib/calendar'
 export {}
 
 declare global {
@@ -70,6 +71,16 @@ declare global {
       revealLogs: () => Promise<{ ok: boolean; path: string; error?: string }>
       getRecentLogs: () => Promise<{ path: string; lines: string[] }>
       readDir: (path: string) => Promise<HermesReadDirResult>
+      /** The Mac's own calendar, read only; absent on other systems. The first call may show the system permission prompt. */
+      calendar?: {
+        events: (range: {
+          endMs: number
+          startMs: number
+        }) => Promise<
+          { error: string; status: 'error' } | { events: CalendarEvent[]; status: 'ok' } | { status: 'denied' }
+        >
+        openSettings: () => Promise<void>
+      }
       notes: {
         list: (dir: string) => Promise<HermesNotesList>
         open: (path: string, app?: 'default' | 'ia-writer') => Promise<{ app?: string; error?: string; ok: boolean }>

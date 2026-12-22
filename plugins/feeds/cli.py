@@ -151,7 +151,7 @@ import os, shlex, subprocess, sys
 ROOT = {project_root!r}  # where Hermes is installed; cron runs scripts from their own folder
 args = shlex.split({digest_args!r})
 cmd = [sys.executable, "-m", "hermes_cli.main", "feeds", "digest", "--scan", *args]
-done = subprocess.run(cmd, capture_output=True, text=True, timeout=240, cwd=ROOT if os.path.isdir(ROOT) else None)
+done = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=240, cwd=ROOT if os.path.isdir(ROOT) else None)
 sys.stdout.write(done.stdout)
 if done.returncode != 0:
     sys.stderr.write(done.stderr[-2000:])

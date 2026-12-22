@@ -112,9 +112,14 @@ class TestApiServerAdapterToolset:
                                         "provider": None, "api_mode": None,
                                         "command": None, "args": []}
             mock_model.return_value = "test/model"
-            # User overrides with just web and terminal
+            # User overrides with just web and terminal. Saving the choice in
+            # `hermes tools` also records the plugin toolsets that were on offer;
+            # without that record a plugin toolset counts as new and defaults on.
+            from hermes_cli.tools_config import _get_plugin_toolset_keys
+
             mock_config.return_value = {
-                "platform_toolsets": {"api_server": ["web", "terminal"]}
+                "platform_toolsets": {"api_server": ["web", "terminal"]},
+                "known_plugin_toolsets": {"api_server": sorted(_get_plugin_toolset_keys())},
             }
             mock_agent_cls.return_value = MagicMock()
 

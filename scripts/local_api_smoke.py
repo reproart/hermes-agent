@@ -157,9 +157,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"Cannot read {path}: {exc}\nIs the API on (Settings -> Local API) and the gateway running?", file=sys.stderr)
         return 2
     pid = info.get("pid")
-    if isinstance(pid, int):
+    if isinstance(pid, int) and os.name == "posix":  # on Windows signal 0 is not a no-op
         try:
-            os.kill(pid, 0)
+            os.kill(pid, 0)  # windows-footgun: ok
         except ProcessLookupError:
             print(f"Note: pid {pid} from {path.name} is not running; the file may be stale.", file=sys.stderr)
         except OSError:

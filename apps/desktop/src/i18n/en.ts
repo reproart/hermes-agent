@@ -1292,7 +1292,6 @@ export const en: Translations = {
       messaging: 'Messaging',
       artifacts: 'Artifacts',
       search: 'Search',
-      today: 'Today',
       notes: 'Notes',
       feeds: 'Feeds'
     },
@@ -2356,7 +2355,6 @@ export const en: Translations = {
     reminderPast: 'Pick a time at least a minute from now.',
     reminderNeedsHome: 'set a home channel first',
     reminderNote: 'Sent while Hermes (the app or its gateway) is running; a reminder missed while it is closed is skipped.',
-    allDirections: 'All directions',
     actionFailed: 'That did not work:',
     confirmDelete: 'Delete?',
     delete: 'Delete',

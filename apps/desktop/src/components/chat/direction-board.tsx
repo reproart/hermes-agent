@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 
 import { DIRECTIONS_ROUTE } from '@/app/routes'
 import { Button } from '@/components/ui/button'
+import { Codicon } from '@/components/ui/codicon'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -157,8 +158,14 @@ export function DirectionBoard({ intro }: { intro?: IntroProps }) {
     <div className="flex w-full max-w-xl flex-col gap-3 px-4">
       <div className="flex items-center justify-between">
         <h2 className="text-sm font-semibold tracking-wide text-(--ui-text-secondary) uppercase">{profile}</h2>
-        <Button onClick={() => navigate(DIRECTIONS_ROUTE)} size="xs" variant="text">
-          {copy.allDirections}
+        <Button
+          aria-label={t.directions.title}
+          onClick={() => navigate(DIRECTIONS_ROUTE)}
+          size="icon-xs"
+          title={t.directions.title}
+          variant="ghost"
+        >
+          <Codicon name="calendar" size="1rem" />
         </Button>
       </div>
 

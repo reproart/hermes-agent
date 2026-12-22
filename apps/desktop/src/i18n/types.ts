@@ -1967,7 +1967,6 @@ export interface Translations {
     reminderPast: string
     reminderNeedsHome: string
     reminderNote: string
-    allDirections: string
     actionFailed: string
     confirmDelete: string
     delete: string

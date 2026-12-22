@@ -1475,7 +1475,6 @@ export const zh: Translations = {
       messaging: '消息平台',
       artifacts: '产物',
       search: '搜索',
-      today: '今天',
       notes: '笔记',
       feeds: 'RSS 订阅'
     },
@@ -2526,7 +2525,6 @@ export const zh: Translations = {
     reminderPast: '请选择至少一分钟之后的时间。',
     reminderNeedsHome: '请先设置主频道',
     reminderNote: '仅在 Hermes（应用或其网关）运行时发送；关闭期间错过的提醒会被跳过。',
-    allDirections: '所有方向',
     actionFailed: '操作失败：',
     confirmDelete: '确认删除？',
     delete: '删除',

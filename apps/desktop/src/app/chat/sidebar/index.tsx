@@ -95,7 +95,7 @@ import {
   sessionPinId
 } from '@/store/session'
 
-import { type AppView, ARTIFACTS_ROUTE, DIRECTIONS_ROUTE, FEEDS_ROUTE, MESSAGING_ROUTE, NOTES_ROUTE, SEARCH_ROUTE, SKILLS_ROUTE } from '../../routes'
+import { type AppView, ARTIFACTS_ROUTE, FEEDS_ROUTE, MESSAGING_ROUTE, NOTES_ROUTE, SEARCH_ROUTE, SKILLS_ROUTE } from '../../routes'
 import { SidebarPanelLabel } from '../../shell/sidebar-label'
 import type { SidebarNavItem } from '../../types'
 
@@ -125,7 +125,6 @@ const SIDEBAR_NAV: SidebarNavItem[] = [
     action: 'new-session'
   },
   { id: 'search', label: '', icon: props => <Codicon name="search" {...props} />, route: SEARCH_ROUTE },
-  { id: 'today', label: '', icon: props => <Codicon name="calendar" {...props} />, route: DIRECTIONS_ROUTE },
   {
     id: 'skills',
     label: '',
@@ -821,7 +820,6 @@ export function ChatSidebar({
 
                 const active =
                   (item.id === 'search' && currentView === 'search') ||
-                  (item.id === 'today' && currentView === 'directions') ||
                   (item.id === 'skills' && currentView === 'skills') ||
                   (item.id === 'messaging' && currentView === 'messaging') ||
                   (item.id === 'artifacts' && currentView === 'artifacts') ||

@@ -1617,7 +1617,6 @@ export const ru: Translations = {
       messaging: 'Мессенджеры',
       artifacts: 'Артефакты',
       search: 'Поиск',
-      today: 'Сегодня',
       notes: 'Заметки',
       feeds: 'Ленты'
     },
@@ -2783,7 +2782,6 @@ export const ru: Translations = {
     reminderNeedsHome: 'сначала задайте домашний канал',
     reminderNote:
       'Приходит, пока Hermes (приложение или его шлюз) запущен. Если в это время он закрыт, напоминание пропадёт.',
-    allDirections: 'Все направления',
     actionFailed: 'Не получилось:',
     confirmDelete: 'Удалить?',
     delete: 'Удалить',

@@ -122,7 +122,7 @@ export type CommandDispatchResponse =
   | SendCommandDispatchResponse
   | PrefillCommandDispatchResponse
 
-export type SidebarNavId = 'artifacts' | 'command-center' | 'feeds' | 'messaging' | 'new-session' | 'notes' | 'search' | 'settings' | 'skills' | 'today'
+export type SidebarNavId = 'artifacts' | 'command-center' | 'feeds' | 'messaging' | 'new-session' | 'notes' | 'search' | 'settings' | 'skills'
 
 export interface SidebarNavItem {
   id: SidebarNavId

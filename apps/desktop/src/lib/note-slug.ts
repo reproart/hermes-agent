@@ -101,6 +101,23 @@ function stripMarkdown(text: string): string {
     .replace(/[`*_~]/g, '')
 }
 
+/** A readable one-line title from Markdown: its first heading or line, without markup, cut at a word. '' if there is none. */
+export function plainTitle(markdown: string, max = 120): string {
+  const text = stripMarkdown(titleSource(markdown))
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[\s:]+$/, '')
+
+  if (text.length <= max) {
+    return text
+  }
+
+  const cut = text.slice(0, max)
+  const boundary = cut.lastIndexOf(' ')
+
+  return `${(boundary >= max * 0.5 ? cut.slice(0, boundary) : cut).trimEnd()}…`
+}
+
 function pad(n: number) {
   return String(n).padStart(2, '0')
 }

@@ -10,6 +10,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { CopyButton } from '@/components/ui/copy-button'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useI18n } from '@/i18n'
+import { feedCardDraft } from '@/lib/card-drafts'
 import { type FeedItem, feedLabel, filterItems, groupFeeds, itemMarkdown, unreadIn } from '@/lib/feeds'
 import { cn } from '@/lib/utils'
 import { saveAnswerToNotes } from '@/store/direction-notes'
@@ -33,6 +34,7 @@ import {
   setFeedSort,
   setFeedUnreadOnly
 } from '@/store/feeds'
+import { beginNewCard } from '@/store/new-card'
 import { notify, notifyError } from '@/store/notifications'
 import { $activeGatewayProfile, $newChatProfile, normalizeProfileKey } from '@/store/profile'
 
@@ -603,12 +605,14 @@ function InterestsEditor({ profile }: { profile: string }) {
 function ItemPreview({ item, onClose, profile }: { item: FeedItem; onClose: () => void; profile: string }) {
   const copy = useI18n().t.feeds
   const notesCopy = useI18n().t.directionNotes
+  const cardCopy = useI18n().t.direction
   const body = (item.content || item.summary || '').trim()
   const navigate = useNavigate()
   const { pathname } = useLocation()
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
+    // An open dialog above takes Escape for itself (and marks it handled).
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && !event.defaultPrevented && onClose()
 
     window.addEventListener('keydown', onKey)
 
@@ -654,6 +658,9 @@ function ItemPreview({ item, onClose, profile }: { item: FeedItem; onClose: () =
         </Button>
         <Button onClick={save} size="xs" variant="ghost">
           {copy.saveToNotes}
+        </Button>
+        <Button onClick={() => beginNewCard(profile, feedCardDraft(item))} size="xs" variant="ghost">
+          {cardCopy.makeCard}
         </Button>
         <CopyButton appearance="icon" buttonSize="icon-xs" label={copy.copyText} text={itemMarkdown(item)} />
         <Button

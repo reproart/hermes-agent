@@ -2147,6 +2147,15 @@ export const en: Translations = {
     truncated: 'Showing the newest notes only.'
   },
   direction: {
+    makeCard: 'Make a card',
+    newCard: 'New card',
+    newCardHint: 'It goes to the direction’s board.',
+    newCardAgentHint: 'A background agent starts on it right away.',
+    cardTitle: 'Title',
+    cardDirection: 'Direction',
+    createCard: 'Create',
+    cardCreated: 'Card created',
+    openBoard: 'Open board',
     add: 'Add',
     moveToDirection: 'Move to direction…',
     noOtherDirections: 'No other directions yet.',

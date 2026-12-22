@@ -168,6 +168,23 @@ export function createCard(profile: string, title: string, owner: CardOwner) {
   )
 }
 
+/**
+ * Add a card from outside the board (an answer, a feed item, a note). Rejects when it was not saved,
+ * so the caller keeps the text; the board on screen is refreshed only if it is this direction's.
+ */
+export async function addCard(profile: string, card: { body: string; owner: CardOwner; title: string }) {
+  await ensureBoard(profile)
+  await api(`${KANBAN}/tasks?${boardQuery(profile)}`, 'POST', {
+    ...(card.owner === 'agent' ? { assignee: directionBoardSlug(profile) } : {}),
+    ...(card.body.trim() ? { body: card.body.trim() } : {}),
+    title: card.title.trim()
+  })
+
+  if ($direction.get().profile === profile) {
+    await refresh()
+  }
+}
+
 export function setCardOwner(profile: string, card: DirectionCard, owner: CardOwner) {
   const assignee = owner === 'agent' ? directionBoardSlug(profile) : null
   const readyNow = owner === 'agent' && card.status !== 'ready' && !cardIsDone(card)

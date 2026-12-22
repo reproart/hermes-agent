@@ -7,6 +7,7 @@ import { Codicon } from '@/components/ui/codicon'
 import { CopyButton } from '@/components/ui/copy-button'
 import type { HermesNoteFile } from '@/global'
 import { useI18n } from '@/i18n'
+import { noteCardDraft } from '@/lib/card-drafts'
 import { directionBoardSlug } from '@/lib/direction-cards'
 import { FileText } from '@/lib/icons'
 import { filterNotes, parseNotesQuery, tagCounts } from '@/lib/notes-filter'
@@ -19,6 +20,7 @@ import {
   setDirectionNotesDir,
   syncNotesLibrary
 } from '@/store/direction-notes'
+import { beginNewCard } from '@/store/new-card'
 import { notifyError } from '@/store/notifications'
 import { $activeGatewayProfile, $newChatProfile, normalizeProfileKey } from '@/store/profile'
 import { $semanticStatus, refreshSemanticStatus } from '@/store/semantic-search'
@@ -279,7 +281,7 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
               onSaved={() => void loadNotes(profile)}
             />
           ) : (
-            <NotePreview act={act} file={selected} onClose={() => setSelected(null)} onEdit={() => setEditing(true)} />
+            <NotePreview act={act} file={selected} onClose={() => setSelected(null)} onEdit={() => setEditing(true)} profile={profile} />
           ))}
       </div>
     </PageSearchShell>
@@ -295,14 +297,17 @@ function NotePreview({
   act,
   file,
   onClose,
-  onEdit
+  onEdit,
+  profile
 }: {
   act: (run: () => Promise<{ error?: string; ok: boolean }>) => void
   file: HermesNoteFile
   onClose: () => void
   onEdit: () => void
+  profile: string
 }) {
   const copy = useI18n().t.directionNotes
+  const cardCopy = useI18n().t.direction
   const [state, setState] = useState<{ error?: string; text?: string; truncated?: boolean }>({})
 
   useEffect(() => {
@@ -320,7 +325,8 @@ function NotePreview({
   }, [file.path])
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
+    // An open dialog above takes Escape for itself (and marks it handled).
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && !event.defaultPrevented && onClose()
 
     window.addEventListener('keydown', onKey)
 
@@ -343,6 +349,9 @@ function NotePreview({
           variant="ghost"
         >
           {copy.openInWriter}
+        </Button>
+        <Button disabled={state.text === undefined} onClick={() => beginNewCard(profile, noteCardDraft(file, state.text ?? ''))} size="xs" variant="ghost">
+          {cardCopy.makeCard}
         </Button>
         <CopyButton
           appearance="icon"

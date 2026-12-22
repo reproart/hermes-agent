@@ -62,6 +62,7 @@ import {
 import { uploadComposerAttachment } from '@/app/session/hooks/use-prompt-actions'
 import { ClarifyTool } from '@/components/assistant-ui/clarify-tool'
 import { DirectiveContent, hermesDirectiveFormatter } from '@/components/assistant-ui/directive-text'
+import { MakeCardButton } from '@/components/assistant-ui/make-card-button'
 import { MarkdownText, MarkdownTextContent } from '@/components/assistant-ui/markdown-text'
 import { SaveToNotesButton } from '@/components/assistant-ui/save-to-notes-button'
 import { ThreadMessageList } from '@/components/assistant-ui/thread-list'
@@ -692,6 +693,7 @@ const AssistantActionBar: FC<MessageActionProps> = ({ messageId, getMessageText,
       >
         <CopyButton appearance="icon" buttonSize="icon" label={copy.copy} text={getMessageText} />
         <SaveToNotesButton getMessageText={getMessageText} />
+        <MakeCardButton getMessageText={getMessageText} />
         <ActionBarPrimitive.Reload asChild>
           <TooltipIconButton onClick={() => triggerHaptic('submit')} tooltip={copy.refresh}>
             <Codicon name="refresh" />

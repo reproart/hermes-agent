@@ -1774,6 +1774,15 @@ export interface Translations {
     truncated: string
   }
   direction: {
+    makeCard: string
+    newCard: string
+    newCardHint: string
+    newCardAgentHint: string
+    cardTitle: string
+    cardDirection: string
+    createCard: string
+    cardCreated: string
+    openBoard: string
     add: string
     moveToDirection: string
     noOtherDirections: string

@@ -2322,6 +2322,15 @@ export const zh: Translations = {
     truncated: '仅显示最新的笔记。'
   },
   direction: {
+    makeCard: '创建卡片',
+    newCard: '新卡片',
+    newCardHint: '卡片会添加到该方向的看板。',
+    newCardAgentHint: '后台智能体会立即开始处理。',
+    cardTitle: '标题',
+    cardDirection: '方向',
+    createCard: '创建',
+    cardCreated: '已创建卡片',
+    openBoard: '打开看板',
     add: '添加',
     moveToDirection: '移动到其他方向…',
     noOtherDirections: '还没有其他方向。',

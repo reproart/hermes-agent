@@ -48,6 +48,16 @@ function find(Mail, id) {
 
 const addresses = list => safe(() => list.address(), [])
 
+const plain = text => (text || '').replace(/\s+/g, ' ').trim()
+const kept = (draft, body) => plain(safe(() => draft.content(), '')).includes(plain(body))
+
+function saved(draft, inThread) {
+  draft.save()
+  const out = { subject: draft.subject(), to: addresses(draft.toRecipients), cc: addresses(draft.ccRecipients) }
+  if (inThread !== null) out.in_thread = inThread
+  return out
+}
+
 const ACTIONS = {
   list(Mail, ask) {
     const tests = [{ dateReceived: { _greaterThan: new Date(ask.since) } }]
@@ -71,12 +81,38 @@ const ACTIONS = {
   },
 
   draft(Mail, ask) {
-    const draft = Mail.OutgoingMessage({ subject: ask.subject, content: ask.body, visible: true })
+    let body = ask.body
+    let subject = ask.subject
+    let to = ask.to
+    let cc = ask.cc
+    let original = null
+
+    if (ask.reply_to !== null) {
+      original = find(Mail, ask.reply_to)
+      const text = safe(() => original.content(), '') || ''
+      const quote = text.trim().slice(0, 5000).split(/\r\n|\r|\n/).map(line => '> ' + line).join('\n')
+      if (text.trim()) body += '\n\n' + original.sender() + ', ' + original.dateReceived().toLocaleString() + ':\n' + quote
+
+      const reply = Mail.reply(original, { openingWindow: true, replyToAll: ask.reply_all })
+      // At once: a moment later Mail has filled the reply in itself and silently ignores the text.
+      reply.content = body
+      delay(1)
+      if (kept(reply, ask.body)) return saved(reply, true)
+
+      const was = safe(() => original.subject(), '')
+      safe(() => reply.close({ saving: 'no' }))
+      subject = /^re:/i.test(was) ? was : 'Re: ' + was
+      to = [Mail.extractAddressFrom(original.replyTo())]
+      cc = ask.reply_all ? addresses(original.ccRecipients) : []
+    }
+
+    const draft = Mail.OutgoingMessage({ subject, content: body, visible: true })
     Mail.outgoingMessages.push(draft)
-    ask.to.forEach(address => draft.toRecipients.push(Mail.ToRecipient({ address })))
-    ask.cc.forEach(address => draft.ccRecipients.push(Mail.CcRecipient({ address })))
-    draft.save()
-    return { subject: draft.subject(), to: addresses(draft.toRecipients), cc: addresses(draft.ccRecipients) }
+    to.forEach(address => draft.toRecipients.push(Mail.ToRecipient({ address })))
+    cc.forEach(address => draft.ccRecipients.push(Mail.CcRecipient({ address })))
+    delay(1)
+    if (!kept(draft, ask.body)) throw new Error('NO_TEXT')
+    return saved(draft, original === null ? null : false)
   }
 }
 """
@@ -84,6 +120,7 @@ const ACTIONS = {
 # What osascript says, and what to tell the model. The numbers are Apple event errors, the same in every language.
 FAILURES = (
     ("NO_MESSAGE", "There is no message with this id in the inbox. Find it again with action=list."),
+    ("NO_TEXT", "Mail lost the text of the draft. Give the text to the user in the chat instead."),
     ("-1743", "macOS does not let Hermes control Mail. Ask the user to allow it: System Settings → Privacy & Security → Automation → Hermes → Mail."),
     ("-1712", "Mail did not answer in time. Try fewer days."),
     ("-600", "The Mail app could not be started."),

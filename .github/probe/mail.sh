@@ -16,49 +16,11 @@ print(json.dumps(r,ensure_ascii=False,indent=1))"; echo "$SECONDS s"; }
 echo "== list"; P 'ask_mail("list",since="2026-01-01T00:00:00Z",limit=5)' 2>&1 | tail -45
 echo "== search"; P 'ask_mail("list",since="2026-01-01T00:00:00Z",limit=5,query="договор",unread_only=True)' 2>&1 | tail -14
 echo "== read"; P 'ask_mail("read",id=ask_mail("list",since="2026-01-01T00:00:00Z",limit=5,query="Аня")["messages"][0]["id"])' 2>&1 | tail -25
-a() { try "$1" osascript -e "tell application \"Mail\"
-set m to first message of mailbox \"Probe\" whose subject contains \"Договор\"
-$2
-end tell"; }
-a A-content 'set r to reply m without opening window
-delay 1
-set content of r to "A-текст"
-delay 1
-save r
-delay 2'
-a B-para 'set r to reply m with opening window
-delay 2
-tell content of r to make new paragraph at beginning with data "B-текст"
-delay 1
-save r
-delay 2'
-a C-html 'set r to reply m without opening window
-delay 1
-set html content of r to "<p>C-текст</p>"
-delay 1
-save r
-delay 2'
-a D-props 'set r to reply m without opening window
-delay 1
-set properties of r to {content:"D-текст"}
-set visible of r to true
-delay 1
-save r
-delay 2'
-a E-late 'set r to make new outgoing message with properties {subject:"E", content:"first"}
-delay 1
-set content of r to "E-текст"
-save r
-delay 2'
-a F-mailto 'mailto "mailto:anya@example.com?subject=Re%3A%20F&body=F-%D1%82%D0%B5%D0%BA%D1%81%D1%82&In-Reply-To=%3Cm0%40example.com%3E&References=%3Cm0%40example.com%3E"
-delay 3
-save outgoing message 1
-delay 2'
-a G-before 'set r to reply m with opening window
-set content of r to "G-текст"
-delay 2
-save r
-delay 2'
-osascript -e 'tell application "Mail" to get properties of outgoing message 1' | head -c 800
-sdef /System/Applications/Mail.app | grep -n -A40 'class name="outgoing message"' | head -60
-sleep 3; python3 .github/probe/drafts.py
+D='subject="",to=[],cc=[],reply_all=False'
+echo "== reply1"; P "ask_mail('draft',reply_to=4,body='Первый ответ.\\n\\nСпасибо',$D)" 2>&1 | tail -12
+echo "== replyall"; P "ask_mail('draft',reply_to=6,body='Ответ всем',subject='',to=[],cc=[],reply_all=True)" 2>&1 | tail -12
+echo "== reply-again"; P "ask_mail('draft',reply_to=4,body='Второй ответ',$D)" 2>&1 | tail -12
+echo "== new"; P 'ask_mail("draft",reply_to=None,reply_all=False,subject="Новое письмо",body="Раз\n\nДва",to=["b@example.com"],cc=["c@example.com"])' 2>&1 | tail -12
+echo "== missing"; P "ask_mail('read',id=999)" 2>&1 | tail -2
+j fallbackparts 'const M=Application("Mail"); const m=M.mailboxes.byName("Probe").messages.byId(4); JSON.stringify([m.replyTo(), M.extractAddressFrom(m.replyTo())])'
+sleep 4; python3 .github/probe/drafts.py

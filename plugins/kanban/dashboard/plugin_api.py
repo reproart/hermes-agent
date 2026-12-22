@@ -594,6 +594,8 @@ class CreateTaskBody(BaseModel):
     goal_max_turns: Optional[int] = None
     # Deadline, 'YYYY-MM-DD'.
     due_date: Optional[str] = None
+    # Repeat rule, see hermes_cli.kanban_repeat.RULES.
+    repeat: Optional[str] = None
 
 
 @router.post("/tasks")
@@ -601,7 +603,6 @@ def create_task(payload: CreateTaskBody, board: Optional[str] = Query(None)):
     board = _resolve_board(board)
     conn = _conn(board=board)
     try:
-        due_date = kanban_db.normalize_due_date(payload.due_date)  # refuse a bad date before creating
         task_id = kanban_db.create_task(
             conn,
             title=payload.title,
@@ -619,9 +620,9 @@ def create_task(payload: CreateTaskBody, board: Optional[str] = Query(None)):
             skills=payload.skills,
             goal_mode=payload.goal_mode,
             goal_max_turns=payload.goal_max_turns,
+            due_date=payload.due_date,
+            repeat=payload.repeat,
         )
-        if due_date:
-            kanban_db.set_task_due(conn, task_id, due_date)
         task = kanban_db.get_task(conn, task_id)
         body: dict[str, Any] = {"task": _task_dict(task) if task else None}
         # Surface a dispatcher-presence warning so the UI can show a
@@ -891,8 +892,10 @@ class UpdateTaskBody(BaseModel):
     # empty ``reminder_job_id`` clears both.
     reminder_job_id: Optional[str] = None
     reminder_at: Optional[int] = None
-    # Deadline, 'YYYY-MM-DD'. Empty string clears it.
+    # Deadline, 'YYYY-MM-DD'. Empty string clears it, and the repeat rule with it.
     due_date: Optional[str] = None
+    # Repeat rule. Empty string clears it; a card without a deadline becomes due today.
+    repeat: Optional[str] = None
 
 
 @router.patch("/tasks/{task_id}")
@@ -904,10 +907,14 @@ def update_task(task_id: str, payload: UpdateTaskBody, board: Optional[str] = Qu
         if task is None:
             raise HTTPException(status_code=404, detail=f"task {task_id} not found")
 
-        # --- due date (first: a bad date must not leave a half-applied update)
-        if payload.due_date is not None:
+        # --- due date, repeat (first: a bad value must not leave a half-applied update)
+        if payload.due_date is not None or payload.repeat is not None:
             try:
-                kanban_db.set_task_due(conn, task_id, payload.due_date)
+                kanban_db.normalize_rule(payload.repeat)
+                if payload.due_date is not None:
+                    kanban_db.set_task_due(conn, task_id, payload.due_date)
+                if payload.repeat is not None:
+                    kanban_db.set_task_repeat(conn, task_id, payload.repeat)
             except ValueError as e:
                 raise HTTPException(status_code=400, detail=str(e))
 
@@ -927,6 +934,9 @@ def update_task(task_id: str, payload: UpdateTaskBody, board: Optional[str] = Qu
             s = payload.status
             ok = True
             if s == "done":
+                if task.status == "todo":
+                    # A card that was just reopened, before the dispatcher promoted it: closing it again must work.
+                    kanban_db.recompute_ready(conn)
                 ok = kanban_db.complete_task(
                     conn, task_id,
                     result=payload.result,
@@ -1168,6 +1178,7 @@ def _set_status_direct(
             (task_id, run_id, json.dumps({"status": new_status}), int(time.time())),
         )
         if reopening_satisfied_parent:
+            kanban_db.undo_repeat(conn, task_id)
             # A parent leaving done/archived invalidates any direct child that
             # was sitting in ready solely because that parent used to satisfy
             # the dependency gate. Demote those children immediately so the

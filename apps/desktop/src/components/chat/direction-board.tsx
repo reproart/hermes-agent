@@ -72,6 +72,7 @@ import {
   setCardDue,
   setCardOwner,
   setCardReminder,
+  setCardRepeat,
   setShowCompleted
 } from '@/store/direction'
 import { $cardToOpen } from '@/store/open-target'
@@ -388,6 +389,8 @@ function CardRow({
             className={cn(!card.due_date && 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100')}
             due={card.due_date ?? null}
             onPick={due => void setCardDue(profile, card, due)}
+            onRepeat={repeat => void setCardRepeat(profile, card, repeat)}
+            repeat={card.repeat}
           />
         )}
 

@@ -2813,6 +2813,17 @@ export const ru: Translations = {
     dueTomorrow: 'Завтра',
     dueNextWeek: 'Понедельник',
     dueRemove: 'Убрать срок',
+    repeat: 'Повтор',
+    repeatNever: 'Нет',
+    repeats: {
+      daily: 'Каждый день',
+      weekdays: 'По будням',
+      weekly: 'Каждую неделю',
+      biweekly: 'Раз в две недели',
+      monthly: 'Каждый месяц',
+      quarterly: 'Раз в три месяца',
+      yearly: 'Каждый год'
+    },
     makeCard: 'Создать карточку',
     newCard: 'Новая карточка',
     newCardHint: 'Появится на доске направления.',

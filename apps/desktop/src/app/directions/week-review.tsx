@@ -36,7 +36,7 @@ export function WeekReview({ onClose, onOpen }: { onClose: () => void; onOpen: (
   const plan = useMemo(() => planWeek(overview, data?.activity ?? {}, Date.now()), [data, overview])
   const today = localDate(new Date())
 
-  const change = (card: OverviewCard, patch: { due_date?: string; status?: 'done' }) => void updateWeekCard(card, patch)
+  const change = (card: OverviewCard, patch: { due_date?: string; repeat?: string; status?: 'done' }) => void updateWeekCard(card, patch)
 
   const archive = async (card: OverviewCard) => {
     if (await updateWeekCard(card, { status: 'archived' })) {

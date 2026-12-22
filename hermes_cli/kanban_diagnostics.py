@@ -889,6 +889,9 @@ def _rule_stranded_in_ready(task, events, runs, now, cfg) -> list[Diagnostic]:
     # extends the claim TTL; we don't want to second-guess that here).
     if _task_field(task, "claim_lock"):
         return []
+    # The next card of a repeating series waits for its day on purpose.
+    if _task_field(task, "repeat") and (_task_field(task, "due_date") or "") > time.strftime("%Y-%m-%d"):
+        return []
     assignee = _task_field(task, "assignee") or ""
     if not assignee.strip():
         # Unassigned tasks: the dispatcher's ``skipped_unassigned`` is

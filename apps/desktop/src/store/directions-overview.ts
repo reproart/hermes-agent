@@ -79,7 +79,7 @@ export async function loadOverview() {
 }
 
 /** Change a card from the overview (deadline, status), then show what the server has; a failure is reported next to it. */
-export async function updateOverviewCard(card: OverviewCard, patch: { due_date?: string; status?: string }): Promise<boolean> {
+export async function updateOverviewCard(card: OverviewCard, patch: { due_date?: string; repeat?: string; status?: string }): Promise<boolean> {
   let failure: null | string = null
 
   try {

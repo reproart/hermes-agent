@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useI18n } from '@/i18n'
 import { type CardOwner, directionBoardSlug } from '@/lib/direction-cards'
+import { localDate } from '@/lib/due-dates'
+import type { RepeatRule } from '@/lib/repeat'
 import { addCard } from '@/store/direction'
 import { $newCard, closeNewCard } from '@/store/new-card'
 import { notify } from '@/store/notifications'
@@ -28,6 +30,7 @@ export function NewCardDialog() {
   const [body, setBody] = useState('')
   const [owner, setOwner] = useState<CardOwner>('me')
   const [due, setDue] = useState<null | string>(null)
+  const [repeat, setRepeat] = useState<null | RepeatRule>(null)
   const [profile, setProfile] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<null | string>(null)
@@ -38,6 +41,7 @@ export function NewCardDialog() {
       setBody(draft.body)
       setOwner('me')
       setDue(draft.due ?? null)
+      setRepeat(null)
       setProfile(directionBoardSlug(draft.profile))
       setBusy(false)
       setError(null)
@@ -55,7 +59,7 @@ export function NewCardDialog() {
     setError(null)
 
     try {
-      await addCard(profile, { body, due, owner, title })
+      await addCard(profile, { body, due, owner, repeat, title })
       closeNewCard()
       notify({
         action: {
@@ -112,7 +116,18 @@ export function NewCardDialog() {
           />
           <div className="flex items-center gap-2">
             <OwnerChip onToggle={() => setOwner(owner === 'me' ? 'agent' : 'me')} owner={owner} />
-            <DueChip due={due} onPick={setDue} />
+            <DueChip
+              due={due}
+              onPick={next => {
+                setDue(next)
+                setRepeat(next ? repeat : null)
+              }}
+              onRepeat={next => {
+                setRepeat(next)
+                setDue(due ?? (next ? localDate(new Date()) : null))
+              }}
+              repeat={repeat}
+            />
             {directions.length > 1 && (
               <select
                 aria-label={copy.cardDirection}

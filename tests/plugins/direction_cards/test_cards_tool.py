@@ -177,3 +177,13 @@ def test_a_direction_does_not_see_the_others(board):
     add()
     assert [c["title"] for c in call(action="list")["cards"]] == ["Write the plan"]
     assert "error" in call(action="show", card_id=other)
+
+
+def test_repeating_cards(board):
+    card = call(action="create", title="Rent", due="2027-01-01", repeat="monthly")["created"]
+    assert card["repeat"] == "monthly"
+    assert "repeat" not in call(action="done", card_id=card["id"])["updated"]
+    (following,) = call(action="list")["cards"]
+    assert (following["due"], following["repeat"]) == ("2027-02-01", "monthly")
+    stopped = call(action="update", card_id=following["id"], repeat="never")["updated"]
+    assert stopped["due"] == "2027-02-01" and "repeat" not in stopped

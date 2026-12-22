@@ -2385,6 +2385,17 @@ export const en: Translations = {
     dueTomorrow: 'Tomorrow',
     dueNextWeek: 'Monday',
     dueRemove: 'Remove due date',
+    repeat: 'Repeat',
+    repeatNever: 'Never',
+    repeats: {
+      daily: 'Every day',
+      weekdays: 'Every weekday',
+      weekly: 'Every week',
+      biweekly: 'Every two weeks',
+      monthly: 'Every month',
+      quarterly: 'Every three months',
+      yearly: 'Every year'
+    },
     makeCard: 'Make a card',
     newCard: 'New card',
     newCardHint: 'It goes to the direction’s board.',

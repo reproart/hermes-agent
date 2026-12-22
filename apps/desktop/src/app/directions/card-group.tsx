@@ -20,7 +20,7 @@ export function CardGroup<T extends OverviewCard>({
   note?: (card: T) => string
   /** Offers to put the card away. */
   onArchive?: (card: T) => void
-  onChange: (card: T, patch: { due_date?: string; status?: 'done' }) => void
+  onChange: (card: T, patch: { due_date?: string; repeat?: string; status?: 'done' }) => void
   onOpen: (card: OverviewCard) => void
   title: string
   urgent?: boolean
@@ -67,6 +67,8 @@ export function CardGroup<T extends OverviewCard>({
             <DueChip
               due={card.due_date ?? null}
               onPick={due => onChange(card, { due_date: due ?? '' })}
+              onRepeat={repeat => onChange(card, { repeat: repeat ?? '' })}
+              repeat={card.repeat}
             />
             <span className="shrink-0 text-[0.6875rem] text-(--ui-text-tertiary)">
               {cardOwner(card) === 'agent' ? copy.agent : copy.me}

@@ -5,6 +5,8 @@
 // partial locales should use `defineLocale()` so missing desktop-only strings
 // fall back to English while new keys remain type-checked.
 
+import type { RepeatRule } from '@/lib/repeat'
+
 export type Locale = 'en' | 'ru' | 'zh' | 'zh-hant' | 'ja'
 
 interface ModeOptionCopy {
@@ -1994,6 +1996,9 @@ export interface Translations {
     dueTomorrow: string
     dueNextWeek: string
     dueRemove: string
+    repeat: string
+    repeatNever: string
+    repeats: Record<RepeatRule, string>
     makeCard: string
     newCard: string
     newCardHint: string

@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from hermes_cli.kanban_repeat import RULES
 from tools.registry import tool_error, tool_result
 
 logger = logging.getLogger(__name__)
@@ -35,7 +36,7 @@ CARDS_SCHEMA = {
         "The user's task board for this direction (what they call cards, tasks or the board). A chat may belong to "
         "one card: its first message then ends with \"Card: <id>\", and card_id can be omitted for that card. "
         "list: open cards; in the main profile those of every direction, each with its direction. show: description, comments and files of a card; do this first when working on one. "
-        "create: a new card (title). update: change title, body, due or owner. comment: record a result, decision or link "
+        "create: a new card (title). update: change title, body, due, repeat or owner. comment: record a result, decision or link "
         "on the card (text). done: close the card with a short summary of the outcome (text), only once the user "
         "confirms or asked you to finish it. reopen: undo done. "
         "Do not create or change cards the user did not ask about."
@@ -49,6 +50,11 @@ CARDS_SCHEMA = {
             "body": {"type": "string", "description": "Card description (create, update)."},
             "text": {"type": "string", "description": "The comment, or the summary for done."},
             "due": {"type": "string", "description": "Deadline YYYY-MM-DD (create, update; empty string removes it)."},
+            "repeat": {
+                "type": "string",
+                "enum": [*RULES, "never"],
+                "description": "create, update: a repeating card. Closing it creates the next one, due on its next date.",
+            },
             "owner": {
                 "type": "string",
                 "enum": ["me", "agent"],
@@ -160,6 +166,7 @@ def _view(task: Dict[str, Any]) -> Dict[str, Any]:
         "status": task.get("status"),
         "owner": "agent" if (task.get("assignee") or "").strip() else "me",
         **({"due": task["due_date"]} if task.get("due_date") else {}),
+        **({"repeat": task["repeat"]} if task.get("repeat") else {}),
         **({"closed": time.strftime("%Y-%m-%d", time.localtime(task["completed_at"]))} if _closed_at(task) else {}),
     }
 
@@ -229,6 +236,7 @@ def _run(args: Dict[str, Any], session_id: Optional[str]) -> Dict[str, Any]:
     owner = str(args.get("owner") or "").strip().lower()
     if owner not in ("", "me", "agent"):
         raise CardError('owner must be "me" or "agent".')
+    repeat = "" if args.get("repeat") == "never" else args.get("repeat")
     board = _board()
 
     if action == "create":
@@ -239,6 +247,7 @@ def _run(args: Dict[str, Any], session_id: Optional[str]) -> Dict[str, Any]:
             body=args.get("body") or None,
             assignee=board if owner == "agent" else None,
             due_date=args.get("due") or None,
+            repeat=repeat or None,
         )
         created = api.create_task(payload, board=board)
         out = {"created": _view(created.get("task") or {})}
@@ -288,12 +297,14 @@ def _run(args: Dict[str, Any], session_id: Optional[str]) -> Dict[str, Any]:
             fields["body"] = str(args["body"])
         if args.get("due") is not None:
             fields["due_date"] = str(args["due"])
+        if repeat is not None:
+            fields["repeat"] = str(repeat)
         if owner:
             fields["assignee"] = board if owner == "agent" else ""
             if owner == "agent" and task.get("status") not in ("ready", *CLOSED):
                 fields["status"] = "ready"  # what the desktop's Me/Agent switch does
         if not fields:
-            raise CardError("Nothing to change: pass title, body, due or owner.")
+            raise CardError("Nothing to change: pass title, body, due, repeat or owner.")
     updated = api.update_task(card_id, api.UpdateTaskBody(**fields), board=board)
     return {"updated": _view(updated.get("task") or {})}
 

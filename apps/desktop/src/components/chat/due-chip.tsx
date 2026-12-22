@@ -5,16 +5,20 @@ import { Codicon } from '@/components/ui/codicon'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useI18n } from '@/i18n'
 import { addDays, dueState, formatDue, isDueDate, localDate, nextMonday } from '@/lib/due-dates'
+import { REPEAT_RULES, type RepeatRule } from '@/lib/repeat'
 import { cn } from '@/lib/utils'
 
 interface DueChipProps extends React.ComponentProps<'button'> {
   /** 'YYYY-MM-DD', or null when there is no deadline. */
   due: null | string
   onPick: (due: null | string) => void
+  /** Offers to repeat the card; without it only the date is shown. */
+  onRepeat?: (repeat: null | RepeatRule) => void
+  repeat?: null | RepeatRule
 }
 
 /** A card's deadline: shows it (red once overdue) and opens a small picker. */
-export function DueChip({ className, due, onPick, ...props }: DueChipProps) {
+export function DueChip({ className, due, onPick, onRepeat, repeat = null, ...props }: DueChipProps) {
   const copy = useI18n().t.direction
   const [open, setOpen] = useState(false)
   const today = localDate(new Date())
@@ -45,11 +49,11 @@ export function DueChip({ className, due, onPick, ...props }: DueChipProps) {
             state === 'today' && 'text-primary',
             className
           )}
-          title={copy.due}
+          title={repeat ? `${copy.due} · ${copy.repeats[repeat]}` : copy.due}
           type="button"
           {...props}
         >
-          <Codicon name="calendar" size="0.875rem" />
+          <Codicon name={repeat ? 'sync' : 'calendar'} size="0.875rem" />
           {due && (state === 'today' ? copy.dueToday : formatDue(due, today))}
         </button>
       </PopoverTrigger>
@@ -69,6 +73,23 @@ export function DueChip({ className, due, onPick, ...props }: DueChipProps) {
           onChange={event => isDueDate(event.target.value) && event.target.value !== due && onPick(event.target.value)}
           type="date"
         />
+        {onRepeat && (
+          <label className="flex items-center gap-2 text-xs text-(--ui-text-secondary)">
+            {copy.repeat}
+            <select
+              className="min-w-0 flex-1 rounded-md border border-(--ui-stroke-tertiary) bg-transparent px-2 py-1 text-foreground outline-none focus:border-(--ui-stroke-secondary)"
+              onChange={event => onRepeat((event.target.value || null) as null | RepeatRule)}
+              value={repeat ?? ''}
+            >
+              <option value="">{copy.repeatNever}</option>
+              {REPEAT_RULES.map(rule => (
+                <option key={rule} value={rule}>
+                  {copy.repeats[rule]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {due && (
           <Button className="self-start" onClick={() => pick(null)} size="xs" type="button" variant="text">
             {copy.dueRemove}

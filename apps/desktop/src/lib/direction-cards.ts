@@ -10,6 +10,7 @@
  */
 
 import { type DueState, dueState } from '@/lib/due-dates'
+import type { RepeatRule } from '@/lib/repeat'
 
 export type CardOwner = 'agent' | 'me'
 
@@ -27,6 +28,8 @@ export interface DirectionCard {
   last_failure_error?: null | string
   reminder_at?: null | number
   reminder_job_id?: null | string
+  /** Closing the card creates the next one. Never without `due_date`. */
+  repeat?: null | RepeatRule
   status: string
   title: string
 }

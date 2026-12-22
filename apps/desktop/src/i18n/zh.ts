@@ -2556,6 +2556,17 @@ export const zh: Translations = {
     dueTomorrow: '明天',
     dueNextWeek: '下周一',
     dueRemove: '移除截止日期',
+    repeat: '重复',
+    repeatNever: '不重复',
+    repeats: {
+      daily: '每天',
+      weekdays: '每个工作日',
+      weekly: '每周',
+      biweekly: '每两周',
+      monthly: '每月',
+      quarterly: '每三个月',
+      yearly: '每年'
+    },
     makeCard: '创建卡片',
     newCard: '新卡片',
     newCardHint: '卡片会添加到该方向的看板。',

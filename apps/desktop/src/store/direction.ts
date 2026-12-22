@@ -15,6 +15,8 @@ import {
   reminderSchedule,
   reorderPriorities
 } from '@/lib/direction-cards'
+import { localDate } from '@/lib/due-dates'
+import type { RepeatRule } from '@/lib/repeat'
 
 /**
  * Cards of the current direction (a Hermes profile) for the new-chat start
@@ -174,13 +176,14 @@ export function createCard(profile: string, title: string, owner: CardOwner) {
  */
 export async function addCard(
   profile: string,
-  card: { body: string; due: null | string; owner: CardOwner; title: string }
+  card: { body: string; due: null | string; owner: CardOwner; repeat?: null | RepeatRule; title: string }
 ) {
   await ensureBoard(profile)
   await api(`${KANBAN}/tasks?${boardQuery(profile)}`, 'POST', {
     ...(card.owner === 'agent' ? { assignee: directionBoardSlug(profile) } : {}),
     ...(card.body.trim() ? { body: card.body.trim() } : {}),
     ...(card.due ? { due_date: card.due } : {}),
+    ...(card.repeat ? { repeat: card.repeat } : {}),
     title: card.title.trim()
   })
 
@@ -214,8 +217,16 @@ export function setCardDone(profile: string, card: DirectionCard, done: boolean)
 /** Set the card's deadline ('YYYY-MM-DD'), or remove it with null. */
 export function setCardDue(profile: string, card: DirectionCard, due: null | string) {
   return mutate(
-    () => patchCard(card.id, { due_date: due }),
+    () => patchCard(card.id, { due_date: due, ...(due ? {} : { repeat: null }) }),
     () => api(taskPath(profile, card.id), 'PATCH', { due_date: due ?? '' })
+  )
+}
+
+/** Make the card repeat, or stop it with null. A card without a deadline becomes due today. */
+export function setCardRepeat(profile: string, card: DirectionCard, repeat: null | RepeatRule) {
+  return mutate(
+    () => patchCard(card.id, { repeat, ...(repeat && !card.due_date ? { due_date: localDate(new Date()) } : {}) }),
+    () => api(taskPath(profile, card.id), 'PATCH', { repeat: repeat ?? '' })
   )
 }
 

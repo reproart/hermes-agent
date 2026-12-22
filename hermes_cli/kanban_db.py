@@ -85,9 +85,11 @@ import logging
 import time
 from contextvars import ContextVar, Token
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 from typing import Any, Iterable, Optional
 
+from hermes_cli.kanban_repeat import next_due, normalize_rule
 from toolsets import get_toolset_names
 
 _log = logging.getLogger(__name__)
@@ -822,9 +824,13 @@ class Task:
     reminder_job_id: Optional[str] = None
     reminder_at: Optional[int] = None
     # Deadline as a calendar date, 'YYYY-MM-DD' (no time, so no time zone can
-    # shift it). NULL when the card has none. Informational: nothing is run or
-    # blocked by it.
+    # shift it). NULL when the card has none. Informational, except that a
+    # repeating card is not dispatched before it.
     due_date: Optional[str] = None
+    # Repeat rule (``kanban_repeat.RULES``): closing the card creates the next
+    # one and hands the rule over to it, so one card of a series carries it.
+    # Always comes with a ``due_date``.
+    repeat: Optional[str] = None
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> "Task":
@@ -911,6 +917,9 @@ class Task:
             ),
             due_date=(
                 row["due_date"] if "due_date" in keys else None
+            ),
+            repeat=(
+                row["repeat"] if "repeat" in keys else None
             ),
         )
 
@@ -1078,6 +1087,10 @@ CREATE TABLE IF NOT EXISTS tasks (
     chat_session_id      TEXT,
     -- Deadline, 'YYYY-MM-DD'; see Task.due_date.
     due_date             TEXT,
+    -- Repeat rule, see Task.repeat; and the day of the month a series is
+    -- about, once a shorter month has moved due_date off it.
+    repeat               TEXT,
+    repeat_day           INTEGER,
     -- One-shot reminder mirror; see Task.reminder_job_id.
     reminder_job_id      TEXT,
     reminder_at          INTEGER
@@ -1751,6 +1764,10 @@ def _migrate_add_optional_columns(conn: sqlite3.Connection) -> None:
         )
     if "due_date" not in cols:
         _add_column_if_missing(conn, "tasks", "due_date", "due_date TEXT")
+    if "repeat" not in cols:
+        _add_column_if_missing(conn, "tasks", "repeat", "repeat TEXT")
+    if "repeat_day" not in cols:
+        _add_column_if_missing(conn, "tasks", "repeat_day", "repeat_day INTEGER")
 
     # Indexes over additive ``tasks`` columns must be created after the
     # columns exist. Keeping them in SCHEMA_SQL breaks legacy boards: SQLite
@@ -2130,6 +2147,8 @@ def create_task(
     goal_max_turns: Optional[int] = None,
     initial_status: str = "running",
     session_id: Optional[str] = None,
+    due_date: Optional[str] = None,
+    repeat: Optional[str] = None,
     board: Optional[str] = None,
 ) -> str:
     """Create a new task and optionally link it under parent tasks.
@@ -2234,6 +2253,9 @@ def create_task(
         if row:
             return row["id"]
 
+    due_date, repeat = normalize_due_date(due_date), normalize_rule(repeat)
+    if repeat and not due_date:
+        due_date = date.today().isoformat()
     now = int(time.time())
 
     # Resolve workspace_path from board-level default_workdir when the
@@ -2295,8 +2317,9 @@ def create_task(
                         id, title, body, assignee, status, priority,
                         created_by, created_at, workspace_kind, workspace_path,
                         branch_name, tenant, idempotency_key, max_runtime_seconds,
-                        skills, max_retries, goal_mode, goal_max_turns, session_id
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        skills, max_retries, goal_mode, goal_max_turns, session_id,
+                        due_date, repeat
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         task_id,
@@ -2318,6 +2341,8 @@ def create_task(
                         1 if goal_mode else 0,
                         int(goal_max_turns) if goal_max_turns is not None else None,
                         session_id,
+                        due_date,
+                        repeat,
                     ),
                 )
                 for pid in parents:
@@ -2529,11 +2554,92 @@ def set_task_due(conn: sqlite3.Connection, task_id: str, due_date: Optional[str]
     """Set (or, with an empty value, clear) the card's deadline. False when the task does not exist."""
     due = normalize_due_date(due_date)
     with write_txn(conn):
-        cur = conn.execute("UPDATE tasks SET due_date = ? WHERE id = ?", (due, task_id))
+        # Without a date there is nothing to repeat from.
+        cur = conn.execute(
+            "UPDATE tasks SET due_date = ?, repeat_day = NULL, repeat = CASE WHEN ? IS NULL THEN NULL ELSE repeat END "
+            "WHERE id = ?",
+            (due, due, task_id),
+        )
         if cur.rowcount == 0:
             return False
         _append_event(conn, task_id, "due_set" if due else "due_cleared", {"due_date": due})
         return True
+
+
+def set_task_repeat(conn: sqlite3.Connection, task_id: str, repeat: Optional[str]) -> bool:
+    """Set (or, with an empty value, clear) the repeat rule; a card without a deadline becomes due today."""
+    rule = normalize_rule(repeat)
+    with write_txn(conn):
+        cur = conn.execute(
+            "UPDATE tasks SET repeat = ?, repeat_day = NULL, "
+            "due_date = CASE WHEN ? IS NULL THEN due_date ELSE COALESCE(due_date, ?) END WHERE id = ?",
+            (rule, rule, date.today().isoformat(), task_id),
+        )
+        if cur.rowcount == 0:
+            return False
+        _append_event(conn, task_id, "repeat_set" if rule else "repeat_cleared", {"repeat": rule})
+        return True
+
+
+# What the next card of a series takes over. Not the outcome, comments, files, chat or reminder: those belong to the
+# one that was done. A scratch workspace is per card, so its path is left out below.
+_REPEATED_COLUMNS = (
+    "title", "body", "assignee", "priority", "created_by", "workspace_kind", "branch_name", "tenant",
+    "max_runtime_seconds", "skills", "model_override", "max_retries", "goal_mode", "goal_max_turns",
+)
+
+
+def _create_next_card(conn: sqlite3.Connection, task_id: str) -> None:
+    """Continue the series of a card that has just been closed. Runs inside the caller's transaction."""
+    row = conn.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+    if not row["repeat"] or not row["due_date"]:
+        return
+    day_of_month = row["repeat_day"] or int(row["due_date"][8:])
+    due = next_due(row["repeat"], row["due_date"], date.today(), day_of_month)
+    columns = [c for c in _REPEATED_COLUMNS if c in row.keys()]
+    values = {
+        **{c: row[c] for c in columns},
+        "id": _new_task_id(),
+        "status": "ready",
+        "created_at": int(time.time()),
+        "workspace_path": None if row["workspace_kind"] == "scratch" else row["workspace_path"],
+        "due_date": due,
+        "repeat": row["repeat"],
+        "repeat_day": day_of_month,
+    }
+    conn.execute(f"INSERT INTO tasks ({', '.join(values)}) VALUES ({', '.join('?' * len(values))})", list(values.values()))
+    _append_event(conn, values["id"], "created", {"assignee": row["assignee"], "status": "ready", "repeats": task_id})
+    conn.execute("UPDATE tasks SET repeat = NULL, repeat_day = NULL WHERE id = ?", (task_id,))
+    _append_event(
+        conn, task_id, "repeated", {"next": values["id"], "due_date": due, "repeat": row["repeat"], "repeat_day": row["repeat_day"]}
+    )
+
+
+def undo_repeat(conn: sqlite3.Connection, task_id: str) -> None:
+    """A closed card is opened again: take back the next one it created, unless somebody has used that already.
+
+    Runs inside the caller's transaction.
+    """
+    event = conn.execute(
+        "SELECT payload FROM task_events WHERE task_id = ? AND kind = 'repeated' ORDER BY id DESC LIMIT 1", (task_id,)
+    ).fetchone()
+    if event is None:
+        return
+    made = json.loads(event["payload"])
+    unused = conn.execute(
+        "SELECT 1 FROM tasks n JOIN tasks t ON t.id = ? WHERE n.id = ? AND n.status IN ('todo', 'ready') "
+        "AND n.claim_lock IS NULL AND n.started_at IS NULL AND n.chat_session_id IS NULL AND n.reminder_job_id IS NULL "
+        "AND n.title = t.title AND n.body IS t.body AND n.due_date = ? AND n.repeat = ? "
+        "AND NOT EXISTS (SELECT 1 FROM task_comments WHERE task_id = n.id) "
+        "AND NOT EXISTS (SELECT 1 FROM task_attachments WHERE task_id = n.id)",
+        (task_id, made["next"], made["due_date"], made["repeat"]),
+    ).fetchone()
+    if unused is None:
+        return
+    _delete_task_rows(conn, made["next"])
+    conn.execute(
+        "UPDATE tasks SET repeat = ?, repeat_day = ? WHERE id = ?", (made["repeat"], made["repeat_day"], task_id)
+    )
 
 
 class MoveBlocked(ValueError):
@@ -2602,7 +2708,7 @@ def move_task_to_board(task_id: str, *, from_board: str, to_board: str) -> str:
         with write_txn(dst):
             dst.execute(
                 "UPDATE tasks SET status = ?, created_at = ?, started_at = ?, completed_at = ?, "
-                "result = ?, reminder_job_id = ?, reminder_at = ?, due_date = ? WHERE id = ?",
+                "result = ?, reminder_job_id = ?, reminder_at = ?, due_date = ?, repeat = ?, repeat_day = ? WHERE id = ?",
                 (
                     task.status,
                     task.created_at,
@@ -2612,6 +2718,8 @@ def move_task_to_board(task_id: str, *, from_board: str, to_board: str) -> str:
                     task.reminder_job_id,
                     task.reminder_at,
                     task.due_date,
+                    task.repeat,
+                    src.execute("SELECT repeat_day FROM tasks WHERE id = ?", (task_id,)).fetchone()[0],
                     new_id,
                 ),
             )
@@ -3261,6 +3369,11 @@ def recompute_ready(
 # Claim / complete / block
 # ---------------------------------------------------------------------------
 
+# The next card of a series exists from the moment the last one is closed; without this an agent's daily card would run
+# again and again without a pause.
+_NOT_WAITING_FOR_ITS_DAY = " AND (repeat IS NULL OR due_date IS NULL OR due_date <= date('now', 'localtime'))"
+
+
 def claim_task(
     conn: sqlite3.Connection,
     task_id: str,
@@ -3332,7 +3445,7 @@ def claim_task(
              WHERE id = ?
                AND status = 'ready'
                AND claim_lock IS NULL
-            """,
+            """ + _NOT_WAITING_FOR_ITS_DAY,
             (lock, expires, now, task_id),
         )
         if cur.rowcount != 1:
@@ -4008,6 +4121,7 @@ def complete_task(
             completed_payload,
             run_id=run_id,
         )
+        _create_next_card(conn, task_id)
     # Prose-scan the summary + result for t_<hex> references that do
     # not resolve. Advisory — does not block the completion. Runs in
     # its own txn so the completion itself is already durable by the
@@ -4968,15 +5082,21 @@ def delete_task(conn: sqlite3.Connection, task_id: str) -> bool:
     if the task was not found.
     """
     with write_txn(conn):
-        cur = conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
-        if cur.rowcount != 1:
+        if not _delete_task_rows(conn, task_id):
             return False
-        conn.execute("DELETE FROM task_links WHERE parent_id = ? OR child_id = ?", (task_id, task_id))
-        conn.execute("DELETE FROM task_comments WHERE task_id = ?", (task_id,))
-        conn.execute("DELETE FROM task_events WHERE task_id = ?", (task_id,))
-        conn.execute("DELETE FROM task_runs WHERE task_id = ?", (task_id,))
-        conn.execute("DELETE FROM kanban_notify_subs WHERE task_id = ?", (task_id,))
     recompute_ready(conn)
+    return True
+
+
+def _delete_task_rows(conn: sqlite3.Connection, task_id: str) -> bool:
+    cur = conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+    if cur.rowcount != 1:
+        return False
+    conn.execute("DELETE FROM task_links WHERE parent_id = ? OR child_id = ?", (task_id, task_id))
+    conn.execute("DELETE FROM task_comments WHERE task_id = ?", (task_id,))
+    conn.execute("DELETE FROM task_events WHERE task_id = ?", (task_id,))
+    conn.execute("DELETE FROM task_runs WHERE task_id = ?", (task_id,))
+    conn.execute("DELETE FROM kanban_notify_subs WHERE task_id = ?", (task_id,))
     return True
 
 
@@ -6354,7 +6474,7 @@ def has_spawnable_ready(conn: sqlite3.Connection) -> bool:
     rows = conn.execute(
         "SELECT DISTINCT assignee FROM tasks "
         "WHERE status = 'ready' AND assignee IS NOT NULL "
-        "    AND claim_lock IS NULL"
+        "    AND claim_lock IS NULL" + _NOT_WAITING_FOR_ITS_DAY
     ).fetchall()
     if not rows:
         return False
@@ -6482,8 +6602,8 @@ def dispatch_once(
 
     ready_rows = conn.execute(
         "SELECT id, assignee FROM tasks "
-        "WHERE status = 'ready' AND claim_lock IS NULL "
-        "ORDER BY priority DESC, created_at ASC"
+        "WHERE status = 'ready' AND claim_lock IS NULL " + _NOT_WAITING_FOR_ITS_DAY +
+        " ORDER BY priority DESC, created_at ASC"
     ).fetchall()
     # Honour kanban.max_in_progress: if the board already has enough running
     # tasks, skip spawning this tick so slow workers (local LLMs,

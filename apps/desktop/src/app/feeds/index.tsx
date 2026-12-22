@@ -1,6 +1,8 @@
 import { useStore } from '@nanostores/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 
+import { askAboutFeedItem } from '@/components/chat/ask-about-feed-item'
 import { CompactMarkdown } from '@/components/chat/compact-markdown'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
@@ -534,6 +536,8 @@ function ItemPreview({ item, onClose, profile }: { item: FeedItem; onClose: () =
   const copy = useI18n().t.feeds
   const notesCopy = useI18n().t.directionNotes
   const body = (item.content || item.summary || '').trim()
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
@@ -573,6 +577,13 @@ function ItemPreview({ item, onClose, profile }: { item: FeedItem; onClose: () =
             {copy.openLink}
           </Button>
         )}
+        <Button
+          onClick={() => askAboutFeedItem(item, profile, copy.askPrompt, { navigate, pathname })}
+          size="xs"
+          variant="ghost"
+        >
+          {copy.askAgent}
+        </Button>
         <Button onClick={save} size="xs" variant="ghost">
           {copy.saveToNotes}
         </Button>

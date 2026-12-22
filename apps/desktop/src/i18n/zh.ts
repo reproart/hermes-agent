@@ -2231,7 +2231,9 @@ export const zh: Translations = {
     interestsSaved: '兴趣已保存',
     interestsNeedModel: '按兴趣排序需要本地搜索模型：在笔记中安装（按含义搜索），或运行 “hermes semantic install”。',
     interestsFailed: '无法保存兴趣',
-    loadingText: '正在加载全文…'
+    loadingText: '正在加载全文…',
+    askAgent: '问问智能体',
+    askPrompt: '请阅读这条内容（如果下面的文字很短，请打开链接），告诉我重点是什么，是否值得花时间：'
   },
 
   directionNotes: {

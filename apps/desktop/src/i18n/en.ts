@@ -2055,7 +2055,9 @@ export const en: Translations = {
     interestsSaved: 'Interests saved',
     interestsNeedModel: 'Sorting by interests needs the local search model: install it in Notes (search by meaning) or run “hermes semantic install”.',
     interestsFailed: 'Could not save the interests',
-    loadingText: 'Loading the full text…'
+    loadingText: 'Loading the full text…',
+    askAgent: 'Ask the agent',
+    askPrompt: 'Read this item (open the link if the text below is short) and tell me what matters and whether it is worth my time:'
   },
 
   directionNotes: {

@@ -1685,6 +1685,8 @@ export interface Translations {
     interestsNeedModel: string
     interestsFailed: string
     loadingText: string
+    askAgent: string
+    askPrompt: string
   }
   directionNotes: {
     editor: {

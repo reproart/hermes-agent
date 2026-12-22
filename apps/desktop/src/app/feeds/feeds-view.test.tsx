@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { FeedInfo, FeedItem } from '@/lib/feeds'
@@ -6,9 +7,13 @@ import type { FeedInfo, FeedItem } from '@/lib/feeds'
 const api = vi.fn()
 const openExternal = vi.fn()
 const saveAnswerToNotes = vi.fn()
+const askAboutFeedItem = vi.fn()
 
 vi.mock('@/store/direction-notes', () => ({
   saveAnswerToNotes: (...args: unknown[]) => saveAnswerToNotes(...args)
+}))
+vi.mock('@/components/chat/ask-about-feed-item', () => ({
+  askAboutFeedItem: (...args: unknown[]) => askAboutFeedItem(...args)
 }))
 vi.mock('../hooks/use-refresh-hotkey', () => ({ useRefreshHotkey: () => undefined }))
 
@@ -71,7 +76,11 @@ async function renderView() {
   vi.resetModules()
   const { FeedsView } = await import('./index')
 
-  render(<FeedsView />)
+  render(
+    <MemoryRouter>
+      <FeedsView />
+    </MemoryRouter>
+  )
 }
 
 beforeEach(() => {
@@ -228,5 +237,21 @@ describe('FeedsView', () => {
 
     await waitFor(() => expect(screen.queryByText('Loading the full text…')).toBeNull())
     expect(screen.getAllByText('Summary 1').length).toBeGreaterThan(0)
+  })
+
+  it('asks the agent about the open item: new chat in this profile with the question and the item', async () => {
+    serve([feed], [item(1)])
+    await renderView()
+    fireEvent.click(await screen.findByText('Item 1'))
+    await screen.findByText('Full text of the item')
+    fireEvent.click(screen.getByText('Ask the agent'))
+
+    expect(askAboutFeedItem).toHaveBeenCalledTimes(1)
+
+    const [asked, profile, question] = askAboutFeedItem.mock.calls[0]
+
+    expect(asked.id).toBe(1)
+    expect(profile).toBe('default')
+    expect(question).toMatch(/what matters/)
   })
 })

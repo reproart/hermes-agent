@@ -132,6 +132,7 @@ import { UpdatesOverlay } from './updates-overlay'
 
 const AgentsView = lazy(async () => ({ default: (await import('./agents')).AgentsView }))
 const NotesView = lazy(async () => ({ default: (await import('./notes')).NotesView }))
+const FeedsView = lazy(async () => ({ default: (await import('./feeds')).FeedsView }))
 const ArtifactsView = lazy(async () => ({ default: (await import('./artifacts')).ArtifactsView }))
 const CommandCenterView = lazy(async () => ({ default: (await import('./command-center')).CommandCenterView }))
 const CronView = lazy(async () => ({ default: (await import('./cron')).CronView }))
@@ -1206,6 +1207,14 @@ export function DesktopController() {
               </Suspense>
             }
             path="notes"
+          />
+          <Route
+            element={
+              <Suspense fallback={null}>
+                <FeedsView setStatusbarItemGroup={setStatusbarItemGroup} />
+              </Suspense>
+            }
+            path="feeds"
           />
           <Route element={null} path="cron" />
           <Route element={null} path="profiles" />

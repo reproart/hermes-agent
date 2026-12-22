@@ -1,0 +1,155 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { FeedInfo, FeedItem } from '@/lib/feeds'
+
+const api = vi.fn()
+const openExternal = vi.fn()
+const saveAnswerToNotes = vi.fn()
+
+vi.mock('@/store/direction-notes', () => ({
+  saveAnswerToNotes: (...args: unknown[]) => saveAnswerToNotes(...args)
+}))
+vi.mock('../hooks/use-refresh-hotkey', () => ({ useRefreshHotkey: () => undefined }))
+
+const feed: FeedInfo = {
+  error: '',
+  error_count: 0,
+  group_name: 'News',
+  id: 1,
+  item_count: 2,
+  last_checked: null,
+  last_ok: null,
+  pending: 0,
+  site_url: '',
+  title: 'Blog',
+  unread: 2,
+  url: 'https://ex.com/feed'
+}
+
+const item = (id: number, over: Partial<FeedItem> = {}): FeedItem => ({
+  author: '',
+  feed_id: 1,
+  feed_title: 'Blog',
+  group_name: 'News',
+  id,
+  published: 1_766_400_000,
+  read: false,
+  summary: `Summary ${id}`,
+  title: `Item ${id}`,
+  url: `https://ex.com/${id}`,
+  ...over
+})
+
+function serve(feeds: FeedInfo[], items: FeedItem[]) {
+  api.mockImplementation(async ({ path, method }: { method?: string; path: string }) => {
+    if (path.startsWith('/api/plugins/feeds/feeds?')) {
+      return { feeds }
+    }
+
+    if (path.startsWith('/api/plugins/feeds/items?')) {
+      return { items }
+    }
+
+    const single = path.match(/\/items\/(\d+)\?/)
+
+    if (single && (!method || method === 'GET')) {
+      return { item: { ...items.find(i => i.id === Number(single[1])), content: 'Full text of the item', read: true } }
+    }
+
+    return {}
+  })
+}
+
+async function renderView() {
+  vi.resetModules()
+  const { FeedsView } = await import('./index')
+
+  render(<FeedsView />)
+}
+
+beforeEach(() => {
+  window.localStorage.clear()
+  Object.assign(window, { hermesDesktop: { api, notes: { reveal: vi.fn() }, openExternal } })
+})
+
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
+
+describe('FeedsView', () => {
+  it('invites to add a feed when the list is empty', async () => {
+    serve([], [])
+    await renderView()
+
+    expect(await screen.findByText(/No feeds yet/)).toBeTruthy()
+  })
+
+  it('lists unread items of the profile and opens one in full (marking it read)', async () => {
+    serve([feed], [item(1), item(2)])
+    await renderView()
+
+    fireEvent.click(await screen.findByText('Item 1'))
+
+    expect(await screen.findByText('Full text of the item')).toBeTruthy()
+    expect(api.mock.calls.some(([req]) => req.path === '/api/plugins/feeds/items/1?profile=default')).toBe(true)
+  })
+
+  it('filters the loaded items by what is typed', async () => {
+    serve([feed], [item(1, { title: 'Rust released' }), item(2, { title: 'Cooking borscht' })])
+    await renderView()
+    await screen.findByText('Rust released')
+
+    fireEvent.change(screen.getByPlaceholderText('Search items…'), { target: { value: 'borscht' } })
+
+    await waitFor(() => expect(screen.queryByText('Rust released')).toBeNull())
+    expect(screen.getByText('Cooking borscht')).toBeTruthy()
+  })
+
+  it('says so when nothing is unread', async () => {
+    serve([{ ...feed, unread: 0 }], [])
+    await renderView()
+
+    expect(await screen.findByText('Nothing unread.')).toBeTruthy()
+  })
+
+  it('saves the open item as a Markdown note and opens its link', async () => {
+    saveAnswerToNotes.mockResolvedValue({ dir: '/n', name: 'item-1.md', path: '/n/item-1.md' })
+    serve([feed], [item(1)])
+    await renderView()
+
+    fireEvent.click(await screen.findByText('Item 1'))
+    await screen.findByText('Full text of the item')
+    fireEvent.click(screen.getByText('Save to notes'))
+    fireEvent.click(screen.getByText('Open link'))
+
+    await waitFor(() => expect(saveAnswerToNotes).toHaveBeenCalled())
+
+    const [profile, markdown] = saveAnswerToNotes.mock.calls[0]
+
+    expect(profile).toBe('default')
+    expect(markdown).toContain('# Item 1')
+    expect(markdown).toContain('Full text of the item')
+    expect(openExternal).toHaveBeenCalledWith('https://ex.com/1')
+  })
+
+  it('shows the add form and reports the server error under it', async () => {
+    serve([], [])
+    await renderView()
+    await screen.findByText(/No feeds yet/)
+    fireEvent.click(screen.getByText('Add feed'))
+
+    api.mockImplementation(async ({ method }: { method?: string }) => {
+      if (method === 'POST') {
+        throw new Error('HTTP 404 Not Found')
+      }
+
+      return { feeds: [], items: [] }
+    })
+    fireEvent.change(screen.getByLabelText('Feed or site address'), { target: { value: 'nowhere.example' } })
+    fireEvent.click(screen.getByText('Add'))
+
+    expect(await screen.findByText('HTTP 404 Not Found')).toBeTruthy()
+  })
+})

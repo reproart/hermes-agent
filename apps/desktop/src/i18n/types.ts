@@ -1629,6 +1629,53 @@ export interface Translations {
     stuck: string
     title: string
   }
+  feeds: {
+    title: string
+    search: string
+    fetchNow: string
+    fetching: string
+    add: string
+    addressPlaceholder: string
+    groupPlaceholder: string
+    addAction: string
+    adding: string
+    addFailed: string
+    alreadyAdded: string
+    importOpml: string
+    exportOpml: string
+    importFailed: string
+    exportFailed: string
+    manage: string
+    unread: string
+    all: string
+    allFeeds: string
+    noGroup: string
+    empty: string
+    nothingUnread: string
+    noMatches: string
+    markAllRead: string
+    openLink: string
+    saveToNotes: string
+    savedToNotes: string
+    saveFailed: string
+    revealNote: string
+    copyText: string
+    closePreview: string
+    noText: string
+    loadFailed: string
+    openFailed: string
+    remove: string
+    titleField: string
+    groupField: string
+    neverChecked: string
+    checked: string
+    close: string
+    fetchedNew: (count: number) => string
+    fetchErrors: (count: number) => string
+    importResult: (added: number, skipped: number) => string
+    removeConfirm: (title: string) => string
+    unreadCount: (count: number) => string
+  }
   directionNotes: {
     editor: {
       accept: string

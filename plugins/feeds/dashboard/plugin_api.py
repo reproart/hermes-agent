@@ -11,7 +11,7 @@ import time
 from contextlib import contextmanager
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from plugins.feeds.fetch import FetchError
@@ -197,4 +197,4 @@ def import_feeds(body: OpmlBody, profile: Optional[str] = None):
 def export_feeds(profile: Optional[str] = None):
     with _store(profile) as store:
         text = build_opml([{"url": f["url"], "title": f["title"], "group": f["group_name"], "site_url": f["site_url"]} for f in store.list_feeds()])
-    return Response(content=text, media_type="text/x-opml; charset=utf-8")
+    return {"opml": text}

@@ -113,7 +113,7 @@ def test_opml_import_and_export_round_trip(api):
     opml = build_opml([{"url": "https://a/x", "title": "A", "group": "G"}, {"url": "ftp://bad/x", "title": "Bad", "group": ""}])
     assert api.post(f"{P}/import", json={"opml": opml}).json() == {"added": 1, "skipped": 0, "rejected": 1}
     exported = api.get(f"{P}/export")
-    assert exported.status_code == 200 and 'xmlUrl="https://a/x"' in exported.text
+    assert exported.status_code == 200 and 'xmlUrl="https://a/x"' in exported.json()["opml"]
     assert api.post(f"{P}/import", json={"opml": "not opml"}).status_code == 400
 
 

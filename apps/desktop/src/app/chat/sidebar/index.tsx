@@ -95,7 +95,7 @@ import {
   sessionPinId
 } from '@/store/session'
 
-import { type AppView, ARTIFACTS_ROUTE, MESSAGING_ROUTE, NOTES_ROUTE, SKILLS_ROUTE } from '../../routes'
+import { type AppView, ARTIFACTS_ROUTE, FEEDS_ROUTE, MESSAGING_ROUTE, NOTES_ROUTE, SKILLS_ROUTE } from '../../routes'
 import { SidebarPanelLabel } from '../../shell/sidebar-label'
 import type { SidebarNavItem } from '../../types'
 
@@ -132,7 +132,8 @@ const SIDEBAR_NAV: SidebarNavItem[] = [
   },
   { id: 'messaging', label: '', icon: props => <Codicon name="comment" {...props} />, route: MESSAGING_ROUTE },
   { id: 'artifacts', label: '', icon: props => <Codicon name="files" {...props} />, route: ARTIFACTS_ROUTE },
-  { id: 'notes', label: '', icon: props => <Codicon name="note" {...props} />, route: NOTES_ROUTE }
+  { id: 'notes', label: '', icon: props => <Codicon name="note" {...props} />, route: NOTES_ROUTE },
+  { id: 'feeds', label: '', icon: props => <Codicon name="rss" {...props} />, route: FEEDS_ROUTE }
 ]
 
 const WORKSPACE_PAGE = 5
@@ -819,7 +820,8 @@ export function ChatSidebar({
                   (item.id === 'skills' && currentView === 'skills') ||
                   (item.id === 'messaging' && currentView === 'messaging') ||
                   (item.id === 'artifacts' && currentView === 'artifacts') ||
-                  (item.id === 'notes' && currentView === 'notes')
+                  (item.id === 'notes' && currentView === 'notes') ||
+                  (item.id === 'feeds' && currentView === 'feeds')
 
                 const isNewSession = item.id === 'new-session'
 

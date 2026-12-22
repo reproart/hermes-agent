@@ -33,6 +33,7 @@ import {
   Palette,
   Plus,
   RefreshCw,
+  Rss,
   Settings,
   Settings2,
   Sun,
@@ -55,6 +56,7 @@ import {
   COMMAND_CENTER_ROUTE,
   CRON_ROUTE,
   DIRECTIONS_ROUTE,
+  FEEDS_ROUTE,
   MESSAGING_ROUTE,
   NEW_CHAT_ROUTE,
   NOTES_ROUTE,
@@ -348,6 +350,13 @@ export function CommandPalette() {
             keywords: ['notes', 'iA Writer', 'markdown'],
             label: t.directionNotes.title,
             run: go(NOTES_ROUTE)
+          },
+          {
+            icon: Rss,
+            id: 'nav-feeds',
+            keywords: ['rss', 'atom', 'feeds', 'news', 'digest'],
+            label: t.feeds.title,
+            run: go(FEEDS_ROUTE)
           }
         ]
       },

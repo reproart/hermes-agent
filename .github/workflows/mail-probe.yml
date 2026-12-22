@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-15, macos-15-intel, macos-26]
+        os: [macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     steps:
@@ -24,4 +24,4 @@ jobs:
           sudo pkill -9 tccd || true
       - run: bash .github/probe/mail.sh
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with: { name: 'screen-${{ matrix.os }}', path: '${{ runner.temp }}/s.png' }
+        with: { name: 'screen-${{ matrix.os }}', path: '${{ runner.temp }}/*.png' }

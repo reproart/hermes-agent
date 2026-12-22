@@ -705,6 +705,11 @@ class SessionDB:
                     isolation_level=None,
                 )
                 self._conn.row_factory = sqlite3.Row
+                # Schema init is skipped (read-only), but searching needs to know the FTS tables
+                # exist; without this probe ``search_messages`` answers [] for every read-only DB
+                # (e.g. another profile's), so cross-profile discovery found nothing.
+                self._fts_enabled = self._table_exists("messages_fts")
+                self._trigram_available = self._fts_enabled and self._table_exists("messages_fts_trigram")
                 return
 
             self.db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -3384,6 +3389,15 @@ class SessionDB:
     def _count_cjk(cls, text: str) -> int:
         """Count CJK characters in text."""
         return sum(1 for ch in text if cls._is_cjk_codepoint(ord(ch)))
+
+    def _table_exists(self, name: str) -> bool:
+        try:
+            row = self._conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE name = ? AND type IN ('table', 'view')", (name,)
+            ).fetchone()
+            return row is not None
+        except Exception:  # noqa: BLE001
+            return False
 
     def messages_for_indexing(
         self,

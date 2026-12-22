@@ -520,3 +520,56 @@ class TestCrossProfileRead:
             assert result["success"] is True, kwargs
             assert result["mode"] == "read"
             assert result["session_id"] == "s_other"
+
+
+class TestSearchAllProfiles:
+    """session_search(profile="all"): one discovery over every profile's session DB."""
+
+    @pytest.fixture
+    def two_profiles(self, tmp_path, monkeypatch):
+        from hermes_cli import profiles as profiles_mod
+        from hermes_state import SessionDB
+
+        default_home = tmp_path / "home"
+        (default_home / "profiles" / "embs").mkdir(parents=True)
+        monkeypatch.setattr(profiles_mod, "_get_default_hermes_home", lambda: default_home)
+        monkeypatch.setattr(profiles_mod, "_get_profiles_root", lambda: default_home / "profiles")
+
+        def make(path, session_id, text, started):
+            database = SessionDB(db_path=path)
+            database.create_session(session_id, "cli")
+            database.append_message(session_id, "user", text)
+            database.close()
+            return path
+
+        own = make(default_home / "state.db", "s-default", "borscht recipe with beets", 1)
+        make(default_home / "profiles" / "embs" / "state.db", "s-embs", "the hosting decision: Hetzner borscht", 2)
+        return SessionDB(db_path=own)
+
+    def test_hits_from_every_profile_are_merged_and_labelled(self, two_profiles):
+        out = json.loads(session_search(query="borscht", profile="all", db=two_profiles, current_session_id="none"))
+        assert out["success"] and out["profiles_searched"] == ["default", "embs"]
+        assert {(r["profile"], r["session_id"]) for r in out["results"]} == {("default", "s-default"), ("embs", "s-embs")}
+
+    def test_a_single_profile_name_still_reads_that_profile_only(self, two_profiles, monkeypatch):
+        out = json.loads(session_search(query="hosting", profile="all", db=two_profiles, current_session_id="none"))
+        assert [r["profile"] for r in out["results"]] == ["embs"]
+
+    def test_limit_and_newest_sort_apply_to_the_merged_list(self, two_profiles):
+        out = json.loads(session_search(query="borscht", profile="all", limit=1, sort="newest", db=two_profiles, current_session_id="none"))
+        assert out["count"] == 1
+
+    def test_all_is_only_for_searching(self, two_profiles):
+        assert "error" in json.loads(session_search(profile="all", db=two_profiles))
+        assert "error" in json.loads(session_search(profile="all", session_id="s-embs", db=two_profiles))
+
+    def test_the_current_session_is_excluded_only_in_its_own_profile(self, two_profiles):
+        out = json.loads(session_search(query="borscht", profile="all", db=two_profiles, current_session_id="s-default"))
+        assert [r["profile"] for r in out["results"]] == ["embs"]
+
+    def test_an_unreadable_profile_does_not_hide_the_others(self, two_profiles, tmp_path):
+        bad = tmp_path / "home" / "profiles" / "broken"
+        bad.mkdir()
+        (bad / "state.db").write_text("not a database")
+        out = json.loads(session_search(query="borscht", profile="all", db=two_profiles, current_session_id="none"))
+        assert "default" in out["profiles_searched"] and out["count"] == 2

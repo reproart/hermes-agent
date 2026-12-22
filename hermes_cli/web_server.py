@@ -3044,163 +3044,210 @@ async def get_profiles_sessions(
     }
 
 
+def _search_one_session_db(db, q: str, safe_limit: int) -> List[dict]:
+    """Search one SessionDB (session ids, then FTS5 + meaning matches), deduped by lineage."""
+
+    # Walk parent_session_id to the compression root, memoized so a
+    # chain of compression segments only costs one walk. We deliberately
+    # stop at branch/delegate edges: those sessions may diverge from the
+    # parent and should remain searchable on their own.
+    root_cache: dict = {}
+
+    def compression_root(session_id: str) -> str:
+        if not session_id:
+            return session_id
+        if session_id in root_cache:
+            return root_cache[session_id]
+        chain = []
+        cur = session_id
+        visited = set()
+        root = session_id
+        while cur and cur not in visited:
+            visited.add(cur)
+            chain.append(cur)
+            if cur in root_cache:
+                root = root_cache[cur]
+                break
+            try:
+                s = db.get_session(cur)
+            except Exception:
+                s = None
+            if not s:
+                root = cur
+                break
+            parent = s.get("parent_session_id") if isinstance(s, dict) else None
+            if not parent:
+                root = cur
+                break
+            try:
+                parent_session = db.get_session(parent)
+            except Exception:
+                parent_session = None
+            if not parent_session:
+                root = cur
+                break
+            parent_ended_at = parent_session.get("ended_at")
+            started_at = s.get("started_at")
+            is_compression_edge = (
+                parent_session.get("end_reason") == "compression"
+                and parent_ended_at is not None
+                and started_at is not None
+                and started_at >= parent_ended_at
+            )
+            if not is_compression_edge:
+                root = cur
+                break
+            cur = parent
+        for node in chain:
+            root_cache[node] = root
+        return root
+
+    tip_cache: dict = {}
+
+    def lineage_tip(root_id: str) -> str:
+        if root_id in tip_cache:
+            return tip_cache[root_id]
+        tip = root_id
+        try:
+            resolved = db.get_compression_tip(root_id)
+            if resolved:
+                tip = resolved
+        except Exception:
+            pass
+        tip_cache[root_id] = tip
+        return tip
+
+    # Both ID matches and content matches share one keyspace, keyed by
+    # compression lineage root, so an id-hit and a content-hit on the
+    # same logical conversation collapse to a single result. The first
+    # hit for a lineage wins; ID matches run first and take priority.
+    seen: dict = {}
+
+    def add_lineage_result(raw_sid: str, payload: dict) -> None:
+        if not raw_sid:
+            return
+        root = compression_root(raw_sid)
+        if root in seen or len(seen) >= safe_limit:
+            return
+        payload = dict(payload)
+        payload["session_id"] = lineage_tip(root)
+        payload["lineage_root"] = root
+        seen[root] = payload
+
+    # Direct ID matches first: users often paste a session id from CLI,
+    # logs, or another Hermes surface. FTS can't find those unless the
+    # id happens to appear in message text. search_sessions_by_id is
+    # SQL-bounded, so this stays cheap even with thousands of sessions.
+    for row in db.search_sessions_by_id(q, limit=safe_limit, include_archived=True):
+        sid = row.get("id")
+        preview = (row.get("preview") or "").strip()
+        snippet = preview or f"Session ID: {sid}"
+        add_lineage_result(
+            sid,
+            {
+                "snippet": snippet,
+                "role": None,
+                "source": row.get("source"),
+                "model": row.get("model"),
+                "session_started": row.get("started_at"),
+            },
+        )
+
+    # Auto-add prefix wildcards so partial words match
+    # e.g. "nimb" → "nimb*" matches "nimby"
+    # Preserve quoted phrases and existing wildcards as-is
+    import re
+    terms = []
+    for token in re.findall(r'"[^"]*"|\S+', q.strip()):
+        if token.startswith('"') or token.endswith("*"):
+            terms.append(token)
+        else:
+            terms.append(token + "*")
+    prefix_query = " ".join(terms)
+    # Over-fetch so lineage dedup can still surface `limit` distinct
+    # conversations even when several hits collapse onto one root.
+    fetch_limit = max(safe_limit * 5, 50)
+    matches = db.search_messages(query=prefix_query, limit=fetch_limit)
+    # Plugins (semantic_search) add messages that match by meaning; no-op without the model.
+    try:
+        from tools.session_search_tool import augment_results
+
+        matches = augment_results(db, q, None, fetch_limit, matches)
+    except Exception:
+        _log.debug("semantic augmentation of session search skipped", exc_info=True)
+
+    for m in matches:
+        if len(seen) >= safe_limit:
+            break
+        add_lineage_result(
+            m["session_id"],
+            {
+                "snippet": m.get("snippet", ""),
+                "role": m.get("role"),
+                "source": m.get("source"),
+                "model": m.get("model"),
+                "session_started": m.get("session_started"),
+            },
+        )
+    return list(seen.values())
+
+
 @app.get("/api/sessions/search")
 async def search_sessions(q: str = "", limit: int = 20, profile: Optional[str] = None):
-    """Search sessions by ID plus full-text message content using FTS5.
+    """Search sessions by ID plus message content: words (FTS5) and, when the local embedding
+    model is installed, meaning. ``profile=all`` searches every profile's sessions and labels each
+    hit with its profile.
 
-    Direct session-id matches are surfaced first, then FTS message-content
-    matches. Results are deduped by compression lineage, not by raw
-    ``session_id``. Auto-compression rotates a conversation onto a fresh
-    session id (and leaves the old segment's messages in the FTS index), so one
-    logical chat can own many ``sessions`` rows that all match the same query.
-    Branches also use ``parent_session_id``, but they are real alternate
-    conversations; don't collapse branch-specific hits back into the parent.
+    Direct session-id matches are surfaced first, then message-content matches. Results are deduped
+    by compression lineage, not by raw ``session_id``. Auto-compression rotates a conversation onto
+    a fresh session id (and leaves the old segment's messages in the index), so one logical chat can
+    own many ``sessions`` rows that all match the same query. Branches also use
+    ``parent_session_id``, but they are real alternate conversations; don't collapse
+    branch-specific hits back into the parent.
     """
     if not q or not q.strip():
         return {"results": []}
+    # Blocking SQLite (and, the first time, embedding work) off the event loop.
+    return await asyncio.get_running_loop().run_in_executor(None, _search_sessions_sync, q, limit, profile)
+
+
+def _search_sessions_sync(q: str, limit: int, profile: Optional[str]) -> dict:
     try:
-        db = _open_session_db_for_profile(profile)
+        safe_limit = max(1, min(int(limit or 20), 100))
         try:
-            safe_limit = max(1, min(int(limit or 20), 100))
+            from hermes_cli.plugins import discover_plugins
 
-            # Walk parent_session_id to the compression root, memoized so a
-            # chain of compression segments only costs one walk. We deliberately
-            # stop at branch/delegate edges: those sessions may diverge from the
-            # parent and should remain searchable on their own.
-            root_cache: dict = {}
+            discover_plugins()  # idempotent: registers the semantic_search augmenter
+        except Exception:
+            _log.debug("plugin discovery before session search failed", exc_info=True)
 
-            def compression_root(session_id: str) -> str:
-                if not session_id:
-                    return session_id
-                if session_id in root_cache:
-                    return root_cache[session_id]
-                chain = []
-                cur = session_id
-                visited = set()
-                root = session_id
-                while cur and cur not in visited:
-                    visited.add(cur)
-                    chain.append(cur)
-                    if cur in root_cache:
-                        root = root_cache[cur]
-                        break
-                    try:
-                        s = db.get_session(cur)
-                    except Exception:
-                        s = None
-                    if not s:
-                        root = cur
-                        break
-                    parent = s.get("parent_session_id") if isinstance(s, dict) else None
-                    if not parent:
-                        root = cur
-                        break
-                    try:
-                        parent_session = db.get_session(parent)
-                    except Exception:
-                        parent_session = None
-                    if not parent_session:
-                        root = cur
-                        break
-                    parent_ended_at = parent_session.get("ended_at")
-                    started_at = s.get("started_at")
-                    is_compression_edge = (
-                        parent_session.get("end_reason") == "compression"
-                        and parent_ended_at is not None
-                        and started_at is not None
-                        and started_at >= parent_ended_at
-                    )
-                    if not is_compression_edge:
-                        root = cur
-                        break
-                    cur = parent
-                for node in chain:
-                    root_cache[node] = root
-                return root
+        if (profile or "").strip().lower() != "all":
+            db = _open_session_db_for_profile(profile)
+            try:
+                return {"results": _search_one_session_db(db, q, safe_limit)}
+            finally:
+                db.close()
 
-            tip_cache: dict = {}
+        from hermes_state import SessionDB
+        from tools.session_search_tool import _profile_state_dbs
 
-            def lineage_tip(root_id: str) -> str:
-                if root_id in tip_cache:
-                    return tip_cache[root_id]
-                tip = root_id
-                try:
-                    resolved = db.get_compression_tip(root_id)
-                    if resolved:
-                        tip = resolved
-                except Exception:
-                    pass
-                tip_cache[root_id] = tip
-                return tip
-
-            # Both ID matches and content matches share one keyspace, keyed by
-            # compression lineage root, so an id-hit and a content-hit on the
-            # same logical conversation collapse to a single result. The first
-            # hit for a lineage wins; ID matches run first and take priority.
-            seen: dict = {}
-
-            def add_lineage_result(raw_sid: str, payload: dict) -> None:
-                if not raw_sid:
-                    return
-                root = compression_root(raw_sid)
-                if root in seen or len(seen) >= safe_limit:
-                    return
-                payload = dict(payload)
-                payload["session_id"] = lineage_tip(root)
-                payload["lineage_root"] = root
-                seen[root] = payload
-
-            # Direct ID matches first: users often paste a session id from CLI,
-            # logs, or another Hermes surface. FTS can't find those unless the
-            # id happens to appear in message text. search_sessions_by_id is
-            # SQL-bounded, so this stays cheap even with thousands of sessions.
-            for row in db.search_sessions_by_id(q, limit=safe_limit, include_archived=True):
-                sid = row.get("id")
-                preview = (row.get("preview") or "").strip()
-                snippet = preview or f"Session ID: {sid}"
-                add_lineage_result(
-                    sid,
-                    {
-                        "snippet": snippet,
-                        "role": None,
-                        "source": row.get("source"),
-                        "model": row.get("model"),
-                        "session_started": row.get("started_at"),
-                    },
-                )
-
-            # Auto-add prefix wildcards so partial words match
-            # e.g. "nimb" → "nimb*" matches "nimby"
-            # Preserve quoted phrases and existing wildcards as-is
-            import re
-            terms = []
-            for token in re.findall(r'"[^"]*"|\S+', q.strip()):
-                if token.startswith('"') or token.endswith("*"):
-                    terms.append(token)
-                else:
-                    terms.append(token + "*")
-            prefix_query = " ".join(terms)
-            # Over-fetch so lineage dedup can still surface `limit` distinct
-            # conversations even when several hits collapse onto one root.
-            fetch_limit = max(safe_limit * 5, 50)
-            matches = db.search_messages(query=prefix_query, limit=fetch_limit)
-
-            for m in matches:
-                if len(seen) >= safe_limit:
-                    break
-                add_lineage_result(
-                    m["session_id"],
-                    {
-                        "snippet": m.get("snippet", ""),
-                        "role": m.get("role"),
-                        "source": m.get("source"),
-                        "model": m.get("model"),
-                        "session_started": m.get("session_started"),
-                    },
-                )
-            return {"results": list(seen.values())}
-        finally:
-            db.close()
+        scored: List[Tuple[float, dict]] = []
+        for name, path in _profile_state_dbs():
+            try:
+                db = SessionDB(db_path=path, read_only=True)
+            except Exception:
+                _log.debug("session search: profile %s skipped", name, exc_info=True)
+                continue
+            try:
+                for rank, hit in enumerate(_search_one_session_db(db, q, safe_limit)):
+                    hit["profile"] = name
+                    scored.append((1.0 / (60 + rank), hit))
+            except Exception:
+                _log.debug("session search: profile %s failed", name, exc_info=True)
+            finally:
+                db.close()
+        scored.sort(key=lambda pair: -pair[0])
+        return {"results": [hit for _score, hit in scored[:safe_limit]]}
     except HTTPException:
         raise
     except Exception:

@@ -31,6 +31,7 @@ support.
 
 import json
 import logging
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Union
 
 # Sources that are excluded from session browsing/searching by default.
@@ -404,6 +405,33 @@ def register_result_augmenter(fn: Callable[..., Optional[List[Dict[str, Any]]]])
         _RESULT_AUGMENTERS.append(fn)
 
 
+def augment_results(
+    db,
+    query: str,
+    role_filter: Optional[List[str]],
+    limit: int,
+    results: List[Dict[str, Any]],
+    exclude_sources: Optional[List[str]] = None,
+) -> List[Dict[str, Any]]:
+    """Run the registered augmenters over FTS5 *results* (rows of ``SessionDB.search_messages``)
+    and return the possibly extended list. A failing augmenter is skipped."""
+    for augment in list(_RESULT_AUGMENTERS):
+        try:
+            augmented = augment(
+                db=db,
+                query=query,
+                role_filter=role_filter,
+                exclude_sources=exclude_sources,
+                limit=limit,
+                results=results,
+            )
+            if augmented is not None:
+                results = augmented
+        except Exception:
+            logging.warning("session_search result augmenter failed", exc_info=True)
+    return results
+
+
 def _discover(
     db,
     query: str,
@@ -430,20 +458,9 @@ def _discover(
 
     # A temporal sort is an explicit request for FTS5 order; augmenters rank by relevance only.
     if _RESULT_AUGMENTERS and not sort:
-        for augment in list(_RESULT_AUGMENTERS):
-            try:
-                augmented = augment(
-                    db=db,
-                    query=query,
-                    role_filter=role_list,
-                    exclude_sources=list(_HIDDEN_SESSION_SOURCES),
-                    limit=50,
-                    results=raw_results,
-                )
-                if augmented is not None:
-                    raw_results = augmented
-            except Exception:
-                logging.warning("session_search result augmenter failed", exc_info=True)
+        raw_results = augment_results(
+            db, query, role_list, 50, raw_results, exclude_sources=list(_HIDDEN_SESSION_SOURCES)
+        )
 
     if not raw_results:
         return json.dumps({
@@ -496,6 +513,7 @@ def _discover(
             "when": _format_timestamp(
                 session_meta.get("started_at") or match_info.get("session_started")
             ),
+            "started_at": session_meta.get("started_at") or match_info.get("session_started"),
             "source": session_meta.get("source") or match_info.get("source", "unknown"),
             "model": session_meta.get("model") or match_info.get("model") or "unknown",
             "title": session_meta.get("title") or None,
@@ -520,6 +538,102 @@ def _discover(
         "count": len(results),
         "sessions_searched": len(seen_sessions),
     }, ensure_ascii=False)
+
+
+ALL_PROFILES = "all"
+_RRF_K = 60
+
+
+def _profile_state_dbs() -> List[tuple]:
+    """``(profile name, state.db path)`` for every profile that has a session DB."""
+    from hermes_cli import profiles as profiles_mod
+
+    found: List[tuple] = []
+    default_home = profiles_mod._get_default_hermes_home()
+    if (default_home / "state.db").is_file():
+        found.append(("default", default_home / "state.db"))
+    root = profiles_mod._get_profiles_root()
+    if root.is_dir():
+        for entry in sorted(root.iterdir()):
+            if entry.is_dir() and entry.name != "default" and (entry / "state.db").is_file():
+                found.append((entry.name, entry / "state.db"))
+    return found
+
+
+def _discover_all_profiles(
+    db,
+    query: str,
+    role_filter: Optional[List[str]],
+    limit: int,
+    sort: Optional[str],
+    current_session_id: Optional[str],
+) -> str:
+    """Discovery across every profile's session DB, merged into one ranked list.
+
+    The caller's own DB is searched through ``db`` (so its current-session guards apply); every
+    other profile is opened read-only. Each hit says which profile it is in, and a hit from
+    another profile is read with ``session_search(session_id=..., profile=<that profile>)``.
+    Ranks from the separate databases are merged by reciprocal rank (they have no common scale),
+    or by time when ``sort`` asks for newest/oldest.
+    """
+    from hermes_state import SessionDB
+
+    own_path = None
+    try:
+        own_path = Path(db.db_path).resolve()
+    except Exception:  # noqa: BLE001
+        pass
+
+    scored: List[tuple] = []
+    searched: List[str] = []
+    for name, path in _profile_state_dbs():
+        is_own = own_path is not None and path.resolve() == own_path
+        opened = None
+        try:
+            target = db if is_own else SessionDB(db_path=path, read_only=True)
+            opened = None if is_own else target
+            raw = json.loads(
+                _discover(
+                    db=target,
+                    query=query,
+                    role_filter=role_filter,
+                    limit=limit,
+                    sort=sort,
+                    current_session_id=current_session_id if is_own else None,
+                )
+            )
+        except Exception as exc:  # noqa: BLE001 — one unreadable profile must not hide the others
+            logging.debug("session_search: profile %s skipped: %s", name, exc)
+            continue
+        finally:
+            if opened is not None:
+                try:
+                    opened.close()
+                except Exception:  # noqa: BLE001
+                    pass
+        if not raw.get("success", True):
+            continue
+        searched.append(name)
+        for rank, entry in enumerate(raw.get("results", [])):
+            entry["profile"] = name
+            scored.append((1.0 / (_RRF_K + rank), entry))
+
+    if sort in ("newest", "oldest"):
+        scored.sort(key=lambda pair: pair[1].get("started_at") or 0, reverse=(sort == "newest"))
+    else:
+        scored.sort(key=lambda pair: -pair[0])
+    results = [entry for _score, entry in scored[:limit]]
+    return json.dumps(
+        {
+            "success": True,
+            "mode": "discover",
+            "query": query,
+            "profiles_searched": searched,
+            "results": results,
+            "count": len(results),
+        },
+        ensure_ascii=False,
+    )
 
 
 def session_search(
@@ -568,6 +682,20 @@ def session_search(
             session_id = emb_id
             if emb_profile and (profile is None or not str(profile).strip()):
                 profile = emb_profile
+
+    # profile="all": discovery over every profile's sessions (the directions are profiles).
+    if isinstance(profile, str) and profile.strip().lower() == ALL_PROFILES:
+        if not query or not isinstance(query, str) or not query.strip():
+            return tool_error('profile="all" is for searching: pass a query.', success=False)
+        if isinstance(session_id, str) and session_id.strip():
+            return tool_error('profile="all" only searches; to read a session pass its own profile name.', success=False)
+        try:
+            limit_all = max(1, min(int(limit), 10))
+        except (TypeError, ValueError):
+            limit_all = 3
+        role_all = [r.strip() for r in role_filter.split(",") if r.strip()] if isinstance(role_filter, str) and role_filter.strip() else None
+        sort_all = sort.strip().lower() if isinstance(sort, str) and sort.strip().lower() in ("newest", "oldest") else None
+        return _discover_all_profiles(db, query.strip(), role_all, limit_all, sort_all, current_session_id)
 
     # Cross-profile read: swap in the named profile's DB (read-only) for every
     # shape below. The current-session-lineage guards no longer apply across
@@ -658,9 +786,11 @@ def check_session_search_requirements() -> bool:
 SESSION_SEARCH_SCHEMA = {
     "name": "session_search",
     "description": (
-        "Search past sessions in the local session DB (FTS5 over stored "
-        "messages; no LLM calls — results are real messages), or scroll inside "
-        "one. The shape is inferred from the args.\n\n"
+        "Search ALL past sessions of this profile in the local session DB "
+        "(keywords via FTS5, plus matches by meaning when a local embedding "
+        "model is installed; no LLM calls — results are real messages), or "
+        "scroll inside one. profile=\"all\" searches every profile. The shape "
+        "is inferred from the args.\n\n"
         "1) DISCOVERY — `query`: session_search(query=\"auth refactor\", limit=3). "
         "Returns the top sessions (deduped by lineage), each with session_id, "
         "title, when, a snippet, the first 3 messages (bookend_start = the "
@@ -731,8 +861,9 @@ SESSION_SEARCH_SCHEMA = {
             "profile": {
                 "type": "string",
                 "description": (
-                    "Read another Hermes profile's DB (read-only), e.g. for "
-                    "`@session:<profile>/<id>` links. Omit for the current profile."
+                    "\"all\" = search every profile's sessions (each hit names its "
+                    "profile). Or a profile name: read that profile's DB (read-only), "
+                    "e.g. for `@session:<profile>/<id>` links. Omit for the current profile."
                 ),
             },
         },

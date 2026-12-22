@@ -4447,3 +4447,21 @@ class TestMessagesForIndexing:
         assert row["snippet"].startswith("find this")
         assert db.search_rows_by_ids([mid], role_filter=["assistant"]) == []
         assert db.search_rows_by_ids([]) == []
+
+
+class TestReadOnlySearch:
+    def test_a_read_only_connection_can_search_messages(self, tmp_path):
+        """Another profile's DB is opened read-only; searching it used to return nothing because the
+        FTS tables were never detected on that path."""
+        writer = SessionDB(db_path=tmp_path / "state.db")
+        writer.create_session("s1", "cli")
+        writer.append_message("s1", "user", "Please cook beet soup tonight, any recipe?")
+        writer.close()
+
+        reader = SessionDB(db_path=tmp_path / "state.db", read_only=True)
+        try:
+            hits = reader.search_messages("beet")
+            assert [h["session_id"] for h in hits] == ["s1"]
+            assert reader.search_rows_by_ids([hits[0]["id"]])[0]["session_id"] == "s1"
+        finally:
+            reader.close()

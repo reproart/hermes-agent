@@ -19,4 +19,20 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      # Nobody is there to answer the permission prompt, so this throwaway machine gets the answer
+      # up front, for every program that macOS may hold responsible for the script.
+      - name: Allow calendar access
+        run: |
+          grant() { # database, client
+            sudo sqlite3 "$1" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, indirect_object_identifier) VALUES ('kTCCServiceCalendar', '$2', 1, 2, 4, 1, 'UNUSED');"
+          }
+          clients="/bin/bash /usr/bin/osascript $(command -v node)"
+          clients="$clients $(ps -axo comm= | grep -iE '^/.*(runner|provisioner|agent)' | grep -v ' ' | sort -u)"
+          for db in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do
+            for client in $clients; do grant "$db" "$client"; done
+          done
+          sudo pkill -9 tccd || true
       - run: node apps/desktop/scripts/check-calendar-macos.cjs
+      - name: Who macOS held responsible
+        if: failure()
+        run: log show --last 5m --style compact --predicate 'subsystem == "com.apple.TCC"' | grep -i calendar | cut -c 1-400 | head -30

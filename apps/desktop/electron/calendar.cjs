@@ -38,7 +38,8 @@ function ask() {
   } catch (error) {
     store.requestAccessToEntityTypeCompletion(EVENTS, $()) // before macOS 14
   }
-  for (let waited = 0; waited < 110 && (status() === NOT_ASKED || status() === WRITE_ONLY); waited += 0.5) delay(0.5)
+  const until = Date.now() + 90000 // the clock, not a count: a pause takes longer than asked
+  while (Date.now() < until && (status() === NOT_ASKED || status() === WRITE_ONLY)) delay(0.5)
 }
 
 const read = (object, path) => {

@@ -20,6 +20,7 @@ import {
 
 const BASE = '/api/plugins/feeds'
 const ITEM_LIMIT = 150
+const OPEN_TIMEOUT_MS = 45_000
 
 export interface FeedsState {
   error: null | string
@@ -95,8 +96,8 @@ export function setFeedUnreadOnly(value: boolean) {
 const withProfile = (path: string, profile: string) =>
   `${BASE}${path}${path.includes('?') ? '&' : '?'}profile=${encodeURIComponent(profile)}`
 
-const call = <T>(profile: string, path: string, method = 'GET', body?: unknown) =>
-  window.hermesDesktop.api<T>({ body, method, path: withProfile(path, profile) })
+const call = <T>(profile: string, path: string, method = 'GET', body?: unknown, timeoutMs?: number) =>
+  window.hermesDesktop.api<T>({ body, method, path: withProfile(path, profile), ...(timeoutMs ? { timeoutMs } : {}) })
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -209,7 +210,8 @@ export async function removeFeed(profile: string, id: number) {
 
 /** The item in full; the server marks it read, and the list reflects that at once. */
 export async function openFeedItem(profile: string, id: number): Promise<FeedItem> {
-  const { item } = await call<{ item: FeedItem }>(profile, `/items/${id}`)
+  // The server may fetch the item's page first (a few seconds for a slow site).
+  const { item } = await call<{ item: FeedItem }>(profile, `/items/${id}`, 'GET', undefined, OPEN_TIMEOUT_MS)
   const state = $feeds.get()
   const wasUnread = state.items.find(candidate => candidate.id === id)?.read === false
 

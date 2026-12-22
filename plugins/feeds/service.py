@@ -7,7 +7,8 @@ from typing import Any, Dict
 import re
 import urllib.parse
 
-from .fetch import FetchError, discover_feed_urls, fetch
+from .article import MIN_USEFUL_CHARS, extract_article
+from .fetch import FetchError, decode_body, discover_feed_urls, fetch
 from .opml import parse_opml
 from .parser import FeedParseError, parse_feed
 from .store import FeedStore
@@ -58,3 +59,48 @@ def import_opml(store: FeedStore, data: bytes, group: str = "") -> Dict[str, int
         else:
             skipped += 1
     return {"added": added, "skipped": skipped, "rejected": rejected}
+
+
+PAGE_ACCEPT = "text/html, application/xhtml+xml;q=0.9, */*;q=0.1"
+MAX_PAGE_BYTES = 2 * 1024 * 1024
+SHORT_FEED_TEXT = 600  # a feed that gives more than this already carries the story
+
+
+def ensure_article(store: FeedStore, item: Dict[str, Any], config: Dict[str, Any], *, fetcher=fetch) -> Dict[str, Any]:
+    """Give a short item (title + link only) the text of its page, once.
+
+    Fetches ``item["url"]`` (same safety rules as feeds), extracts the readable text and keeps it with
+    the item; a failure is remembered so a dead link is not retried on every open. Returns the item
+    with ``content`` set to the best text we have. Never raises: the item is simply returned as is.
+    """
+    own = (item.get("content") or item.get("summary") or "").strip()
+    stored = (item.get("article") or "").strip()
+    if stored:
+        return {**item, "content": stored}
+    if (
+        not config.get("fetch_articles", True)
+        or item.get("article_state")
+        or not item.get("url")
+        or len(own) >= SHORT_FEED_TEXT
+    ):
+        return item
+    text, state = "", "failed"
+    try:
+        result = fetcher(
+            item["url"],
+            timeout=float(config["timeout_seconds"]),
+            allow_private=bool(config["allow_private_hosts"]),
+            accept=PAGE_ACCEPT,
+            max_bytes=MAX_PAGE_BYTES,
+        )
+        kind = (result.content_type or "").lower()
+        if result.status == 200 and ("html" in kind or "xml" in kind or not kind):
+            text = extract_article(decode_body(result.body, result.content_type), result.final_url or item["url"])
+            if len(text) >= max(MIN_USEFUL_CHARS // 2, len(own) + 40):
+                state = "ok"
+            else:
+                text = ""
+    except Exception:  # noqa: BLE001 — a page that will not load must not break opening the item
+        text = ""
+    store.set_article(item["id"], text, state)
+    return {**item, "article": text, "article_state": state, "content": text or own}

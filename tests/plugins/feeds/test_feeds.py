@@ -11,7 +11,7 @@ import pytest
 from plugins.feeds import digest as digest_mod
 from plugins.feeds.fetch import FetchError, FetchResult, check_url, discover_feed_urls, fetch
 from plugins.feeds.opml import build_opml, parse_opml
-from plugins.feeds.parser import FeedParseError, html_to_text, parse_date, parse_feed
+from plugins.feeds.parser import Entry, FeedParseError, html_to_text, parse_date, parse_feed
 from plugins.feeds.scan import scan_feeds
 from plugins.feeds.store import FeedNotFound, FeedStore
 
@@ -433,3 +433,115 @@ class TestLinksInText:
         assert store.add_items(feed["id"], newer) == 0
         item = store.list_items()[0]
         assert item["summary"].startswith("[Comments]") and item["read"] == 1 and item["delivered"] == 1
+
+
+PAGE = (
+    "<html><head><title>T</title></head><body><nav><a href='/'>Home</a></nav><div id='c'><h1>Big story</h1>"
+    "<p>This is the first paragraph of the story, long enough to count as real article text for the extractor.</p>"
+    "<p>And here is a second paragraph with <a href='/more'>a link</a> that should stay a link in the output.</p></div>"
+    "<footer><p>Copyright notice that should not appear in the extracted article text at all, honestly.</p></footer></body></html>"
+)
+
+
+class TestArticles:
+    @pytest.fixture()
+    def item(self, store):
+        feed = store.add_feed("https://hn/f")
+        store.add_items(feed["id"], [Entry(guid="1", title="Story", url="https://ex.com/story", published=1.0, summary="[Comments](https://hn/item?id=1)")])
+        return store.list_items()[0]
+
+    @staticmethod
+    def fetcher(body=PAGE.encode(), content_type="text/html; charset=utf-8", error=None):
+        calls = []
+
+        def fetch_(url, **kwargs):
+            calls.append((url, kwargs))
+            if error:
+                raise error
+            return FetchResult(status=200, body=body, final_url=url, content_type=content_type)
+
+        fetch_.calls = calls
+        return fetch_
+
+    def cfg(self, **over):
+        return {"timeout_seconds": 5, "allow_private_hosts": False, "fetch_articles": True, **over}
+
+    def test_a_title_and_link_item_gets_its_page_text_once(self, store, item):
+        from plugins.feeds.service import ensure_article
+
+        fetcher = self.fetcher()
+        full = ensure_article(store, store.get_item(item["id"]), self.cfg(), fetcher=fetcher)
+        assert "first paragraph of the story" in full["content"] and "[a link](https://ex.com/more)" in full["content"]
+        assert "Copyright" not in full["content"] and "Home" not in full["content"]
+        assert fetcher.calls[0][1]["max_bytes"] and "html" in fetcher.calls[0][1]["accept"]
+        # opened again: served from the stored text, no second fetch
+        again = ensure_article(store, store.get_item(item["id"]), self.cfg(), fetcher=fetcher)
+        assert again["content"] == full["content"] and len(fetcher.calls) == 1
+
+    def test_a_dead_link_is_tried_once_and_the_item_stays_as_it_was(self, store, item):
+        from plugins.feeds.service import ensure_article
+
+        fetcher = self.fetcher(error=FetchError("HTTP 404"))
+        first = ensure_article(store, store.get_item(item["id"]), self.cfg(), fetcher=fetcher)
+        ensure_article(store, store.get_item(item["id"]), self.cfg(), fetcher=fetcher)
+        assert first["content"] == "[Comments](https://hn/item?id=1)" and len(fetcher.calls) == 1
+        assert store.get_item(item["id"])["article_state"] == "failed"
+
+    def test_pages_that_are_not_html_or_have_no_text_are_not_shown(self, store, item):
+        from plugins.feeds.service import ensure_article
+
+        pdf = ensure_article(store, store.get_item(item["id"]), self.cfg(), fetcher=self.fetcher(b"%PDF-1.4 ...", "application/pdf"))
+        assert pdf["content"].startswith("[Comments]")
+        assert store.get_item(item["id"])["article_state"] == "failed"
+
+    def test_a_feed_that_already_carries_the_story_is_not_fetched(self, store):
+        from plugins.feeds.service import ensure_article
+
+        feed = store.add_feed("https://full/f")
+        store.add_items(feed["id"], [Entry(guid="9", title="Full", url="https://ex.com/9", published=1.0, summary="x" * 50, content="long " * 200)])
+        item = store.list_items(feed=feed["id"])[0]
+        fetcher = self.fetcher()
+        assert ensure_article(store, item, self.cfg(), fetcher=fetcher) is item and fetcher.calls == []
+
+    def test_it_can_be_switched_off(self, store, item):
+        from plugins.feeds.service import ensure_article
+
+        fetcher = self.fetcher()
+        ensure_article(store, store.get_item(item["id"]), self.cfg(fetch_articles=False), fetcher=fetcher)
+        assert fetcher.calls == []
+
+    def test_a_rescan_does_not_erase_the_fetched_text(self, store, item):
+        from plugins.feeds.service import ensure_article
+
+        ensure_article(store, store.get_item(item["id"]), self.cfg(), fetcher=self.fetcher())
+        feed_id = item["feed_id"]
+        assert store.add_items(feed_id, [Entry(guid="1", title="Story", url="https://ex.com/story", published=1.0, summary="[Comments](https://hn/item?id=1)")]) == 0
+        assert "first paragraph" in store.get_item(item["id"])["article"]
+
+    def test_an_old_database_gets_the_new_columns(self, tmp_path):
+        import sqlite3
+
+        path = tmp_path / "old.db"
+        conn = sqlite3.connect(path)
+        conn.executescript(
+            "CREATE TABLE feeds (id INTEGER PRIMARY KEY, url TEXT UNIQUE, title TEXT DEFAULT '', site_url TEXT DEFAULT '', group_name TEXT DEFAULT '', "
+            "etag TEXT DEFAULT '', last_modified TEXT DEFAULT '', added_at REAL, last_checked REAL, last_ok REAL, error TEXT DEFAULT '', error_count INTEGER DEFAULT 0);"
+            "CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, feed_id INTEGER, guid TEXT, title TEXT, url TEXT DEFAULT '', author TEXT DEFAULT '', "
+            "published REAL, summary TEXT DEFAULT '', content TEXT DEFAULT '', fetched_at REAL, delivered INTEGER DEFAULT 0, read INTEGER DEFAULT 0, UNIQUE(feed_id, guid));"
+            "INSERT INTO feeds (id, url, added_at) VALUES (1, 'https://a/x', 0); INSERT INTO items (feed_id, guid, title, published, fetched_at) VALUES (1, 'g', 'Old', 5, 0);"
+        )
+        conn.commit()
+        conn.close()
+        old = FeedStore(path)
+        assert old.list_items()[0]["article"] == "" and old.list_items()[0]["title"] == "Old"
+        old.close()
+
+
+class TestDecode:
+    def test_charset_from_header_then_meta_then_utf8(self):
+        from plugins.feeds.fetch import decode_body
+
+        assert decode_body("привет".encode("cp1251"), "text/html; charset=windows-1251") == "привет"
+        assert decode_body(b'<meta charset="iso-8859-1">caf\xe9') .endswith("café")
+        assert decode_body("ok ✓".encode()) == "ok ✓"
+        assert decode_body(b"x", "text/html; charset=nonsense") == "x"

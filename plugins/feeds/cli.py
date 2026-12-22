@@ -13,7 +13,7 @@ from .fetch import FetchError
 from .opml import build_opml
 from .parser import FeedParseError
 from .scan import scan_feeds, settings
-from .service import add_feed_by_address, import_opml
+from .service import add_feed_by_address, ensure_article, import_opml
 from .store import FeedNotFound, FeedStore
 
 SCRIPT_NAME = "feeds_digest.py"
@@ -277,6 +277,7 @@ def _run(command: str, args, store: FeedStore) -> int:
             print(f"No item {args.id}.", file=sys.stderr)
             return 1
         store.mark_read([item["id"]])
+        item = ensure_article(store, item, config)  # a title-and-link item gets the text of its page
         if args.json:
             _emit(item)
         else:

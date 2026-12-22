@@ -19,7 +19,7 @@ from plugins.feeds.fetch import FetchError
 from plugins.feeds.opml import build_opml
 from plugins.feeds.parser import FeedParseError
 from plugins.feeds.scan import scan_feeds, settings
-from plugins.feeds.service import add_feed_by_address, import_opml
+from plugins.feeds.service import add_feed_by_address, ensure_article, import_opml
 from plugins.feeds.store import FeedNotFound, FeedStore
 
 router = APIRouter()
@@ -179,13 +179,15 @@ def list_items(
 
 @router.get("/items/{item_id}")
 def get_item(item_id: int, profile: Optional[str] = None):
-    """One item in full. Opening it marks it read."""
+    """One item in full. Opening it marks it read and, for a short item, fetches its page text."""
     with _store(profile) as store:
         item = store.get_item(item_id)
         if not item:
             raise HTTPException(status_code=404, detail=f"No item {item_id}.")
         store.mark_read([item_id])
-        return {"item": _public_item({**item, "read": 1}, full=True)}
+        # A title-and-link item gets the text of its page (once); it can take a few seconds.
+        item = ensure_article(store, item, settings())
+        return {"item": _public_item({**item, "read": 1}, full=True), "article": item.get("article_state", "")}
 
 
 @router.post("/items/read")

@@ -1684,6 +1684,7 @@ export interface Translations {
     interestsSaved: string
     interestsNeedModel: string
     interestsFailed: string
+    loadingText: string
   }
   directionNotes: {
     editor: {

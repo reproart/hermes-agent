@@ -38,6 +38,8 @@ CREATE TABLE IF NOT EXISTS items (
     fetched_at REAL NOT NULL,
     delivered INTEGER NOT NULL DEFAULT 0,
     read INTEGER NOT NULL DEFAULT 0,
+    article TEXT NOT NULL DEFAULT '',
+    article_state TEXT NOT NULL DEFAULT '',
     UNIQUE(feed_id, guid)
 );
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -69,6 +71,15 @@ class FeedStore:
         except sqlite3.DatabaseError:
             pass
         self._conn.executescript(SCHEMA)
+        self._migrate()
+
+    def _migrate(self) -> None:
+        """Add the columns an older feeds.db lacks (the list is per user; never rebuild it)."""
+        have = {row[1] for row in self._conn.execute("PRAGMA table_info(items)").fetchall()}
+        for column in ("article", "article_state"):
+            if column not in have:
+                self._conn.execute(f"ALTER TABLE items ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+        self._conn.commit()
 
     def close(self) -> None:
         with self._lock:
@@ -279,6 +290,12 @@ class FeedStore:
     def get_item(self, item_id: int) -> Optional[Dict[str, Any]]:
         rows = self._item_query(["i.id = ?"], [item_id], 1, "i.id")
         return rows[0] if rows else None
+
+    def set_article(self, item_id: int, text: str, state: str) -> None:
+        """Keep the page text fetched for an item (``state``: 'ok' or 'failed', so a dead link is tried once)."""
+        with self._lock:
+            self._conn.execute("UPDATE items SET article = ?, article_state = ? WHERE id = ?", (text, state, int(item_id)))
+            self._conn.commit()
 
     def mark_delivered(self, ids: Iterable[int]) -> None:
         ids = [int(i) for i in ids]

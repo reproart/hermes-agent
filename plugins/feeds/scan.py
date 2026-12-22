@@ -18,6 +18,7 @@ DEFAULTS = {
     "retention_days": 90,
     "workers": 8,
     "interest_threshold": 0.25,
+    "fetch_articles": True,
 }
 
 

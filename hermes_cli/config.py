@@ -2043,6 +2043,8 @@ DEFAULT_CONFIG = {
         # Digest keeps items at least this close (cosine, 0..1) to your interests
         # (`hermes feeds interests`); needs the local embedding model.
         "interest_threshold": 0.25,
+        # Opening an item that has only a title and a link fetches the page and shows its text.
+        "fetch_articles": True,
     },
 
     # Curator — background skill maintenance.

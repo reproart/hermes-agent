@@ -92,7 +92,11 @@ export function FeedsView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
     setSelected(item)
     void openFeedItem(profile, item.id).then(
       full => setSelected(current => (current?.id === full.id ? full : current)),
-      err => notifyError(err, copy.openFailed)
+      err => {
+        // Stop the "loading" note: what the list gave us is all there is.
+        setSelected(current => (current?.id === item.id ? { ...current, content: current.content ?? '' } : current))
+        notifyError(err, copy.openFailed)
+      }
     )
   }
 
@@ -587,8 +591,9 @@ function ItemPreview({ item, onClose, profile }: { item: FeedItem; onClose: () =
         {body ? (
           <CompactMarkdown className="text-sm text-foreground" text={body} />
         ) : (
-          <p className="text-sm text-(--ui-text-tertiary)">{copy.noText}</p>
+          item.content !== undefined && <p className="text-sm text-(--ui-text-tertiary)">{copy.noText}</p>
         )}
+        {item.content === undefined && <p className="pt-3 text-xs text-(--ui-text-tertiary)">{copy.loadingText}</p>}
       </div>
     </aside>
   )

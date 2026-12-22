@@ -191,4 +191,42 @@ describe('FeedsView', () => {
       expect(api.mock.calls.some(([req]) => req.method === 'PUT' && req.body?.text === 'rust\nborscht')).toBe(true)
     )
   })
+
+  it('says the full text is loading until the server answers, then shows it', async () => {
+    let finish: (value: unknown) => void = () => undefined
+
+    serve([feed], [item(1)])
+
+    const base = api.getMockImplementation()!
+
+    api.mockImplementation(async (req: { method?: string; path: string }) =>
+      /\/items\/1\?/.test(req.path) ? new Promise(resolve => (finish = resolve)) : base(req)
+    )
+    await renderView()
+    fireEvent.click(await screen.findByText('Item 1'))
+
+    expect(await screen.findByText('Loading the full text…')).toBeTruthy()
+    finish({ item: { ...item(1), content: 'The whole article text', read: true } })
+    expect(await screen.findByText('The whole article text')).toBeTruthy()
+    expect(screen.queryByText('Loading the full text…')).toBeNull()
+  })
+
+  it('stops saying loading when opening the item fails', async () => {
+    serve([feed], [item(1)])
+
+    const base = api.getMockImplementation()!
+
+    api.mockImplementation(async (req: { method?: string; path: string }) => {
+      if (/\/items\/1\?/.test(req.path)) {
+        throw new Error('timeout')
+      }
+
+      return base(req)
+    })
+    await renderView()
+    fireEvent.click(await screen.findByText('Item 1'))
+
+    await waitFor(() => expect(screen.queryByText('Loading the full text…')).toBeNull())
+    expect(screen.getAllByText('Summary 1').length).toBeGreaterThan(0)
+  })
 })

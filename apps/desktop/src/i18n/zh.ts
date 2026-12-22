@@ -2230,7 +2230,8 @@ export const zh: Translations = {
     interestsSave: '保存兴趣',
     interestsSaved: '兴趣已保存',
     interestsNeedModel: '按兴趣排序需要本地搜索模型：在笔记中安装（按含义搜索），或运行 “hermes semantic install”。',
-    interestsFailed: '无法保存兴趣'
+    interestsFailed: '无法保存兴趣',
+    loadingText: '正在加载全文…'
   },
 
   directionNotes: {

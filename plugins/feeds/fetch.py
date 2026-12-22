@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 import socket
 import urllib.error
 import urllib.parse
@@ -28,6 +29,7 @@ class FetchResult:
     etag: str = ""
     last_modified: str = ""
     final_url: str = ""
+    content_type: str = ""
 
 
 def _blocked_address(address: str) -> bool:
@@ -85,11 +87,13 @@ def fetch(
     last_modified: str = "",
     timeout: float = 15,
     allow_private: bool = False,
+    accept: str = ACCEPT,
+    max_bytes: int = MAX_BYTES,
     opener: Optional[urllib.request.OpenerDirector] = None,
 ) -> FetchResult:
     """GET *url* (conditionally when the validators from the last fetch are given)."""
     check_url(url, allow_private=allow_private)
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": ACCEPT, "Accept-Encoding": "identity"})
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept, "Accept-Encoding": "identity"})
     if etag:
         request.add_header("If-None-Match", etag)
     if last_modified:
@@ -98,14 +102,16 @@ def fetch(
     try:
         with opener.open(request, timeout=timeout) as response:
             declared = response.headers.get("Content-Length")
-            if declared and declared.isdigit() and int(declared) > MAX_BYTES:
-                raise FetchError(f"The feed is larger than {MAX_BYTES // (1024 * 1024)} MB.")
-            body = response.read(MAX_BYTES + 1)
-            if len(body) > MAX_BYTES:
-                raise FetchError(f"The feed is larger than {MAX_BYTES // (1024 * 1024)} MB.")
+            limit_mb = max(1, max_bytes // (1024 * 1024))
+            if declared and declared.isdigit() and int(declared) > max_bytes:
+                raise FetchError(f"The page is larger than {limit_mb} MB.")
+            body = response.read(max_bytes + 1)
+            if len(body) > max_bytes:
+                raise FetchError(f"The page is larger than {limit_mb} MB.")
             return FetchResult(
                 status=200,
                 body=body,
+                content_type=response.headers.get("Content-Type", "") or "",
                 etag=response.headers.get("ETag", "") or "",
                 last_modified=response.headers.get("Last-Modified", "") or "",
                 final_url=response.geturl(),
@@ -154,3 +160,20 @@ def discover_feed_urls(html: str, page_url: str) -> List[str]:
         if absolute not in seen:
             seen.append(absolute)
     return seen
+
+
+_CHARSET = re.compile(rb"""charset\s*=\s*["']?([A-Za-z0-9_.:-]+)""", re.I)
+
+
+def decode_body(body: bytes, content_type: str = "") -> str:
+    """Text of an HTTP body: the charset of the header, else of a <meta>, else UTF-8 (never raises)."""
+    header = re.search(r"charset\s*=\s*[\"']?([A-Za-z0-9_.:-]+)", content_type or "", re.I)
+    meta = _CHARSET.search(body[:4096])
+    for name in (header.group(1) if header else "", meta.group(1).decode("ascii", "ignore") if meta else "", "utf-8"):
+        if not name:
+            continue
+        try:
+            return body.decode(name, errors="replace")
+        except LookupError:
+            continue
+    return body.decode("utf-8", errors="replace")

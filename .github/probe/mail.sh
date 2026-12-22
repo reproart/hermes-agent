@@ -3,10 +3,10 @@ sw_vers
 T=$RUNNER_TEMP
 try() { echo "== $1"; n=$1; shift; perl -e 'alarm 45; exec @ARGV' "$@" 2>&1 | head -c 2500; echo " [rc ${PIPESTATUS[0]}] $SECONDS s"; screencapture -x "$T/$n.png"; }
 j() { try "$1" osascript -l JavaScript -e "$2"; }
-j box 'const M=Application("Mail"); M.launch(); delay(4); M.mailboxes.push(M.Mailbox({name:"Probe"})); delay(1); const m=M.OutgoingMessage({subject:"Seed",content:"seed",visible:false}); M.outgoingMessages.push(m); m.save(); delay(2); M.move(M.draftsMailbox.messages[0],{to:M.mailboxes.byName("Probe")}); delay(2); JSON.stringify(M.mailboxes.byName("Probe").messages.subject())'
+j box 'const M=Application("Mail"); M.launch(); delay(4); M.mailboxes.push(M.Mailbox({name:"Probe"})); delay(1); for (const n of [1,2,3]) { const m=M.OutgoingMessage({subject:"Seed"+n,content:"seed",visible:false}); M.outgoingMessages.push(m); m.save(); delay(1) } delay(1); const P=M.mailboxes.byName("Probe"); for (let i=0;i<9 && M.draftsMailbox.messages.length;i++) { M.move(M.draftsMailbox.messages[0],{to:P}); delay(1) } JSON.stringify(P.messages.subject())'
 osascript -e 'quit app "Mail"'; sleep 3; pkill -x Mail; sleep 1
 find ~/Library/Mail -name "*.emlx" -o -name "*.mbox" -o -name "Envelope*"
-python3 .github/probe/seed.py; rm -f ~/Library/Mail/V*/MailData/Envelope\ Index*
+python3 .github/probe/seed.py
 j index 'const M=Application("Mail"); M.launch(); for (let i=0;i<14;i++) { delay(2); try { if (M.mailboxes.byName("Probe").messages.length>2) break } catch(e){} } JSON.stringify({boxes:M.mailboxes.name(), s:M.mailboxes.byName("Probe").messages.subject()})'
 sed 's/Mail\.inbox\.messages/Mail.mailboxes.byName("Probe").messages/g' plugins/apple_mail/script.py > plugins/apple_mail/script_probe.py
 P() { PYTHONPATH=. python3 -c "from plugins.apple_mail.script_probe import ask_mail

@@ -10,6 +10,7 @@ export type SettingsView =
   | 'keys'
   | 'mcp'
   | 'local-api'
+  | 'memory'
   | 'notifications'
   | 'providers'
   | 'sessions'

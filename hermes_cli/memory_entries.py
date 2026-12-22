@@ -113,6 +113,43 @@ def _raise_for(result: Dict[str, Any]) -> None:
     raise MemoryEntryError(message, 409 if result.get("drift_backup") else 400)
 
 
+def _exact_change(store, target: str, action: str, old_text: str, content: str) -> Optional[Dict[str, Any]]:
+    """Replace/remove the entry whose text is EXACTLY ``old_text``, or None when there is none.
+
+    The agent's tool finds entries by substring, which is ambiguous for a GUI that already holds the
+    full text (an entry "Likes tea." is a substring of "Likes tea. And coffee."). Same lock, drift
+    guard, scan and limit as the store's own methods.
+    """
+    from tools.memory_tool import ENTRY_DELIMITER, _drift_error, _scan_memory_content
+
+    if action == "replace":
+        content = content.strip()
+        if not content:
+            return {"success": False, "error": "new_content cannot be empty. Use 'remove' to delete entries."}
+        scan_error = _scan_memory_content(content)
+        if scan_error:
+            return {"success": False, "error": scan_error}
+    with store._file_lock(store._path_for(target)):
+        bak = store._reload_target(target)
+        if bak:
+            return _drift_error(store._path_for(target), bak)
+        entries = list(store._entries_for(target))
+        if old_text not in entries:
+            return None
+        index = entries.index(old_text)
+        if action == "remove":
+            entries.pop(index)
+        else:
+            entries[index] = content
+            total = len(ENTRY_DELIMITER.join(entries))
+            limit = store._char_limit(target)
+            if total > limit:
+                return {"success": False, "error": f"Replacement would put memory at {total:,}/{limit:,} chars. Shorten it or remove other entries."}
+        store._set_entries(target, entries)
+        store.save_to_disk(target)
+    return {"success": True}
+
+
 def apply_change(target: str, action: str, content: Optional[str] = None, old_text: Optional[str] = None) -> Dict[str, Any]:
     """Add, replace or remove one entry; returns the new state. Raises MemoryEntryError."""
     if target not in TARGETS:
@@ -124,10 +161,13 @@ def apply_change(target: str, action: str, content: Optional[str] = None, old_te
     store = open_store()
     if action == "add":
         result = store.add(target, content or "")
-    elif action == "replace":
-        result = store.replace(target, old_text or "", content or "")
     else:
-        result = store.remove(target, old_text or "")
+        result = _exact_change(store, target, action, (old_text or "").strip(), content or "") if (old_text or "").strip() else None
+        if result is None:  # no exact entry: let the store resolve a unique substring (or explain)
+            if action == "replace":
+                result = store.replace(target, old_text or "", content or "")
+            else:
+                result = store.remove(target, old_text or "")
     _raise_for(result)
     return state()
 

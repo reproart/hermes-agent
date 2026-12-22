@@ -98,6 +98,41 @@ export interface OAuthPollResponse {
   status: 'approved' | 'denied' | 'error' | 'expired' | 'pending'
 }
 
+export interface MemoryEntry {
+  blocked: boolean
+  chars: number
+  text: string
+}
+
+export interface MemoryTarget {
+  chars: number
+  entries: MemoryEntry[]
+  limit: number
+  percent: number
+}
+
+export interface MemoryPendingWrite {
+  action: string
+  content: null | string
+  created_at: number
+  id: string
+  old_text: null | string
+  origin: string
+  summary: string
+  target: 'memory' | 'user'
+}
+
+export interface MemoryState {
+  memory: MemoryTarget
+  memory_enabled: boolean
+  nudge_interval: number
+  pending: MemoryPendingWrite[]
+  provider: string
+  user: MemoryTarget
+  user_profile_enabled: boolean
+  write_approval: boolean
+}
+
 export interface LocalApiState {
   debug_endpoint: boolean
   default_port: number

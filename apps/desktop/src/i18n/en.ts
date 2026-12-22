@@ -278,7 +278,39 @@ export const en: Translations = {
       archivedChats: 'Archived Chats',
       about: 'About',
       localApi: 'Local API',
+      memory: 'Memory',
       notifications: 'Notifications'
+    },
+    memoryEditor: {
+      add: 'Add',
+      addPlaceholder: 'A short, durable fact…',
+      approve: 'Approve',
+      approvalOn: 'Approval is on: the agent’s writes wait here until you approve them.',
+      blocked: 'Blocked: this entry looks like a prompt injection, so it is left out of the agent’s prompt. Delete it.',
+      cancel: 'Cancel',
+      chars: (used, limit) => `${used.toLocaleString()} / ${limit.toLocaleString()} characters`,
+      delete: 'Delete',
+      deleteConfirm: 'Delete this memory entry?',
+      disabled: 'Turned off in the settings: the agent does not read or write it.',
+      edit: 'Edit',
+      empty: 'Nothing saved yet.',
+      failed: 'Could not change the memory',
+      intro:
+        'What the agent remembers between sessions. It is added to the start of every conversation, so keep it short. The agent reads it when a session starts: changes apply to new sessions. Each direction (profile) has its own memory.',
+      memoryHint: 'The agent’s own notes: your environment, conventions, lessons.',
+      memoryTitle: 'Memory',
+      nudge: interval =>
+        interval > 0
+          ? `Every ${interval} messages the agent checks in the background whether something is worth saving.`
+          : 'The agent does not check in the background what to save (it saves only when it decides to).',
+      origin: origin => (origin === 'background_review' ? 'background review' : origin),
+      pendingHint: 'Proposed by the agent, not saved yet.',
+      pendingTitle: 'Waiting for your approval',
+      reject: 'Reject',
+      save: 'Save',
+      title: 'Memory',
+      userHint: 'Who you are: name, role, preferences, style.',
+      userTitle: 'User profile'
     },
     localApi: {
       copy: 'Copy',

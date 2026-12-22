@@ -5,7 +5,7 @@ import { Tip } from '@/components/ui/tooltip'
 import { getHermesConfigDefaults, getHermesConfigRecord, saveHermesConfig } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
-import { Archive, Bell, Globe, Info, KeyRound, Settings2, Sparkles, Terminal, Wrench, Zap } from '@/lib/icons'
+import { Archive, Bell, Brain, Globe, Info, KeyRound, Settings2, Sparkles, Terminal, Wrench, Zap } from '@/lib/icons'
 import { notifyError } from '@/store/notifications'
 
 import { useRouteEnumParam } from '../hooks/use-route-enum-param'
@@ -19,9 +19,10 @@ import { ConfigSettings } from './config-settings'
 import { SECTIONS } from './constants'
 import { GatewaySettings } from './gateway-settings'
 import { KEYS_VIEWS, KeysSettings, type KeysView } from './keys-settings'
-import { McpSettings } from './mcp-settings'
-import { NotificationsSettings } from './notifications-settings'
 import { LocalApiSettings } from './local-api-settings'
+import { McpSettings } from './mcp-settings'
+import { MemorySettings } from './memory-settings'
+import { NotificationsSettings } from './notifications-settings'
 import { PROVIDER_VIEWS, ProvidersSettings, type ProviderView } from './providers-settings'
 import { SessionsSettings } from './sessions-settings'
 import type { SettingsPageProps, SettingsView as SettingsViewId } from './types'
@@ -33,6 +34,7 @@ const SETTINGS_VIEWS: readonly SettingsViewId[] = [
   'keys',
   'mcp',
   'local-api',
+  'memory',
   'notifications',
   'sessions',
   'about'
@@ -173,6 +175,12 @@ export function SettingsView({ gateway, onClose, onConfigSaved, onMainModelChang
             onClick={() => setActiveView('mcp')}
           />
           <OverlayNavItem
+            active={activeView === 'memory'}
+            icon={Brain}
+            label={t.settings.nav.memory}
+            onClick={() => setActiveView('memory')}
+          />
+          <OverlayNavItem
             active={activeView === 'local-api'}
             icon={Terminal}
             label={t.settings.nav.localApi}
@@ -241,6 +249,8 @@ export function SettingsView({ gateway, onClose, onConfigSaved, onMainModelChang
             <KeysSettings view={keysView} />
           ) : activeView === 'mcp' ? (
             <McpSettings gateway={gateway} onConfigSaved={onConfigSaved} />
+          ) : activeView === 'memory' ? (
+            <MemorySettings />
           ) : activeView === 'local-api' ? (
             <LocalApiSettings />
           ) : activeView === 'notifications' ? (

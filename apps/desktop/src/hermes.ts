@@ -13,6 +13,7 @@ import type {
   CronJobCreatePayload,
   CronJobUpdates,
   CustomProvider,
+  MemoryState,
   LocalApiState,
   ElevenLabsVoicesResponse,
   EnvVarInfo,
@@ -70,6 +71,7 @@ export type {
   CronJobSchedule,
   CronJobUpdates,
   CustomProvider,
+  MemoryState,
   LocalApiState,
   ElevenLabsVoice,
   ElevenLabsVoicesResponse,
@@ -396,6 +398,33 @@ export function setSemanticLibraryFolder(
     path: '/api/semantic-search/library',
     method: 'POST',
     body: { action, path, profile }
+  })
+}
+
+export function getMemoryEntries(): Promise<MemoryState> {
+  return window.hermesDesktop.api<MemoryState>({ ...profileScoped(), path: '/api/memory/entries' })
+}
+
+/** Add, replace (`old_text` finds the entry) or remove one entry of the built-in memory. */
+export function changeMemoryEntry(input: {
+  action: 'add' | 'remove' | 'replace'
+  content?: string
+  old_text?: string
+  target: 'memory' | 'user'
+}): Promise<MemoryState> {
+  return window.hermesDesktop.api<MemoryState>({
+    ...profileScoped(),
+    path: '/api/memory/entries',
+    method: 'POST',
+    body: input
+  })
+}
+
+export function resolveMemoryPending(id: string, decision: 'approve' | 'reject'): Promise<MemoryState> {
+  return window.hermesDesktop.api<MemoryState>({
+    ...profileScoped(),
+    path: `/api/memory/pending/${encodeURIComponent(id)}/${decision}`,
+    method: 'POST'
   })
 }
 

@@ -274,7 +274,38 @@ export const zh: Translations = {
       archivedChats: '已归档对话',
       about: '关于',
       localApi: '本地 API',
+      memory: '记忆',
       notifications: '通知'
+    },
+    memoryEditor: {
+      add: '添加',
+      addPlaceholder: '一条简短、持久的事实…',
+      approve: '批准',
+      approvalOn: '已开启审批：智能体的写入会在这里等待你批准。',
+      blocked: '已拦截：此条目疑似提示注入，因此不会进入智能体的提示。请删除。',
+      cancel: '取消',
+      chars: (used, limit) => `${used.toLocaleString()} / ${limit.toLocaleString()} 个字符`,
+      delete: '删除',
+      deleteConfirm: '删除这条记忆？',
+      disabled: '已在设置中关闭：智能体不会读取或写入。',
+      edit: '编辑',
+      empty: '还没有保存任何内容。',
+      failed: '无法修改记忆',
+      intro: '智能体在会话之间记住的内容。它会加到每次对话的开头，所以请保持简短。智能体在会话开始时读取它：更改对新会话生效。每个方向（配置文件）有自己的记忆。',
+      memoryHint: '智能体自己的笔记：你的环境、约定、经验。',
+      memoryTitle: '记忆',
+      nudge: interval =>
+        interval > 0
+          ? `每 ${interval} 条消息，智能体会在后台检查是否有值得保存的内容。`
+          : '智能体不会在后台检查要保存什么（仅在自己决定时保存）。',
+      origin: origin => (origin === 'background_review' ? '后台检查' : origin),
+      pendingHint: '由智能体提议，尚未保存。',
+      pendingTitle: '等待你的批准',
+      reject: '拒绝',
+      save: '保存',
+      title: '记忆',
+      userHint: '你是谁：姓名、角色、偏好、风格。',
+      userTitle: '用户资料'
     },
     localApi: {
       copy: '复制',

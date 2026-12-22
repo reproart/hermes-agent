@@ -217,7 +217,35 @@ export interface Translations {
       archivedChats: string
       about: string
       localApi: string
+      memory: string
       notifications: string
+    }
+    memoryEditor: {
+      add: string
+      addPlaceholder: string
+      approve: string
+      blocked: string
+      cancel: string
+      chars: (used: number, limit: number) => string
+      delete: string
+      deleteConfirm: string
+      disabled: string
+      edit: string
+      empty: string
+      failed: string
+      intro: string
+      memoryTitle: string
+      memoryHint: string
+      nudge: (interval: number) => string
+      origin: (origin: string) => string
+      pendingHint: string
+      pendingTitle: string
+      reject: string
+      save: string
+      title: string
+      userHint: string
+      userTitle: string
+      approvalOn: string
     }
     localApi: {
       copy: string

@@ -25,6 +25,7 @@ import {
   switchToDefaultProfile,
   toggleShowAllProfiles
 } from '@/store/profile'
+import { QUICK_CAPTURE_ACTION, setCaptureShortcut } from '@/store/quick-capture'
 import { setModelPickerOpen } from '@/store/session'
 import {
   $switcherOpen,
@@ -192,7 +193,12 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
           return
         }
 
-        setBinding(capturing, [combo])
+        if (capturing === QUICK_CAPTURE_ACTION) {
+          void setCaptureShortcut(combo)
+        } else {
+          setBinding(capturing, [combo])
+        }
+
         endCapture()
 
         return

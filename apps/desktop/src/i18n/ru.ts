@@ -162,6 +162,20 @@ export const ru: Translations = {
     openKeybinds: 'Сочетания клавиш'
   },
 
+  quickCapture: {
+    modes: { ask: 'Вопрос', card: 'Карточка', note: 'Заметка' },
+    placeholders: {
+      ask: 'Что спросить у агента?',
+      card: 'Что нужно сделать? Первая строка — название, остальное — описание.',
+      note: 'Текст заметки…'
+    },
+    submit: { ask: 'Спросить', card: 'Создать карточку', note: 'Сохранить заметку' },
+    saved: { ask: 'Отправлено', card: 'Карточка создана', note: 'Заметка сохранена' },
+    switchHint: keys => `${keys} — режим · Shift+Enter — новая строка`,
+    noNotesFolder: direction => `У направления «${direction}» нет папки заметок. Выберите её в Hermes на странице «Заметки».`,
+    failed: 'Не сохранено, текст остался здесь.'
+  },
+
   keybinds: {
     title: 'Сочетания клавиш',
     subtitle: open => `Нажмите на сочетание, чтобы изменить его · ${open} снова открывает эту панель.`,
@@ -171,6 +185,11 @@ export const ru: Translations = {
     pressKey: 'Нажмите клавишу…',
     set: 'задать',
     conflictWith: label => `Уже занято: «${label}»`,
+    anyApp: 'В любой программе',
+    quickCapture: 'Быстрый ввод',
+    turnOff: 'Отключить',
+    needsModifier: 'Добавьте ⌘, ⌃, ⌥ или Ctrl, Alt: обычные клавиши нужны другим программам для набора текста.',
+    takenBySystem: 'Это сочетание уже занято системой или другой программой. Выберите другое.',
     categories: {
       composer: 'Поле ввода',
       profiles: 'Профили',

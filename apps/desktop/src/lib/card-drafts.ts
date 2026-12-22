@@ -15,6 +15,10 @@ const MAX_EXCERPT = 1500
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max).trimEnd()}\n…` : text)
 
+const MAX_CAPTURED_TITLE = 160
+
+const clipTitle = (title: string) => `${title.slice(0, MAX_CAPTURED_TITLE).trimEnd()}…`
+
 const joinParts = (...parts: string[]) => parts.filter(Boolean).join('\n\n')
 
 export function answerCardDraft(markdown: string): CardDraft {
@@ -23,6 +27,16 @@ export function answerCardDraft(markdown: string): CardDraft {
 
   // A one-line answer is the title; repeating it as the description says nothing.
   return { body: text.includes('\n') || title.endsWith('…') ? clip(text, MAX_CARD_BODY) : '', title }
+}
+
+/** A thought typed by hand: the first line is the title as written, the rest is the description. */
+export function captureCardDraft(text: string): CardDraft {
+  const [first = '', ...rest] = text.trim().split('\n')
+  const title = first.trim()
+
+  return title.length > MAX_CAPTURED_TITLE
+    ? { body: clip(text.trim(), MAX_CARD_BODY), title: clipTitle(title) }
+    : { body: clip(rest.join('\n').trim(), MAX_CARD_BODY), title }
 }
 
 export function feedCardDraft(item: FeedItem): CardDraft {

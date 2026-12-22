@@ -8,11 +8,13 @@ import { createRoot } from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 
 import App from './app'
+import { QuickCaptureWindow } from './app/quick-capture/window'
 import { ErrorBoundary } from './components/error-boundary'
 import { HapticsProvider } from './components/haptics-provider'
 import { I18nProvider } from './i18n'
 import { installClipboardShim } from './lib/clipboard'
 import { queryClient } from './lib/query-client'
+import { isQuickCaptureWindow } from './store/quick-capture'
 import { ThemeProvider } from './themes/context'
 
 installClipboardShim()
@@ -26,20 +28,24 @@ if (import.meta.env.MODE !== 'production') {
   import('./app/chat/perf-probe')
 }
 
+const app = isQuickCaptureWindow() ? (
+  <QuickCaptureWindow />
+) : (
+  <I18nProvider>
+    <ThemeProvider>
+      <HapticsProvider>
+        <HashRouter>
+          <App />
+        </HashRouter>
+      </HapticsProvider>
+    </ThemeProvider>
+  </I18nProvider>
+)
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary label="root">
-      <QueryClientProvider client={queryClient}>
-        <I18nProvider>
-          <ThemeProvider>
-            <HapticsProvider>
-              <HashRouter>
-                <App />
-              </HashRouter>
-            </HapticsProvider>
-          </ThemeProvider>
-        </I18nProvider>
-      </QueryClientProvider>
+      <QueryClientProvider client={queryClient}>{app}</QueryClientProvider>
     </ErrorBoundary>
   </StrictMode>
 )

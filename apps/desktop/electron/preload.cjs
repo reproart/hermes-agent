@@ -124,6 +124,22 @@ contextBridge.exposeInMainWorld('hermesDesktop', {
     ipcRenderer.on('hermes:backend-exit', listener)
     return () => ipcRenderer.removeListener('hermes:backend-exit', listener)
   },
+  quickCapture: {
+    ask: payload => ipcRenderer.invoke('hermes:quick-capture:ask', payload),
+    getShortcut: () => ipcRenderer.invoke('hermes:quick-capture:shortcut:get'),
+    hide: () => ipcRenderer.send('hermes:quick-capture:hide'),
+    onAsk: callback => {
+      const listener = (_event, payload) => callback(payload)
+      ipcRenderer.on('hermes:quick-ask', listener)
+      return () => ipcRenderer.removeListener('hermes:quick-ask', listener)
+    },
+    onShown: callback => {
+      const listener = () => callback()
+      ipcRenderer.on('hermes:quick-capture:shown', listener)
+      return () => ipcRenderer.removeListener('hermes:quick-capture:shown', listener)
+    },
+    setShortcut: combo => ipcRenderer.invoke('hermes:quick-capture:shortcut:set', combo)
+  },
   onPowerResume: callback => {
     const listener = () => callback()
     ipcRenderer.on('hermes:power-resume', listener)

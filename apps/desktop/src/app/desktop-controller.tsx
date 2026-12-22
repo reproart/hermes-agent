@@ -118,6 +118,7 @@ import { useMessageStream } from './session/hooks/use-message-stream'
 import { useModelControls } from './session/hooks/use-model-controls'
 import { usePreviewRouting } from './session/hooks/use-preview-routing'
 import { usePromptActions } from './session/hooks/use-prompt-actions'
+import { useQuickCapture } from './session/hooks/use-quick-capture'
 import { useRouteResume } from './session/hooks/use-route-resume'
 import { useSessionActions } from './session/hooks/use-session-actions'
 import { useSessionStateCache } from './session/hooks/use-session-state-cache'
@@ -845,6 +846,13 @@ export function DesktopController() {
     startFreshSessionDraft,
     sttEnabled,
     updateSessionState
+  })
+
+  useQuickCapture({
+    activeSessionId,
+    freshDraftReady,
+    gatewayOpen: gatewayState === 'open',
+    submitText
   })
 
   useGatewayBoot({

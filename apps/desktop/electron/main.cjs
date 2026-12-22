@@ -5,6 +5,7 @@ const {
   Notification,
   clipboard,
   dialog,
+  globalShortcut,
   ipcMain,
   nativeImage,
   nativeTheme,
@@ -12,6 +13,7 @@ const {
   powerMonitor,
   protocol,
   safeStorage,
+  screen,
   session,
   shell,
   systemPreferences
@@ -33,6 +35,7 @@ const {
   SESSION_WINDOW_MIN_HEIGHT,
   SESSION_WINDOW_MIN_WIDTH
 } = require('./session-windows.cjs')
+const { captureBounds, captureWindowUrl, createCaptureShortcut } = require('./quick-capture.cjs')
 const { canImportHermesCli, verifyHermesCli } = require('./backend-probes.cjs')
 const { probeGatewayWebSocket } = require('./gateway-ws-probe.cjs')
 const { adoptServedDashboardToken } = require('./dashboard-token.cjs')
@@ -3433,7 +3436,9 @@ function buildApplicationMenu() {
         ? {
             accelerator: 'CommandOrControl+W',
             click: () => {
-              if (previewShortcutActive) {
+              if (captureWindow?.isFocused()) {
+                captureWindow.hide()
+              } else if (previewShortcutActive) {
                 sendClosePreviewRequested()
               } else {
                 mainWindow?.close()
@@ -5178,7 +5183,135 @@ function createNewSessionWindow() {
   return spawnSecondaryWindow({ newSession: true })
 }
 
+// Quick capture: a small always-on-top form opened by a system-wide shortcut.
+// Created on the first press and then only hidden, so a half-written thought is
+// still there next time.
+let captureWindow = null
+
+const captureShortcut = createCaptureShortcut({
+  filePath: path.join(app.getPath('userData'), 'quick-capture.json'),
+  globalShortcut,
+  log: rememberLog,
+  onPress: toggleCaptureWindow
+})
+
+function toggleCaptureWindow() {
+  if (captureWindow && !captureWindow.isDestroyed()) {
+    if (captureWindow.isVisible()) {
+      captureWindow.hide()
+    } else {
+      showCaptureWindow()
+    }
+
+    return
+  }
+
+  captureWindow = new BrowserWindow({
+    ...captureBounds(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea),
+    title: 'Hermes',
+    // A macOS panel takes the keyboard without bringing the app forward, so
+    // hiding it returns the user to the program they were in.
+    type: IS_MAC ? 'panel' : undefined,
+    frame: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    opacity: windowOpacity(),
+    icon: getAppIconPath(),
+    show: false,
+    backgroundColor: getWindowBackgroundColor(),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false
+    }
+  })
+
+  const win = captureWindow
+
+  // Over full-screen programs too. Without skipTransformProcessType macOS would
+  // take the app out of the Dock for a moment.
+  if (IS_MAC) win.setVisibleOnAllWorkspaces(true, { skipTransformProcessType: true, visibleOnFullScreen: true })
+
+  installDevToolsShortcut(win)
+  installContextMenu(win)
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  win.webContents.on('will-navigate', event => event.preventDefault())
+  win.once('ready-to-show', () => {
+    if (!win.isDestroyed()) showCaptureWindow()
+  })
+  win.on('blur', () => {
+    if (!win.isDestroyed() && !win.webContents.isDevToolsOpened()) win.hide()
+  })
+  win.on('closed', () => {
+    if (captureWindow === win) captureWindow = null
+  })
+  win.loadURL(
+    captureWindowUrl({ devServer: DEV_SERVER, rendererIndexPath: DEV_SERVER ? undefined : resolveRendererIndex() })
+  )
+}
+
+function showCaptureWindow() {
+  // The user may be on another display than last time.
+  captureWindow.setBounds(captureBounds(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea))
+  captureWindow.show()
+  captureWindow.focus()
+  captureWindow.webContents.send('hermes:quick-capture:shown')
+}
+
+// A question typed in the capture form goes to the main window, which may have
+// been closed: then it waits until the new one can listen (see deep-link-ready).
+let pendingQuickAsk = null
+
+function deliverQuickAsk() {
+  if (!pendingQuickAsk || !_rendererReadyForDeepLink || !mainWindow || mainWindow.isDestroyed()) return
+
+  mainWindow.webContents.send('hermes:quick-ask', pendingQuickAsk)
+  pendingQuickAsk = null
+}
+
+ipcMain.handle('hermes:quick-capture:shortcut:get', () => captureShortcut.get())
+ipcMain.handle('hermes:quick-capture:shortcut:set', (_event, combo) => captureShortcut.set(combo))
+ipcMain.on('hermes:quick-capture:hide', () => {
+  if (captureWindow && !captureWindow.isDestroyed()) captureWindow.hide()
+})
+ipcMain.handle('hermes:quick-capture:ask', (_event, payload) => {
+  const text = typeof payload?.text === 'string' ? payload.text.trim() : ''
+  const profile = typeof payload?.profile === 'string' ? payload.profile : ''
+
+  if (!text) return { ok: false }
+
+  pendingQuickAsk = { profile, text }
+
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow()
+  } else {
+    focusWindow(mainWindow)
+  }
+
+  if (IS_MAC) app.focus({ steal: true })
+  deliverQuickAsk()
+
+  return { ok: true }
+})
+
+// A hidden capture window must not keep the app alive once the others are gone
+// (window-all-closed would never fire).
+app.on('browser-window-created', (_event, win) => {
+  win.on('closed', () => {
+    if (!IS_MAC && captureWindow && BrowserWindow.getAllWindows().every(other => other === captureWindow)) {
+      captureWindow.destroy()
+    }
+  })
+})
+
 function createWindow() {
+  // The new renderer has not mounted its listeners yet.
+  _rendererReadyForDeepLink = false
   const icon = getAppIconPath()
   mainWindow = new BrowserWindow({
     width: 1220,
@@ -6470,8 +6603,12 @@ function handleDeepLink(url) {
 
 // Renderer calls this (via IPC) once it has mounted its deep-link listener, so
 // a link that arrived during boot/install is flushed exactly once.
-ipcMain.handle('hermes:deep-link-ready', () => {
+ipcMain.handle('hermes:deep-link-ready', event => {
+  // Session windows run the same renderer; links and questions go to the main one.
+  if (event.sender !== mainWindow?.webContents) return { ok: false }
+
   _rendererReadyForDeepLink = true
+  deliverQuickAsk()
   if (_pendingDeepLink) {
     const queued = _pendingDeepLink
     _pendingDeepLink = null
@@ -6534,6 +6671,7 @@ app.whenReady().then(() => {
   configureSpellChecker()
   registerPowerResumeListeners()
   createWindow()
+  captureShortcut.start()
 
   // Win/Linux cold start: the launching hermes:// URL is in our own argv.
   const _coldStartLink = _extractDeepLink(process.argv)
@@ -6573,6 +6711,8 @@ function configureSpellChecker() {
     rememberLog(`Spellchecker setup failed: ${error.message}`)
   }
 }
+
+app.on('will-quit', () => captureShortcut.stop())
 
 app.on('before-quit', () => {
   // Quitting mid-install should stop the installer, not orphan it.

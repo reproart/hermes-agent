@@ -161,6 +161,20 @@ export const en: Translations = {
     openKeybinds: 'Keyboard shortcuts'
   },
 
+  quickCapture: {
+    modes: { ask: 'Ask', card: 'Card', note: 'Note' },
+    placeholders: {
+      ask: 'What to ask the agent?',
+      card: 'What needs doing? The first line is the title, the rest is the description.',
+      note: 'Write a note…'
+    },
+    submit: { ask: 'Ask', card: 'Create card', note: 'Save note' },
+    saved: { ask: 'Sent', card: 'Card created', note: 'Note saved' },
+    switchHint: keys => `${keys} switch · Shift+Enter new line`,
+    noNotesFolder: direction => `“${direction}” has no notes folder yet. Choose one on the Notes page in Hermes.`,
+    failed: 'Not saved, the text is still here.'
+  },
+
   keybinds: {
     title: 'Keyboard shortcuts',
     subtitle: open => `Click a shortcut to rebind it · ${open} reopens this panel.`,
@@ -170,6 +184,11 @@ export const en: Translations = {
     pressKey: 'Press a key…',
     set: 'set',
     conflictWith: label => `Also bound to “${label}”`,
+    anyApp: 'In any app',
+    quickCapture: 'Quick capture',
+    turnOff: 'Turn off',
+    needsModifier: 'Add ⌘, ⌃, ⌥ or Ctrl, Alt: other programs need plain keys for typing.',
+    takenBySystem: 'Another program or the system already uses this shortcut. Choose a different one.',
     categories: {
       composer: 'Composer',
       profiles: 'Profiles',

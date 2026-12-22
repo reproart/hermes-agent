@@ -110,6 +110,16 @@ declare global {
       onNotificationAction?: (callback: (payload: { actionId: string; sessionId?: string }) => void) => () => void
       onPreviewFileChanged: (callback: (payload: HermesPreviewFileChanged) => void) => () => void
       onBackendExit: (callback: (payload: BackendExit) => void) => () => void
+      /** The small capture window and its system-wide shortcut. */
+      quickCapture?: {
+        /** Bring the main window forward and send the question there in a new chat. */
+        ask: (payload: { profile: string; text: string }) => Promise<{ ok: boolean }>
+        getShortcut: () => Promise<QuickCaptureShortcut>
+        hide: () => void
+        onAsk: (callback: (payload: { profile: string; text: string }) => void) => () => void
+        onShown: (callback: () => void) => () => void
+        setShortcut: (combo: null | string) => Promise<QuickCaptureShortcut>
+      }
       onPowerResume?: (callback: () => void) => () => void
       onBootProgress: (callback: (payload: DesktopBootProgress) => void) => () => void
       getBootstrapState: () => Promise<DesktopBootstrapState>
@@ -254,6 +264,16 @@ export interface DesktopUpdateProgress {
   percent: number | null
   error: string | null
   at: number
+}
+
+export interface QuickCaptureShortcut {
+  /** false with a combo: another program already uses it. */
+  active: boolean
+  /** null = turned off. */
+  combo: null | string
+  defaultCombo: string
+  /** Why the last change was refused; the previous shortcut still works. */
+  error?: 'invalid' | 'taken'
 }
 
 export interface HermesConnection {

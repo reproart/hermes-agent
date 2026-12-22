@@ -27,6 +27,9 @@ function readDirs(): Record<string, string> {
 
 export const $notesDirs = atom<Record<string, string>>(readDirs())
 
+/** Another window may have chosen a folder since this one started. */
+export const reloadNotesDirs = () => $notesDirs.set(readDirs())
+
 export const directionNotesDir = (profile: null | string | undefined): null | string =>
   $notesDirs.get()[directionBoardSlug(profile)] || null
 

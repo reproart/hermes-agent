@@ -28,6 +28,9 @@ import {
   resetAllBindings,
   resetBinding
 } from '@/store/keybinds'
+import { resetCaptureShortcut } from '@/store/quick-capture'
+
+import { CaptureShortcutRow } from './capture-shortcut-row'
 
 // The full hotkey map. Quiet popover, click a row's chip to rebind.
 export function KeybindPanel() {
@@ -38,6 +41,11 @@ export function KeybindPanel() {
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
 
   const openCombo = bindings[KEYBIND_PANEL_ACTION]?.[0]
+
+  const resetAll = () => {
+    resetAllBindings()
+    void resetCaptureShortcut()
+  }
 
   const toggleCategory = (category: string) =>
     setCollapsed(prev => {
@@ -68,11 +76,12 @@ export function KeybindPanel() {
                 {k.subtitle(openCombo ? formatCombo(openCombo) : '')}
               </DialogPrimitive.Description>
             </div>
-            <HeaderButton icon="discard" label={k.resetAll} onClick={resetAllBindings} />
+            <HeaderButton icon="discard" label={k.resetAll} onClick={resetAll} />
           </div>
 
           {/* Body */}
           <div className="min-h-0 flex-1 overflow-y-auto px-2 py-1.5">
+            <CaptureShortcutRow />
             {KEYBIND_CATEGORIES.map(category => {
               const actions = KEYBIND_ACTIONS.filter(
                 action => action.category === category && action.id !== KEYBIND_PANEL_ACTION

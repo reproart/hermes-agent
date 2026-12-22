@@ -157,6 +157,20 @@ export const zh: Translations = {
     openKeybinds: '键盘快捷键'
   },
 
+  quickCapture: {
+    modes: { ask: '提问', card: '卡片', note: '笔记' },
+    placeholders: {
+      ask: '想问智能体什么？',
+      card: '要做什么？第一行是标题，其余是描述。',
+      note: '写一条笔记…'
+    },
+    submit: { ask: '提问', card: '创建卡片', note: '保存笔记' },
+    saved: { ask: '已发送', card: '卡片已创建', note: '笔记已保存' },
+    switchHint: keys => `${keys} 切换 · Shift+Enter 换行`,
+    noNotesFolder: direction => `“${direction}”还没有笔记文件夹。请在 Hermes 的笔记页面选择一个。`,
+    failed: '未保存，文字仍在这里。'
+  },
+
   keybinds: {
     title: '键盘快捷键',
     subtitle: open => `点击快捷键即可重新绑定 · ${open} 可重新打开此面板。`,
@@ -166,6 +180,11 @@ export const zh: Translations = {
     pressKey: '请按下按键…',
     set: '设置',
     conflictWith: label => `已绑定到“${label}”`,
+    anyApp: '任何应用中',
+    quickCapture: '快速记录',
+    turnOff: '关闭',
+    needsModifier: '请加上 ⌘、⌃、⌥ 或 Ctrl、Alt：其他程序需要普通按键来输入。',
+    takenBySystem: '该快捷键已被其他程序或系统占用，请换一个。',
     categories: {
       composer: '输入框',
       profiles: '配置',

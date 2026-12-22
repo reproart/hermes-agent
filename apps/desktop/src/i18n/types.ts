@@ -17,6 +17,8 @@ interface AuxTaskCopy {
   hint: string
 }
 
+type CaptureMode = 'ask' | 'card' | 'note'
+
 export interface Translations {
   common: {
     apply: string
@@ -174,6 +176,17 @@ export interface Translations {
     openKeybinds: string
   }
 
+  /** The small window opened from any program. */
+  quickCapture: {
+    modes: Record<CaptureMode, string>
+    placeholders: Record<CaptureMode, string>
+    submit: Record<CaptureMode, string>
+    saved: Record<CaptureMode, string>
+    switchHint: (keys: string) => string
+    noNotesFolder: (direction: string) => string
+    failed: string
+  }
+
   keybinds: {
     title: string
     subtitle: (open: string) => string
@@ -183,6 +196,11 @@ export interface Translations {
     pressKey: string
     set: string
     conflictWith: (label: string) => string
+    anyApp: string
+    quickCapture: string
+    turnOff: string
+    needsModifier: string
+    takenBySystem: string
     categories: Record<string, string>
     actions: Record<string, string>
   }

@@ -171,6 +171,13 @@ async def _lifespan(app: "FastAPI"):
             target=auto_backup.run_weekly, args=(cron_stop,), daemon=True, name="weekly-backup"
         ).start()
 
+        try:
+            from plugins.semantic_search.documents import keep_fresh
+        except ImportError:
+            _log.debug("Documents search is not available", exc_info=True)
+        else:
+            threading.Thread(target=keep_fresh, args=(cron_stop,), daemon=True, name="documents-index").start()
+
     try:
         yield
     finally:

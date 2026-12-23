@@ -65,6 +65,9 @@ contextBridge.exposeInMainWorld('hermesDesktop', {
           openSettings: () => ipcRenderer.invoke('hermes:calendar:openSettings')
         }
       : undefined,
+  documents: {
+    open: filePath => ipcRenderer.invoke('hermes:documents:open', filePath)
+  },
   notes: {
     list: dirPath => ipcRenderer.invoke('hermes:notes:list', dirPath),
     open: (filePath, app) => ipcRenderer.invoke('hermes:notes:open', filePath, app),

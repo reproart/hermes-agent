@@ -86,6 +86,8 @@ declare global {
         >
         openSettings: () => Promise<void>
       }
+      /** Open a document the search found with the program for it. */
+      documents: { open: (path: string) => Promise<void> }
       notes: {
         list: (dir: string) => Promise<HermesNotesList>
         open: (path: string, app?: 'default' | 'ia-writer') => Promise<{ app?: string; error?: string; ok: boolean }>

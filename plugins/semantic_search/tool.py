@@ -25,6 +25,8 @@ SEMANTIC_SEARCH_SCHEMA = {
         "it is a notes folder, otherwise the user's configured notes library (if none is configured and the "
         "working directory is not a notes folder, pass `path`). `path` picks a folder; \"library\" means all "
         "configured notes folders. Use search_files for exact strings.\n"
+        "`path`=\"documents\" searches the user's documents instead (contracts, bills, manuals, tables: PDF, Word, "
+        "Excel, text) and names the page; use it whenever the answer may be in a document. "
         "Pass `note` instead of `query` to walk the notes graph: it returns the notes this one links to, the "
         "notes linking to it, and notes similar in meaning; call it again on any of them to go further. Notes "
         "link to each other as [[file name]] or [[title]]; add such links when you write or update notes."
@@ -34,7 +36,7 @@ SEMANTIC_SEARCH_SCHEMA = {
         "properties": {
             "query": {"type": "string", "description": "What to look for, as a question or phrase."},
             "note": {"type": "string", "description": "A note (path, file name or title): return its connections."},
-            "path": {"type": "string", "description": "Folder to search, or \"library\" (default: automatic)."},
+            "path": {"type": "string", "description": "Folder to search, \"library\" or \"documents\" (default: automatic)."},
             "limit": {"type": "integer", "description": "Max results (default 6, max 20)."},
         },
         "required": [],
@@ -70,6 +72,7 @@ def resolve_folder(path: Optional[str]) -> Path:
 
 
 LIBRARY = "library"
+DOCUMENTS = "documents"
 
 
 def configured_folders() -> list[Path]:
@@ -229,6 +232,26 @@ def related_notes(note: str, folders: list[Path], model: Optional[PotionModel] =
     raise FileNotFoundError(f"Note not found: {note}. Use `query` to find it first.")
 
 
+def _search_documents(query: str, limit: int) -> dict:
+    from . import documents
+
+    if not documents.folders() and not documents.note_folders():
+        raise NoNotesFolder(
+            "No documents folder is chosen. Ask the user to choose one on the Search page (button \"Documents\"), or "
+            "search with search_files and open files with read_file."
+        )
+    documents.refresh()
+    out = documents.search(query, min(limit, 20))
+    for hit in out["results"]:
+        del hit["snippet"]
+    waiting = out.pop("waiting")
+    if waiting:
+        out["warning"] = f"{waiting} documents are not read yet, so something may be missing. Tell the user if it matters."
+    if not out["results"]:
+        out["note"] = "Nothing relevant found. Try the words the document itself would use (e.g. \"termination\" for \"cancel\")."
+    return out
+
+
 def handle_semantic_search(args: dict, **_kw) -> str:
     query = str((args or {}).get("query") or "").strip()
     note = str((args or {}).get("note") or "").strip()
@@ -242,6 +265,8 @@ def handle_semantic_search(args: dict, **_kw) -> str:
         if note:
             path = (args or {}).get("path")
             return tool_result(related_notes(note, _graph_folders(note, path), get_model()))
+        if str((args or {}).get("path") or "").strip().lower() == DOCUMENTS:
+            return tool_result(_search_documents(query, limit))
         out = search_folders(target_folders((args or {}).get("path")), query, limit)
         # `score` only orders the hits (it is 1.0 for the first one whatever the query); a model
         # reading it as relevance misreports weak matches as strong. `relevance` is the real signal.

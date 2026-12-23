@@ -14,7 +14,7 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-__all__ = ["EXTRACTABLE_EXTENSIONS", "ExtractionError", "extract_document_text", "is_extractable_document"]
+__all__ = ["EXTRACTABLE_EXTENSIONS", "ExtractionError", "extract_document_text", "is_extractable_document", "read_pdf_pages"]
 
 EXTRACTABLE_EXTENSIONS = frozenset({".ipynb", ".docx", ".pdf", ".xlsx"})
 MAX_XLSX_BYTES = 50 * 1024 * 1024
@@ -135,7 +135,8 @@ def _extract_docx(path: str) -> str:
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
-def _extract_pdf(path: str) -> str:
+def read_pdf_pages(path: str) -> tuple[list[str], int]:
+    """``(text of each page, number of pages)``; the text is empty for a scanned page."""
     from tools.lazy_deps import FeatureUnavailable, ensure
 
     try:
@@ -155,6 +156,11 @@ def _extract_pdf(path: str) -> str:
         raise
     except Exception as exc:  # noqa: BLE001 — pypdf raises many kinds of errors on damaged files
         raise ExtractionError(f"Malformed PDF: {exc}") from exc
+    return pages, total
+
+
+def _extract_pdf(path: str) -> str:
+    pages, total = read_pdf_pages(path)
     if not any(pages):
         return f"[{total} page(s) without text: probably a scan. Only its pictures could be read.]"
     parts = [f"--- Page {number} of {total} ---\n{text}" for number, text in enumerate(pages, 1)]

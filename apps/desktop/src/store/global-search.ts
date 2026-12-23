@@ -1,11 +1,12 @@
 import { atom } from 'nanostores'
 
-import { getSemanticStatus, searchNotesByMeaning, searchSessions } from '@/hermes'
+import { getSemanticStatus, searchDocuments, searchNotesByMeaning, searchSessions } from '@/hermes'
 import { filterNotes } from '@/lib/notes-filter'
 import {
   cardHit,
   type CardSearchRow,
   chatHit,
+  documentHits,
   feedHit,
   type FeedSearchRow,
   noteHits,
@@ -17,7 +18,7 @@ import {
 import { $notesDirs } from './direction-notes'
 
 /**
- * One search over the cards, notes, chats and feeds of every direction. Each source answers on its own:
+ * One search over the cards, notes, chats and feeds of every direction, and the user's documents. Each source answers on its own:
  * a slow or failing one never holds back the others. The query and what it found stay when the page is
  * closed, so coming back from a result shows the same list.
  */
@@ -29,6 +30,8 @@ export interface SearchSection {
 }
 
 export interface SearchState {
+  /** Documents that are not read yet, so not found either. */
+  documentsWaiting: number
   /** The notes were matched by file name only, because the local model is not installed. */
   notesByNameOnly: boolean
   query: string
@@ -42,9 +45,10 @@ export const MIN_QUERY = 2
 const idle: SearchSection = { error: null, hits: [], loading: false }
 
 const emptyState = (query = ''): SearchState => ({
+  documentsWaiting: 0,
   notesByNameOnly: false,
   query,
-  sections: { cards: idle, chats: idle, feeds: idle, notes: idle }
+  sections: { cards: idle, chats: idle, documents: idle, feeds: idle, notes: idle }
 })
 
 export const $search = atom<SearchState>(emptyState())
@@ -136,6 +140,13 @@ function run(query: string, mine: number) {
   return Promise.all([
     settle('cards', plain(searchCards(query))),
     settle('chats', plain(searchChats(query))),
+    settle(
+      'documents',
+      searchDocuments(query, LIMIT).then(({ results, waiting }) => ({
+        hits: documentHits(results),
+        patch: { documentsWaiting: waiting }
+      }))
+    ),
     settle('feeds', plain(searchFeeds(query))),
     settle(
       'notes',
@@ -166,6 +177,7 @@ export function setSearchQuery(query: string) {
     sections: {
       cards: loading(sections.cards),
       chats: loading(sections.chats),
+      documents: loading(sections.documents),
       feeds: loading(sections.feeds),
       notes: loading(sections.notes)
     }

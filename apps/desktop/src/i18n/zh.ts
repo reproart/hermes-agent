@@ -2562,15 +2562,40 @@ export const zh: Translations = {
   },
 
   globalSearch: {
+    documents: {
+      open: '文档文件夹…',
+      close: '返回搜索',
+      intro: 'Hermes 会读取这些文件夹中的 PDF、Word、Excel 和文本文件，并按内容找到所在页。文件留在原处，搜索在这台电脑上运行。智能体也可以搜索它们；它找到的片段会发送给你的模型。',
+      add: '添加文件夹…',
+      remove: folder => `移除 ${folder}`,
+      missing: '未找到。如果它在外接磁盘上，请连接磁盘：已读取的内容会保留。',
+      fromNotes: '笔记文件夹：其中的 PDF、Word 和 Excel 文件也会被搜索。',
+      progress: (ready, waiting) => `正在读取：已完成 ${ready}，剩余 ${waiting}。现在就可以搜索。`,
+      looking: '正在查找新文档…',
+      ready: count => `可搜索 ${count} 个文档。`,
+      waiting: count => `还有 ${count} 个文档未读取，结果中可能缺少它们。`,
+      empty: count => `${count} 个文件没有文本，可能是扫描件。Hermes 无法搜索图片中的内容。`,
+      cloud: count => `${count} 个文件仅在云端。Hermes 不会下载它们；打开一次后即可搜索。`,
+      pdfReader: 'PDF 文件正在等待：无法安装读取程序。请检查网络连接。',
+      problems: count => `无法读取：${count} 个`,
+      big: '太大',
+      pages: list => `第 ${list} 页`,
+      failed: '无法更改文档文件夹',
+      openFailed: '无法打开文档',
+      errors: {
+        broad: '这个文件夹包含的远不止文档。请选择其中的文件夹。',
+        folder: '没有这样的文件夹。'
+      }
+    },
     title: '搜索',
-    placeholder: '卡片、笔记、对话、订阅…',
-    hint: '搜索所有方向的卡片、笔记、对话和订阅。按 ↓ 和 Enter 打开结果。',
+    placeholder: '卡片、笔记、文档、对话、订阅…',
+    hint: '搜索所有方向的卡片、笔记、对话和订阅，以及你的文档。按 ↓ 和 Enter 打开结果。',
     nothing: '没有找到结果。',
     failed: '搜索失败：',
     notesByName: '仅按文件名搜索。要搜索笔记内容，请在“笔记”中安装本地模型（按含义搜索）。',
     showAll: count => `显示全部 (${count})`,
     searchFor: query => `全局搜索“${query}”`,
-    sources: { cards: '卡片', chats: '对话', feeds: '订阅', notes: '笔记' }
+    sources: { cards: '卡片', chats: '对话', documents: '文档', feeds: '订阅', notes: '笔记' }
   },
   directions: {
     calendar: {

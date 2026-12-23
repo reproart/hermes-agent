@@ -37,6 +37,7 @@ const {
 } = require('./session-windows.cjs')
 const { createRestoreGate, restoreBackup } = require('./backup-restore.cjs')
 const { PRIVACY_SETTINGS, readCalendarForIpc } = require('./calendar.cjs')
+const { openDocumentForIpc } = require('./documents.cjs')
 const { captureBounds, captureWindowUrl, createCaptureShortcut } = require('./quick-capture.cjs')
 const { canImportHermesCli, verifyHermesCli } = require('./backend-probes.cjs')
 const { probeGatewayWebSocket } = require('./gateway-ws-probe.cjs')
@@ -6246,6 +6247,8 @@ ipcMain.handle('hermes:notes:list', async (_event, dirPath) => listNotesForIpc(d
 ipcMain.handle('hermes:notes:open', async (_event, filePath, app) =>
   openNoteForIpc(filePath, { app, execFile, shell })
 )
+
+ipcMain.handle('hermes:documents:open', async (_event, filePath) => openDocumentForIpc(filePath, { shell }))
 
 ipcMain.handle('hermes:notes:reveal', async (_event, filePath) => revealNoteForIpc(filePath, { shell }))
 

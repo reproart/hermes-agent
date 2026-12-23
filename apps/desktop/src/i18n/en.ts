@@ -2401,15 +2401,41 @@ export const en: Translations = {
   },
 
   globalSearch: {
+    documents: {
+      open: 'Document folders…',
+      close: 'Back to search',
+      intro:
+        'Hermes reads PDF, Word, Excel and text files in these folders and finds a page by what it says. The files stay where they are, and the search runs on this computer. The agent can use it too; what it finds then goes to your model.',
+      add: 'Add folders…',
+      remove: folder => `Remove ${folder}`,
+      missing: 'Not found. If it is on an external disk, connect it: what was read is kept.',
+      fromNotes: 'Notes folder: its PDF, Word and Excel files are searched too.',
+      progress: (ready, waiting) => `Reading: ${ready} done, ${waiting} to go. You can already search.`,
+      looking: 'Looking for new documents…',
+      ready: count => `${count} ${count === 1 ? 'document is' : 'documents are'} searchable.`,
+      waiting: count => `${count} ${count === 1 ? 'document is' : 'documents are'} not read yet and may be missing here.`,
+      empty: count => `${count} without text: probably scans. Hermes cannot search in pictures.`,
+      cloud: count => `${count} only in the cloud. Hermes does not download them; open them once, and they will be searchable.`,
+      pdfReader: 'PDF files are waiting: their reader could not be installed. Check the internet connection.',
+      problems: count => `Could not read: ${count}`,
+      big: 'too big',
+      pages: list => `p. ${list}`,
+      failed: 'The document folders could not be changed',
+      openFailed: 'Could not open the document',
+      errors: {
+        broad: 'This folder holds much more than documents. Choose a folder inside it.',
+        folder: 'There is no such folder.'
+      }
+    },
     title: 'Search',
-    placeholder: 'Cards, notes, chats, feeds…',
-    hint: 'Searches the cards, notes, chats and feeds of every direction. ↓ and Enter open a result.',
+    placeholder: 'Cards, notes, documents, chats, feeds…',
+    hint: 'Searches the cards, notes, chats and feeds of every direction, and your documents. ↓ and Enter open a result.',
     nothing: 'Nothing found.',
     failed: 'Search failed:',
     notesByName: 'By file name only. To search inside notes, install the local model in Notes (search by meaning).',
     showAll: count => `Show all (${count})`,
     searchFor: query => `Search everything for “${query}”`,
-    sources: { cards: 'Cards', chats: 'Chats', feeds: 'Feeds', notes: 'Notes' }
+    sources: { cards: 'Cards', chats: 'Chats', documents: 'Documents', feeds: 'Feeds', notes: 'Notes' }
   },
   directions: {
     calendar: {

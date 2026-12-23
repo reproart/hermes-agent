@@ -1,0 +1,10 @@
+{
+  "name": "documents",
+  "label": "Documents",
+  "description": "Search in the user's documents for the desktop app (API only, no dashboard tab)",
+  "icon": "FileText",
+  "version": "1.0.0",
+  "tab": { "path": "/documents", "position": "end", "hidden": true },
+  "entry": "dist/index.js",
+  "api": "plugin_api.py"
+}

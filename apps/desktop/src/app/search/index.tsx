@@ -6,25 +6,39 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
 import { formatDue, localDate } from '@/lib/due-dates'
-import { CheckCircle2, CircleIcon, FileText, type IconComponent, Loader2, MessageCircle, Rss } from '@/lib/icons'
+import {
+  CheckCircle2,
+  CircleIcon,
+  FileSearch,
+  FileText,
+  type IconComponent,
+  Loader2,
+  MessageCircle,
+  Rss
+} from '@/lib/icons'
 import { localeDateFormat } from '@/lib/locale-format'
-import type { SearchHit, SearchSource } from '@/lib/search-hits'
+import type { DocumentHit, SearchHit, SearchSource } from '@/lib/search-hits'
 import { cn } from '@/lib/utils'
 import { $search, MIN_QUERY, type SearchSection, setSearchQuery } from '@/store/global-search'
+import { notifyError } from '@/store/notifications'
 import { $cardToOpen, $feedItemToOpen, $noteToOpen } from '@/store/open-target'
 import { $newChatProfile } from '@/store/profile'
+import { $connection } from '@/store/session'
 
 import { OverlayView } from '../overlays/overlay-view'
 import { FEEDS_ROUTE, NEW_CHAT_ROUTE, NOTES_ROUTE, sessionRoute } from '../routes'
 
+import { DocumentsPanel } from './documents-panel'
+
 /** Rows shown per source before "show all". */
 const PREVIEW = 5
 
-const SOURCES: readonly SearchSource[] = ['cards', 'notes', 'chats', 'feeds']
+const SOURCES: readonly SearchSource[] = ['cards', 'notes', 'documents', 'chats', 'feeds']
 
 const ICONS: Record<SearchSource, IconComponent> = {
   cards: CircleIcon,
   chats: MessageCircle,
+  documents: FileSearch,
   feeds: Rss,
   notes: FileText
 }
@@ -32,7 +46,7 @@ const ICONS: Record<SearchSource, IconComponent> = {
 const dateFormat = localeDateFormat({ day: 'numeric', month: 'short', year: 'numeric' })
 
 /** Point the page at the thing itself and say which page that is. */
-function target(hit: SearchHit): string {
+function target(hit: Exclude<SearchHit, DocumentHit>): string {
   switch (hit.source) {
     case 'cards':
       $newChatProfile.set(hit.direction)
@@ -73,17 +87,28 @@ function moveFocus(event: KeyboardEvent<HTMLElement>) {
   }
 }
 
-/** One search over the cards, notes, chats and feeds of every direction. */
+/** One search over the cards, notes, chats and feeds of every direction, and the user's documents. */
 export function SearchView({ onClose }: { onClose: () => void }) {
   const copy = useI18n().t.globalSearch
   const state = useStore($search)
   const navigate = useNavigate()
   const input = useRef<HTMLInputElement>(null)
+  const [folders, setFolders] = useState(false)
+  // Folders of another computer cannot be chosen from here, nor its files opened.
+  const remote = useStore($connection)?.mode === 'remote'
 
   useEffect(() => {
     input.current?.focus()
     input.current?.select()
   }, [])
+
+  const open = (hit: SearchHit) => {
+    if (hit.source === 'documents') {
+      void window.hermesDesktop.documents.open(hit.path).catch(err => notifyError(err, copy.documents.openFailed))
+    } else {
+      navigate(target(hit))
+    }
+  }
 
   const active = state.query.trim().length >= MIN_QUERY
   const sections = Object.values(state.sections)
@@ -95,24 +120,42 @@ export function SearchView({ onClose }: { onClose: () => void }) {
         className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-col gap-4 px-6 pt-[calc(var(--titlebar-height)+1rem)]"
         onKeyDown={moveFocus}
       >
-        <h1 className="text-lg font-semibold">{copy.title}</h1>
+        <div className="flex items-center justify-between gap-2 pr-8">
+          <h1 className="text-lg font-semibold">{copy.title}</h1>
+          {!remote && (
+            <Button aria-pressed={folders} onClick={() => setFolders(!folders)} size="sm" variant="text">
+              {folders ? copy.documents.close : copy.documents.open}
+            </Button>
+          )}
+        </div>
         <Input
           aria-label={copy.title}
           data-search-stop
-          onChange={event => setSearchQuery(event.target.value)}
+          onChange={event => {
+            setFolders(false)
+            setSearchQuery(event.target.value)
+          }}
           placeholder={copy.placeholder}
           ref={input}
           value={state.query}
         />
         <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pb-8">
-          {!active && <p className="text-sm text-(--ui-text-tertiary)">{copy.hint}</p>}
-          {nothing && <p className="py-6 text-center text-sm text-(--ui-text-secondary)">{copy.nothing}</p>}
+          {folders && <DocumentsPanel />}
+          {!active && !folders && <p className="text-sm text-(--ui-text-tertiary)">{copy.hint}</p>}
+          {nothing && !folders && <p className="py-6 text-center text-sm text-(--ui-text-secondary)">{copy.nothing}</p>}
           {active &&
+            !folders &&
             SOURCES.map(source => (
               <Section
-                hint={source === 'notes' && state.notesByNameOnly ? copy.notesByName : undefined}
+                hint={
+                  source === 'notes' && state.notesByNameOnly
+                    ? copy.notesByName
+                    : source === 'documents' && state.documentsWaiting
+                      ? copy.documents.waiting(state.documentsWaiting)
+                      : undefined
+                }
                 key={source}
-                onOpen={hit => navigate(target(hit))}
+                onOpen={open}
                 section={state.sections[source]}
                 source={source}
               />
@@ -171,13 +214,16 @@ function Section({
   )
 }
 
-function details(hit: SearchHit, today: string): string {
+function details(hit: SearchHit, today: string, pages: (list: string) => string): string {
   switch (hit.source) {
     case 'cards':
       return hit.due && !hit.done ? formatDue(hit.due, today) : ''
 
     case 'chats':
       return hit.started ? dateFormat().format(new Date(hit.started * 1000)) : ''
+
+    case 'documents':
+      return hit.pages.length ? pages([...hit.pages].sort((a, b) => a - b).join(', ')) : ''
 
     case 'feeds':
       return hit.item.feed_title
@@ -190,7 +236,7 @@ function details(hit: SearchHit, today: string): string {
 function HitRow({ hit, onOpen }: { hit: SearchHit; onOpen: () => void }) {
   const done = hit.source === 'cards' && hit.done
   const Icon = done ? CheckCircle2 : ICONS[hit.source]
-  const meta = details(hit, localDate(new Date()))
+  const meta = details(hit, localDate(new Date()), useI18n().t.globalSearch.documents.pages)
 
   return (
     <button

@@ -158,6 +158,38 @@ export interface SemanticStatus {
   progress: null | { done: number; file: string; total: number }
 }
 
+export interface DocumentsStatus {
+  /** Files whose content is only in iCloud; they are not downloaded. */
+  cloud: number
+  /** Scans: no text to search. */
+  empty: number
+  folders: { missing: boolean; path: string }[]
+  installed: boolean
+  note_folders: string[]
+  /** PDF files wait because their reader could not be installed. */
+  pdf_error: null | string
+  problems: { error: string; path: string; state: 'big' | 'failed' }[]
+  ready: number
+  running: boolean
+  waiting: number
+}
+
+export interface DocumentSearchRow {
+  file: string
+  page: null | number
+  path: string
+  relevance: null | number
+  section: string
+  snippet: string
+}
+
+export interface DocumentSearchResponse {
+  installed: boolean
+  results: DocumentSearchRow[]
+  /** Documents not read yet. */
+  waiting: number
+}
+
 export interface SemanticResult {
   file: string
   matched_by: 'meaning' | 'words'

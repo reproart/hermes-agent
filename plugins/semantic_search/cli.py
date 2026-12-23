@@ -23,6 +23,9 @@ def register_cli(subparser) -> None:
     p_search.add_argument("--json", action="store_true", help="Machine-readable output")
     p_clear = sub.add_parser("clear", help="Delete the index of a folder (or all indexes)")
     p_clear.add_argument("path", nargs="?", default=None, help="Folder (default: every index)")
+    p_docs = sub.add_parser("documents", help="Search in PDF, Word and Excel files; choose their folders")
+    p_docs.add_argument("action", nargs="?", default="status", choices=["status", "add", "remove", "index", "search"])
+    p_docs.add_argument("value", nargs="?", default="", help="Folder (add, remove) or what to look for (search)")
     subparser.set_defaults(func=semantic_command)
 
 
@@ -45,6 +48,37 @@ def _size_mb(directory: Path) -> str:
     return f"{total / 1e6:.1f} MB"
 
 
+def _documents_command(action: str, value: str) -> int:
+    from . import doc_worker, documents
+
+    if action in ("add", "remove"):
+        folder = str(Path(value or ".").expanduser().absolute())
+        kept = [str(f) for f in documents.folders() if str(f) != folder]
+        try:
+            documents.set_folders([*kept, folder] if action == "add" else kept)
+        except documents.FolderError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+    if action in ("index", "search") and not model_mod.is_installed():
+        print("The model is not installed. Run `hermes semantic install` first.", file=sys.stderr)
+        return 1
+    if action == "index":
+        doc_worker.main([str(model_mod.configured_model_dir())])
+    if action == "search":
+        for item in documents.search(value)["results"]:
+            where = f"page {item['page']}" if item["page"] else item["section"]
+            print(f"\n{item['path']}{f'  ({where})' if where else ''}\n  {item['snippet']}")
+        return 0
+    state = documents.status()
+    for folder in state["folders"]:
+        print(f"folder:    {folder['path']}{'  (not found)' if folder['missing'] else ''}")
+    print(f"documents: {state['ready']} ready, {state['waiting']} waiting, {state['empty']} without text, "
+          f"{state['cloud']} only in the cloud, {len(state['problems'])} not readable")
+    if state["waiting"] and not state["running"]:
+        print("hint:      read them now with `hermes semantic documents index`")
+    return 0
+
+
 def semantic_command(args) -> int:
     command = getattr(args, "semantic_command", None) or "status"
     directory = model_mod.configured_model_dir()
@@ -61,6 +95,9 @@ def semantic_command(args) -> int:
             return 1
         print(f"\nInstalled. The semantic_search tool is available from the next session.")
         return 0
+
+    if command == "documents":
+        return _documents_command(args.action, args.value)
 
     if command == "status":
         print(f"model:     {model_mod.MODEL_ID} ({'installed' if model_mod.is_installed(directory) else 'not installed — run `hermes semantic install`'})")

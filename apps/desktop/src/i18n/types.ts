@@ -1938,6 +1938,28 @@ export interface Translations {
   }
 
   globalSearch: {
+    documents: {
+      open: string
+      close: string
+      intro: string
+      add: string
+      remove: (folder: string) => string
+      missing: string
+      fromNotes: string
+      progress: (ready: number, waiting: number) => string
+      looking: string
+      ready: (count: number) => string
+      waiting: (count: number) => string
+      empty: (count: number) => string
+      cloud: (count: number) => string
+      pdfReader: string
+      problems: (count: number) => string
+      big: string
+      pages: (list: string) => string
+      failed: string
+      openFailed: string
+      errors: Record<string, string>
+    }
     title: string
     placeholder: string
     hint: string
@@ -1946,7 +1968,7 @@ export interface Translations {
     notesByName: string
     showAll: (count: number) => string
     searchFor: (query: string) => string
-    sources: Record<'cards' | 'chats' | 'feeds' | 'notes', string>
+    sources: Record<'cards' | 'chats' | 'documents' | 'feeds' | 'notes', string>
   }
   directions: {
     calendar: {

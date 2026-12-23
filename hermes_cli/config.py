@@ -2030,6 +2030,9 @@ DEFAULT_CONFIG = {
         "folders": [],
         # Also match past conversations by meaning in session_search (needs the model).
         "sessions": True,
+        # Folders with documents (PDF, Word, Excel, text) to search by content.
+        # One list for all profiles, read from the default profile's config.yaml.
+        "documents": [],
     },
 
     # Mail app on macOS (plugins/apple_mail; turn the toolset on in `hermes tools`).

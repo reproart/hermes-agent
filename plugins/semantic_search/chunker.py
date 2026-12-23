@@ -20,7 +20,6 @@ from dataclasses import dataclass
 
 CHUNK_TARGET = 800
 CHUNK_MAX = 1200
-SPLIT_ABOVE = CHUNK_MAX + CHUNK_MAX // 4
 OVERLAP = 150
 
 _HEADING = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t#]*$")
@@ -106,22 +105,27 @@ def _split_blocks(body: str) -> list[tuple[str, bool]]:
     return blocks
 
 
-def _split_units(text: str, code: bool) -> list[str]:
+def _longest(target: int) -> int:
+    """A block up to this long is not cut."""
+    return target * CHUNK_MAX // CHUNK_TARGET
+
+
+def _split_units(text: str, code: bool, target: int) -> list[str]:
     units = text.split("\n") if code else [u for u in _SENTENCE_END.split(text) if u and u.strip()]
     out: list[str] = []
     for unit in units:
-        if len(unit) <= CHUNK_MAX:
+        if len(unit) <= _longest(target):
             out.append(unit)
         else:
-            out.extend(unit[i : i + CHUNK_TARGET] for i in range(0, len(unit), CHUNK_TARGET))
+            out.extend(unit[i : i + target] for i in range(0, len(unit), target))
     return out
 
 
-def _split_balanced(text: str, code: bool) -> list[str]:
-    units = _split_units(text, code)
+def _split_balanced(text: str, code: bool, target: int) -> list[str]:
+    units = _split_units(text, code, target)
     sep = "\n" if code else " "
     total = sum(len(u) + 1 for u in units)
-    pieces = max(1, math.ceil(total / CHUNK_TARGET))
+    pieces = max(1, math.ceil(total / target))
     budget = math.ceil(total / pieces)
     out: list[str] = []
     cur = ""
@@ -144,15 +148,15 @@ def _overlap_tail(text: str) -> str:
     return (tail[match.end() :] if match else tail).strip()
 
 
-def chunk_document(markdown: str, filename: str = "") -> list[Chunk]:
+def chunk_document(markdown: str, filename: str = "", target: int = CHUNK_TARGET) -> list[Chunk]:
     chunks: list[Chunk] = []
     for section_index, (path, body) in enumerate(split_sections(markdown)):
         texts: list[str] = []
         cur = ""
         for text, code in _split_blocks(body):
-            oversized = len(text) > (SPLIT_ABOVE if code else CHUNK_MAX)
-            for part in _split_balanced(text, code) if oversized else [text]:
-                if cur and len(cur) + len(part) + 2 > CHUNK_TARGET:
+            oversized = len(text) > (_longest(target) * 5 // 4 if code else _longest(target))
+            for part in _split_balanced(text, code, target) if oversized else [text]:
+                if cur and len(cur) + len(part) + 2 > target:
                     texts.append(cur)
                     cur = part
                 else:

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { NoteHit } from '@/lib/search-hits'
+import type { NoteHit, SearchSource } from '@/lib/search-hits'
 
 import { $notesDirs } from './direction-notes'
 import { $search, setSearchQuery } from './global-search'
@@ -44,7 +44,7 @@ const NOTES = '/api/semantic-search/search'
 const STATUS = '/api/semantic-search/status'
 
 const settle = () => vi.advanceTimersByTimeAsync(1_000)
-const titles = (source: 'cards' | 'chats' | 'feeds' | 'notes') => $search.get().sections[source].hits.map(hit => hit.title)
+const titles = (source: SearchSource) => $search.get().sections[source].hits.map(hit => hit.title)
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -74,6 +74,33 @@ describe('global search', () => {
     const asked = api.mock.calls.map(([request]) => request.path as string).filter(path => path.startsWith(CARDS))
     expect(asked).toHaveLength(1)
     expect(new URL(`http://x${asked[0]}`).searchParams.get('q')).toBe('налоги')
+  })
+
+  it('shows each document once, with its pages, and how many are not read yet', async () => {
+    const row = (path: string, page: null | number, section = '') => ({
+      file: path.split('/').pop(),
+      page,
+      path,
+      relevance: 0.5,
+      section,
+      snippet: `text ${page}`
+    })
+
+    serve({
+      '/api/plugins/documents/search': () => ({
+        installed: true,
+        results: [row('/d/a.pdf', 7), row('/d/b.xlsx', null, 'Sheet 1'), row('/d/a.pdf', 2)],
+        waiting: 3
+      })
+    })
+    setSearchQuery('аренда')
+    await settle()
+
+    expect($search.get().sections.documents.hits).toMatchObject([
+      { pages: [7, 2], snippet: 'text 7', title: 'a.pdf' },
+      { pages: [], snippet: 'Sheet 1: text null', title: 'b.xlsx' }
+    ])
+    expect($search.get().documentsWaiting).toBe(3)
   })
 
   it('a failing source reports itself and leaves the others alone', async () => {
@@ -143,8 +170,23 @@ describe('global search', () => {
   })
 
   it('names a chat by its title, or by the match when it has none', async () => {
-    const row = { model: null, profile: 'home', role: 'user', session_started: 1, snippet: 'про >>>налоги<<<', source: 'cli' }
-    serve({ [CHATS]: () => ({ results: [{ ...row, session_id: 's1', title: 'Финансы' }, { ...row, session_id: 's2' }] }) })
+    const row = {
+      model: null,
+      profile: 'home',
+      role: 'user',
+      session_started: 1,
+      snippet: 'про >>>налоги<<<',
+      source: 'cli'
+    }
+
+    serve({
+      [CHATS]: () => ({
+        results: [
+          { ...row, session_id: 's1', title: 'Финансы' },
+          { ...row, session_id: 's2' }
+        ]
+      })
+    })
     setSearchQuery('налоги')
     await settle()
 

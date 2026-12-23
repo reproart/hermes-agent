@@ -3,9 +3,9 @@
 import type { HermesNoteFile } from '@/global'
 import { cardOwner } from '@/lib/direction-cards'
 import type { FeedItem } from '@/lib/feeds'
-import type { SemanticResult, SessionSearchResult } from '@/types/hermes'
+import type { DocumentSearchRow, SemanticResult, SessionSearchResult } from '@/types/hermes'
 
-export type SearchSource = 'cards' | 'chats' | 'feeds' | 'notes'
+export type SearchSource = 'cards' | 'chats' | 'documents' | 'feeds' | 'notes'
 
 interface HitBase {
   /** Profile slug it belongs to ('' when unknown). */
@@ -41,7 +41,14 @@ export interface FeedHit extends HitBase {
   source: 'feeds'
 }
 
-export type SearchHit = CardHit | ChatHit | FeedHit | NoteHit
+export interface DocumentHit extends HitBase {
+  /** Where it was found, best first; empty for a document without pages. */
+  pages: number[]
+  path: string
+  source: 'documents'
+}
+
+export type SearchHit = CardHit | ChatHit | DocumentHit | FeedHit | NoteHit
 
 const flat = (text: string, max = 200) => {
   const line = text.replace(/\s+/g, ' ').trim()
@@ -88,6 +95,31 @@ export function noteHits(found: readonly { direction: string; results: readonly 
       source: 'notes',
       title: result.file
     }))
+}
+
+/** One row per document, in the order of its best page. */
+export function documentHits(rows: readonly DocumentSearchRow[]): DocumentHit[] {
+  const hits = new Map<string, DocumentHit>()
+
+  for (const { file, page, path, section, snippet } of rows) {
+    const known = hits.get(path)
+
+    if (known) {
+      known.pages.push(...(page && !known.pages.includes(page) ? [page] : []))
+    } else {
+      hits.set(path, {
+        direction: '',
+        key: path,
+        pages: page ? [page] : [],
+        path,
+        snippet: section ? `${section}: ${snippet}` : snippet,
+        source: 'documents',
+        title: file
+      })
+    }
+  }
+
+  return [...hits.values()]
 }
 
 export const noteNameHit = (direction: string, file: HermesNoteFile): NoteHit => ({

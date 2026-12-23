@@ -18,6 +18,8 @@ import type {
   CronJobUpdates,
   CronScripts,
   CustomProvider,
+  DocumentSearchResponse,
+  DocumentsStatus,
   ElevenLabsVoicesResponse,
   EnvVarInfo,
   HermesConfig,
@@ -885,6 +887,22 @@ export const restoreBackupNotes = (archive: string) =>
     method: 'POST',
     path: '/api/backup/restore-notes',
     timeoutMs: 600_000
+  })
+
+// Documents belong to the user, not to a direction: these too go to the app's own server.
+export const getDocumentsStatus = () =>
+  window.hermesDesktop.api<DocumentsStatus>({ path: '/api/plugins/documents/status' })
+
+export const saveDocumentFolders = (folders: string[]) =>
+  window.hermesDesktop.api<DocumentsStatus>({
+    body: { folders },
+    method: 'PUT',
+    path: '/api/plugins/documents/folders'
+  })
+
+export const searchDocuments = (query: string, limit: number) =>
+  window.hermesDesktop.api<DocumentSearchResponse>({
+    path: `/api/plugins/documents/search?q=${encodeURIComponent(query)}&limit=${limit}`
   })
 
 /** The daily limit for runs Hermes starts by itself; null removes it. */

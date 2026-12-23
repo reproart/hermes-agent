@@ -39,7 +39,8 @@ describe('SaveToNotesButton', () => {
       expect(saveAnswerToNotes).toHaveBeenCalledWith(
         'default',
         '# Итог\n\nОтвет',
-        'Choose this direction’s notes folder'
+        'Choose this direction’s notes folder',
+        null
       )
     )
     await waitFor(() => expect(notify).toHaveBeenCalled())

@@ -24,7 +24,7 @@ describe('saveAnswerToNotes', () => {
 
     const saved = await saveAnswerToNotes('embs', '# Итог недели\n\nТекст ответа', 'Choose')
 
-    expect(create).toHaveBeenCalledWith('/n', 'itog-nedeli', '# Итог недели\n\nТекст ответа')
+    expect(create).toHaveBeenCalledWith('/n', 'itog-nedeli', '# Итог недели\n\nТекст ответа', null)
     expect(saved).toEqual({ dir: '/n', name: 'itog-nedeli.md', path: '/n/itog-nedeli.md' })
     expect(selectPaths).not.toHaveBeenCalled()
     await vi.waitFor(() => expect(list).toHaveBeenCalledWith('/n')) // the notes list refreshes
@@ -37,7 +37,7 @@ describe('saveAnswerToNotes', () => {
     const saved = await saveAnswerToNotes('default', 'Hello world', 'Choose a folder')
 
     expect(selectPaths).toHaveBeenCalledWith({ directories: true, title: 'Choose a folder' })
-    expect(create).toHaveBeenCalledWith('/chosen', 'hello-world', 'Hello world')
+    expect(create).toHaveBeenCalledWith('/chosen', 'hello-world', 'Hello world', null)
     expect(saved?.dir).toBe('/chosen')
   })
 

@@ -2558,6 +2558,7 @@ export const en: Translations = {
   },
 
   directionNotes: {
+    writtenBy: names => `Also written by: ${names}`,
     links: {
       linksTo: 'Links to',
       linkedFrom: 'Linked from',

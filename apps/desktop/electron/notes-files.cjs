@@ -14,6 +14,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { resolveDirectoryForIpc, resolveReadableFileForIpc } = require('./hardening.cjs')
+const { characters, edited, join, othersByLine, safeAuthor, split } = require('./note-authorship.cjs')
 
 const NOTE_EXTENSIONS = new Set(['.md', '.markdown', '.mdx', '.txt', '.text'])
 const NOTES_STAT_CONCURRENCY = 16
@@ -67,25 +68,28 @@ function extractTags(text) {
 // tags of a file until its mtime/size change.
 const tagCache = new Map()
 
-async function tagsOf(note, fsImpl) {
+/** `#tags` and the others (the model, a colleague) who wrote in the note. */
+async function readMarks(note, fsImpl) {
   const hit = tagCache.get(note.path)
 
-  if (hit && hit.mtimeMs === note.mtimeMs && hit.size === note.size) return hit.tags
+  if (hit && hit.mtimeMs === note.mtimeMs && hit.size === note.size) return hit.marks
 
-  let tags = []
+  let marks = { authors: [], tags: [] }
 
   if (note.size <= TAGS_MAX_BYTES) {
     try {
-      tags = extractTags(await fsImpl.promises.readFile(note.path, 'utf8'))
+      const { authors, text } = split(await fsImpl.promises.readFile(note.path, 'utf8'))
+
+      marks = { authors: [...new Set((authors ?? []).filter(Boolean))], tags: extractTags(text) }
     } catch {
       // Unreadable right now (mid-sync): listed without tags, retried on the next refresh.
-      return []
+      return marks
     }
   }
 
-  tagCache.set(note.path, { mtimeMs: note.mtimeMs, size: note.size, tags })
+  tagCache.set(note.path, { marks, mtimeMs: note.mtimeMs, size: note.size })
 
-  return tags
+  return marks
 }
 
 async function attachTags(notes, fsImpl) {
@@ -95,7 +99,7 @@ async function attachTags(notes, fsImpl) {
     while (next < notes.length) {
       const note = notes[next++]
 
-      note.tags = await tagsOf(note, fsImpl)
+      Object.assign(note, await readMarks(note, fsImpl))
     }
   }
 
@@ -231,7 +235,8 @@ const NOTE_EDIT_MAX_BYTES = 2 * 1024 * 1024
 /**
  * The full text of a note for the editor. Line endings are normalised to `\n` (a textarea does
  * that anyway) and the original style is reported as `eol`, so a CRLF file is written back as
- * CRLF. Never truncates: a note too big to edit is an error, not a silently cut text.
+ * CRLF. Never truncates: a note too big to edit is an error, not a silently cut text. The block that says who wrote
+ * what is not part of the text; `authors` names the others in each line.
  */
 async function readNoteTextForIpc(filePath, options = {}) {
   const real = await resolveNoteForIpc(filePath, options)
@@ -244,14 +249,17 @@ async function readNoteTextForIpc(filePath, options = {}) {
 
   const raw = await fsImpl.promises.readFile(real, 'utf8')
   const eol = raw.includes('\r\n') ? 'crlf' : 'lf'
+  const { authors, text } = split(raw)
+  const plain = eol === 'crlf' ? text.replace(/\r\n/g, '\n') : text
 
-  return { text: eol === 'crlf' ? raw.replace(/\r\n/g, '\n') : raw, eol, mtimeMs: stat.mtimeMs, size: stat.size }
+  return { authors: authors ? othersByLine(plain, authors) : [], text: plain, eol, mtimeMs: stat.mtimeMs, size: stat.size }
 }
 
 /**
  * Write the editor's text back. `expectedMtimeMs` is the modification time the editor loaded (or
  * last saved): if the file changed on disk since (iCloud sync, iA Writer, the agent), nothing is
- * written and `conflict: true` is returned so the UI can ask instead of overwriting.
+ * written and `conflict: true` is returned so the UI can ask instead of overwriting. `steps` are earlier versions of
+ * the text since the last save and who made each (a model's edit that was accepted); the rest is the user's.
  */
 async function writeNoteTextForIpc(filePath, text, expectedMtimeMs, eol, options = {}) {
   if (typeof text !== 'string') {
@@ -260,7 +268,13 @@ async function writeNoteTextForIpc(filePath, text, expectedMtimeMs, eol, options
 
   const real = await resolveNoteForIpc(filePath, options)
   const fsImpl = options.fs || fs
-  const data = eol === 'crlf' ? text.replace(/\r?\n/g, '\r\n') : text
+  const inStyle = value => (eol === 'crlf' ? value.replace(/\r?\n/g, '\r\n') : value)
+
+  const steps = [...(Array.isArray(options.steps) ? options.steps : []), { text, who: null }]
+    .filter(step => typeof step?.text === 'string')
+    .map(step => ({ text: inStyle(step.text), who: safeAuthor(step.who) }))
+
+  const data = edited(await fsImpl.promises.readFile(real, 'utf8'), steps)
 
   if (Buffer.byteLength(data, 'utf8') > NOTE_EDIT_MAX_BYTES) {
     throw new Error('This note is too large to save from here.')
@@ -297,7 +311,8 @@ function safeNoteStem(raw) {
 /**
  * Create `<stem>.md` with `text` in the notes folder `dirPath` and return where it went. Never
  * overwrites: an existing name gets " 2", " 3"… and the file is opened exclusively, so even a file
- * that appears between the check and the write is not replaced. Only inside the folder itself.
+ * that appears between the check and the write is not replaced. Only inside the folder itself. `options.author` signs
+ * a text the user did not write: an answer of the model, an article.
  */
 async function createNoteForIpc(dirPath, stem, text, options = {}) {
   if (typeof text !== 'string' || !text.trim()) {
@@ -311,7 +326,8 @@ async function createNoteForIpc(dirPath, stem, text, options = {}) {
   const fsImpl = options.fs || fs
   const { realPath: dir } = await resolveDirectoryForIpc(dirPath, { fs: fsImpl, purpose: 'Notes folder' })
   const base = safeNoteStem(stem)
-  const body = text.endsWith('\n') ? text : `${text}\n`
+  const plain = text.endsWith('\n') ? text : `${text}\n`
+  const body = join(plain, new Array(characters(plain).length).fill(safeAuthor(options.author)))
 
   for (let n = 1; n <= 200; n++) {
     const name = n === 1 ? `${base}.md` : `${base} ${n}.md`

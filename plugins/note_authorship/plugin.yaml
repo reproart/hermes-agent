@@ -1,0 +1,5 @@
+name: note_authorship
+version: 1.0.0
+description: "Notes are shared by the user and the model: whatever the model writes or changes in a notes folder is signed with its name, in iA Writer's open authorship format."
+author: Hermes Agent
+kind: backend

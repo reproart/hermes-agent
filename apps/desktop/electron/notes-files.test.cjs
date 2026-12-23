@@ -233,11 +233,35 @@ test('readNoteText returns the full text with LF endings and remembers CRLF', as
 
     assert.deepEqual(
       { ...(await readNoteTextForIpc(lf)), mtimeMs: 0 },
-      { text: 'one\ntwo\n', eol: 'lf', mtimeMs: 0, size: 8 }
+      { authors: [[], [], []], text: 'one\ntwo\n', eol: 'lf', mtimeMs: 0, size: 8 }
     )
     assert.equal((await readNoteTextForIpc(crlf)).text, 'one\ntwo\n')
     assert.equal((await readNoteTextForIpc(crlf)).eol, 'crlf')
     await assert.rejects(readNoteTextForIpc(t.write('c.png', 'x')), /note files/)
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('who wrote what stays out of the text, survives an edit and shows in the list', async () => {
+  const t = notesDir()
+
+  try {
+    const made = await createNoteForIpc(t.dir, 'answer', 'From the model #ai', { author: '&deepseek-flash' })
+    const read = await readNoteTextForIpc(made.path)
+
+    assert.deepEqual([read.text, read.authors], ['From the model #ai\n', [['&deepseek-flash'], []]])
+
+    await writeNoteTextForIpc(made.path, `${read.text}Mine\nFixed\n`, read.mtimeMs, 'lf', {
+      steps: [{ text: `${read.text}Mine\n`, who: null }, { text: `${read.text}Mine\nFixed\n`, who: '&m' }]
+    })
+    const after = await readNoteTextForIpc(made.path)
+
+    assert.deepEqual(after.authors, [['&deepseek-flash'], [], ['&m'], []])
+
+    const { notes } = await listNotesForIpc(t.dir)
+
+    assert.deepEqual([notes[0].authors, notes[0].tags], [['&deepseek-flash', '&m'], ['ai']])
   } finally {
     t.cleanup()
   }

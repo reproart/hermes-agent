@@ -2715,6 +2715,7 @@ export const zh: Translations = {
   },
 
   directionNotes: {
+    writtenBy: names => `共同作者：${names}`,
     links: {
       linksTo: '链接到',
       linkedFrom: '被链接自',

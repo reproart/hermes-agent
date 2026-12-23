@@ -2086,6 +2086,7 @@ export interface Translations {
     askPrompt: string
   }
   directionNotes: {
+    writtenBy: (names: string) => string
     links: {
       linksTo: string
       linkedFrom: string

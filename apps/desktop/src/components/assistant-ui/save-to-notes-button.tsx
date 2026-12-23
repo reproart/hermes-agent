@@ -5,9 +5,11 @@ import { TooltipIconButton } from '@/components/assistant-ui/tooltip-icon-button
 import { Codicon } from '@/components/ui/codicon'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
+import { modelAuthor } from '@/lib/note-authors'
 import { saveAnswerToNotes } from '@/store/direction-notes'
 import { notify, notifyError } from '@/store/notifications'
 import { $activeGatewayProfile, normalizeProfileKey } from '@/store/profile'
+import { $currentModel } from '@/store/session'
 
 /**
  * One-click "save this answer as a Markdown note": the text goes into the notes folder of this
@@ -31,7 +33,7 @@ export function SaveToNotesButton({ getMessageText }: { getMessageText: () => st
     setState('busy')
 
     try {
-      const saved = await saveAnswerToNotes(profile, text, chooseTitle)
+      const saved = await saveAnswerToNotes(profile, text, chooseTitle, modelAuthor($currentModel.get()))
 
       if (saved) {
         triggerHaptic('success')

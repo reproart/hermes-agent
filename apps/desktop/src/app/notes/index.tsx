@@ -12,6 +12,7 @@ import { noteCardDraft } from '@/lib/card-drafts'
 import { directionBoardSlug } from '@/lib/direction-cards'
 import { FileText } from '@/lib/icons'
 import { localeDateFormat } from '@/lib/locale-format'
+import { authorNames } from '@/lib/note-authors'
 import { linkNotes, noteLinkAt } from '@/lib/note-links'
 import { filterNotes, parseNotesQuery, tagCounts } from '@/lib/notes-filter'
 import { cn } from '@/lib/utils'
@@ -33,6 +34,7 @@ import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
 import { PageSearchShell } from '../page-search-shell'
 import type { SetStatusbarItemGroup } from '../shell/statusbar-controls'
 
+import { NoteBlocksPreview } from './note-blocks-preview'
 import { NoteEditor } from './note-editor'
 import { NoteLinksPanel, useRelatedNotes } from './note-links-panel'
 import { SemanticResultList, SemanticSetup, useSemanticResults } from './semantic-results'
@@ -293,6 +295,16 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
                   {file.folder && <span className="text-(--ui-text-tertiary)">{file.folder}/</span>}
                   {file.name}
                 </button>
+                {file.authors && file.authors.length > 0 && (
+                  <span
+                    aria-label={copy.writtenBy(authorNames(file.authors))}
+                    className="shrink-0 text-primary/60"
+                    role="img"
+                    title={copy.writtenBy(authorNames(file.authors))}
+                  >
+                    <Codicon name="sparkle" size="0.75rem" />
+                  </span>
+                )}
                 {!selected && (
                   <span className="shrink-0 text-xs text-(--ui-text-tertiary)">
                     {dateFormat().format(new Date(file.mtimeMs))}
@@ -382,15 +394,24 @@ function NotePreview({
 }) {
   const copy = useI18n().t.directionNotes
   const cardCopy = useI18n().t.direction
-  const [state, setState] = useState<{ error?: string; text?: string; truncated?: boolean }>({})
+  const [state, setState] = useState<{ authors?: string[][]; error?: string; text?: string; truncated?: boolean }>({})
   const [version, setVersion] = useState(0)
   const related = useRelatedNotes(dir, file.path, version)
 
   useEffect(() => {
     let live = true
 
-    window.hermesDesktop.readFileText(file.path).then(
-      result => live && setState({ text: result.text, truncated: result.truncated }),
+    const load = async () => {
+      try {
+        return { ...(await window.hermesDesktop.notes.read(file.path)), truncated: false }
+      } catch {
+        // Too large for the editor: its beginning, without the authors.
+        return { ...(await window.hermesDesktop.readFileText(file.path)), authors: [] }
+      }
+    }
+
+    load().then(
+      result => live && setState({ authors: result.authors, text: result.text, truncated: result.truncated }),
       (err: unknown) => live && setState({ error: err instanceof Error ? err.message : String(err) })
     )
 
@@ -398,6 +419,9 @@ function NotePreview({
       live = false
     }
   }, [file.path, version])
+
+  const others = authorNames((state.authors ?? []).flat())
+  const linked = linkNotes(state.text ?? '', related?.links_to.map(note => note.link) ?? [])
 
   const onTextClick = (event: React.MouseEvent) => {
     const name = noteLinkAt(event.target)
@@ -487,10 +511,12 @@ function NotePreview({
         )}
         {state.text !== undefined && (
           <div className="[&_a[href^='#no-note:']]:text-(--ui-text-tertiary)" onClick={onTextClick}>
-            <CompactMarkdown
-              className="text-sm text-foreground"
-              text={linkNotes(state.text, related?.links_to.map(note => note.link) ?? [])}
-            />
+            {others && <p className="mb-2 text-xs text-(--ui-text-tertiary)">{copy.writtenBy(others)}</p>}
+            {others ? (
+              <NoteBlocksPreview authors={state.authors} text={linked} />
+            ) : (
+              <CompactMarkdown className="text-sm text-foreground" text={linked} />
+            )}
           </div>
         )}
         {state.truncated && <p className="pt-3 text-xs text-(--ui-text-tertiary)">{copy.previewTruncated}</p>}

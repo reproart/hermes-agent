@@ -55,7 +55,7 @@ describe('NoteEditor saving', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(write).toHaveBeenCalledWith('/n/claw.txt', 'the quick fox #ai 42', 10, 'lf'))
+    await waitFor(() => expect(write).toHaveBeenCalledWith('/n/claw.txt', 'the quick fox #ai 42', 10, 'lf', []))
     await waitFor(() => expect(screen.queryByLabelText('Unsaved changes')).toBeNull())
     expect(onSaved).toHaveBeenCalled()
   })
@@ -80,7 +80,7 @@ describe('NoteEditor saving', () => {
     type('changed')
     fireEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(write).toHaveBeenLastCalledWith('/n/claw.txt', 'changed', 99, 'lf'))
+    await waitFor(() => expect(write).toHaveBeenLastCalledWith('/n/claw.txt', 'changed', 99, 'lf', []))
   })
 
   it('asks before leaving with unsaved changes', async () => {
@@ -126,6 +126,20 @@ describe('NoteEditor AI commands', () => {
 
     await waitFor(() => expect(area().value).toBe('The quick fox #ai 42'))
     expect(screen.getByLabelText('Unsaved changes')).toBeTruthy()
+
+    // The file is told whose edit that was, once.
+    type('The quick fox #ai 42!')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(write).toHaveBeenCalledWith('/n/claw.txt', 'The quick fox #ai 42!', 10, 'lf', [
+        { text: 'teh quick fox #ai 42', who: null },
+        { text: 'The quick fox #ai 42', who: '&m-1' }
+      ])
+    )
+    await waitFor(() => expect(screen.queryByLabelText('Unsaved changes')).toBeNull())
+    type('more')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(write.mock.lastCall?.[4]).toEqual([]))
   })
 
   it('Reject leaves the text alone', async () => {

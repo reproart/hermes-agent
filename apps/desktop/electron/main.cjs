@@ -6254,10 +6254,12 @@ ipcMain.handle('hermes:notes:reveal', async (_event, filePath) => revealNoteForI
 
 ipcMain.handle('hermes:notes:read', async (_event, filePath) => readNoteTextForIpc(filePath))
 
-ipcMain.handle('hermes:notes:create', async (_event, dirPath, stem, text) => createNoteForIpc(dirPath, stem, text))
+ipcMain.handle('hermes:notes:create', async (_event, dirPath, stem, text, author) =>
+  createNoteForIpc(dirPath, stem, text, { author })
+)
 
-ipcMain.handle('hermes:notes:write', async (_event, filePath, text, expectedMtimeMs, eol) =>
-  writeNoteTextForIpc(filePath, text, expectedMtimeMs, eol)
+ipcMain.handle('hermes:notes:write', async (_event, filePath, text, expectedMtimeMs, eol, steps) =>
+  writeNoteTextForIpc(filePath, text, expectedMtimeMs, eol, { steps })
 )
 
 ipcMain.handle('hermes:fs:gitRoot', async (_event, startPath) => gitRootForIpc(startPath))

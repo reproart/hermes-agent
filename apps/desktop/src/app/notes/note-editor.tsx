@@ -16,6 +16,7 @@ import type { HermesNoteFile } from '@/global'
 import { runNoteAiCommand } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { NoteAiRunError, runNoteAi } from '@/lib/note-ai-run'
+import { modelAuthor } from '@/lib/note-authors'
 import { fenceBlock, prefixLines, type TextEdit, toggleHeading, toggleWrap } from '@/lib/note-edit-ops'
 import { checkNoteEdit } from '@/lib/note-guard'
 import { cn } from '@/lib/utils'
@@ -84,6 +85,8 @@ export function NoteEditor({
   const previewRef = useRef<HTMLDivElement>(null)
   const abortRef = useRef<AbortController | null>(null)
   const rangeRef = useRef<[number, number]>([0, 0])
+  /** The text before and after each accepted edit of the model since the last save: whose is what. */
+  const stepsRef = useRef<{ text: string; who: null | string }[]>([])
   const previewText = useDeferredValue(text)
   const dirty = loaded !== null && text !== loaded.text
   const paneOpen = showPreview || review !== null
@@ -135,17 +138,19 @@ export function NoteEditor({
     setSaving(true)
 
     try {
-      let result = await window.hermesDesktop.notes.write(file.path, text, loaded.mtimeMs, loaded.eol)
+      const steps = stepsRef.current
+      let result = await window.hermesDesktop.notes.write(file.path, text, loaded.mtimeMs, loaded.eol, steps)
 
       if (result.conflict) {
         if (!window.confirm(copy.conflict)) {
           return
         }
 
-        result = await window.hermesDesktop.notes.write(file.path, text, result.mtimeMs, loaded.eol)
+        result = await window.hermesDesktop.notes.write(file.path, text, result.mtimeMs, loaded.eol, steps)
       }
 
       if (result.ok) {
+        stepsRef.current = stepsRef.current.slice(steps.length)
         setLoaded({ ...loaded, mtimeMs: result.mtimeMs, text })
         onSaved()
       }
@@ -251,8 +256,14 @@ export function NoteEditor({
     }
 
     const [from, to] = rangeRef.current
-    const result = review.result
+    const { model, result } = review
+    const before = area.value
 
+    stepsRef.current = [
+      ...stepsRef.current,
+      { text: before, who: null },
+      { text: before.slice(0, from) + result + before.slice(to), who: modelAuthor(model) }
+    ]
     setReview(null)
     // The textarea is read-only while a review is open; wait for it to be editable again.
     requestAnimationFrame(() => {

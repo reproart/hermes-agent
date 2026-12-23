@@ -17,6 +17,8 @@ import time
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from plugins.note_authorship.markup import split
+
 from . import documents
 from .chunker import chunk_document
 from .model import MODEL_ID, PotionModel
@@ -87,7 +89,7 @@ def read(path: Path) -> List[Tuple[Optional[int], str]]:
         pages, _total = read_pdf_pages(str(path))
         # Words are cut at the ends of lines there.
         return [(number, _HYPHEN.sub(r"\1\2", text)) for number, text in enumerate(pages, 1) if text]
-    text = extract_document_text(str(path)) if suffix in MAX_BYTES else path.read_bytes().decode("utf-8", errors="replace")
+    text = extract_document_text(str(path)) if suffix in MAX_BYTES else split(path.read_bytes().decode("utf-8", errors="replace")).text
     return [(None, text)] if text.strip() else []
 
 

@@ -47,6 +47,8 @@ On macOS the first access to iCloud Drive may prompt for permission (System Sett
 1. Resolve the library path (above) unless the current working directory already is the notes folder.
 2. Search before creating, so a note is extended instead of duplicated.
 3. Read the whole note before editing it. Change only what was asked.
+   - The notes are shared: you may also add a note, or continue one, on your own accord when it will help both the user and you later. Put your text next to theirs and leave their words as they are.
+   - Your text and edits are marked with your name in the file by Hermes, in iA Writer's own authorship format. Do not sign by hand and do not touch the block that starts with `Annotations:` if you ever see it. `read_file` says who wrote which lines (`authors`), `semantic_search` says it as `written_by`.
 4. Report the absolute path of every note you read or wrote.
 
 ## Pitfalls

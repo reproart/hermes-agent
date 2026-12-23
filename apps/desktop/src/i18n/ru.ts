@@ -2979,6 +2979,7 @@ export const ru: Translations = {
   },
 
   directionNotes: {
+    writtenBy: names => `Здесь писали не только вы: ${names}`,
     links: {
       linksTo: 'Ссылается на',
       linkedFrom: 'Сюда ссылаются',

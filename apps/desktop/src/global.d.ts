@@ -93,7 +93,13 @@ declare global {
         open: (path: string, app?: 'default' | 'ia-writer') => Promise<{ app?: string; error?: string; ok: boolean }>
         reveal: (path: string) => Promise<{ ok: boolean }>
         /** Create `<stem>.md` in the notes folder (never overwrites; a taken name gets " 2", " 3"…). */
-        create: (dir: string, stem: string, text: string) => Promise<{ name: string; ok: boolean; path: string }>
+        create: (
+          dir: string,
+          stem: string,
+          text: string,
+          /** Who wrote it when not the user: '&model' or '*source'. */
+          author?: null | string
+        ) => Promise<{ name: string; ok: boolean; path: string }>
         /** The full text (LF line endings) for editing; rejects when the note is too large. */
         read: (path: string) => Promise<HermesNoteText>
         /** Writes the text back unless the file changed since `expectedMtimeMs` (then `conflict`). */
@@ -101,7 +107,9 @@ declare global {
           path: string,
           text: string,
           expectedMtimeMs: number,
-          eol: 'crlf' | 'lf'
+          eol: 'crlf' | 'lf',
+          /** Versions since the last save that somebody else made, in order; `who` null for the user's. */
+          steps?: { text: string; who: null | string }[]
         ) => Promise<{ conflict?: boolean; mtimeMs: number; ok: boolean }>
       }
       gitRoot?: (path: string) => Promise<string | null>
@@ -542,11 +550,15 @@ export interface HermesNoteFile {
   name: string
   path: string
   size: number
+  /** Others than the user who wrote in it: '&model', '@person', '*source'. */
+  authors?: string[]
   /** Lowercased `#tags` found in the text (without the `#`). */
   tags: string[]
 }
 
 export interface HermesNoteText {
+  /** Others who wrote in each line ('&model', '@person', '*source'); empty when unknown. */
+  authors?: string[][]
   eol: 'crlf' | 'lf'
   mtimeMs: number
   size: number

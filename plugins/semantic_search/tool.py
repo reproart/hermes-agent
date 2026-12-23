@@ -29,7 +29,13 @@ SEMANTIC_SEARCH_SCHEMA = {
         "Excel, text) and names the page; use it whenever the answer may be in a document. "
         "Pass `note` instead of `query` to walk the notes graph: it returns the notes this one links to, the "
         "notes linking to it, and notes similar in meaning; call it again on any of them to go further. Notes "
-        "link to each other as [[file name]] or [[title]]; add such links when you write or update notes."
+        "link to each other as [[file name]] or [[title]]; add such links when you write or update notes.\n"
+        "The notes are shared: the user and you both read and write them (write_file, patch), and results say who wrote "
+        "what (written_by). You may leave a note, or add to one, on your own accord when it will help both of you; "
+        "nothing obliges you to. Look for a note to continue before starting a new one. Add your text next to the "
+        "user's and leave theirs as it is unless they ask you to edit it. Your text and edits are marked with your "
+        "name in the file automatically: do not sign them yourself. Earlier notes of yours are your opinion then, not "
+        "the user's and not a fact."
     ),
     "parameters": {
         "type": "object",

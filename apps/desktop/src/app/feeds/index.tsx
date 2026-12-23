@@ -13,6 +13,7 @@ import { useI18n } from '@/i18n'
 import { feedCardDraft } from '@/lib/card-drafts'
 import { type FeedItem, feedLabel, filterItems, groupFeeds, itemMarkdown, unreadIn } from '@/lib/feeds'
 import { formatLocale, localeDateFormat } from '@/lib/locale-format'
+import { quotedFrom } from '@/lib/note-authors'
 import { cn } from '@/lib/utils'
 import { saveAnswerToNotes } from '@/store/direction-notes'
 import {
@@ -633,7 +634,7 @@ function ItemPreview({ item, onClose, profile }: { item: FeedItem; onClose: () =
   }, [onClose])
 
   const save = () =>
-    void saveAnswerToNotes(profile, itemMarkdown(item), notesCopy.chooseTitle).then(
+    void saveAnswerToNotes(profile, itemMarkdown(item), notesCopy.chooseTitle, quotedFrom(item.feed_title)).then(
       saved =>
         saved &&
         notify({

@@ -1,0 +1,9 @@
+[
+  {"about": "an addition", "old": "Шторы: лён.\n", "authors": [], "new": "Шторы: лён.\n\nИ карниз.\n", "who": "&deepseek-flash", "expect": [["&deepseek-flash", "\nИ карниз.\n"]]},
+  {"about": "one word replaced", "old": "Купить синие шторы завтра\n", "authors": [], "new": "Купить зелёные шторы завтра\n", "who": "&m", "expect": [["&m", "зелёные"]]},
+  {"about": "the user edits the model's text", "old": "Мой текст.\n\nТекст модели здесь.\n", "authors": [["&m", "Текст модели здесь."]], "new": "Мой текст.\n\nТекст модели тут.\n", "who": null, "expect": [["&m", "Текст модели "]]},
+  {"about": "a paragraph moved", "old": "Первый абзац моего текста.\n\nВторой абзац моего текста.\n", "authors": [], "new": "Второй абзац моего текста.\n\nПервый абзац моего текста.\n", "who": "&m", "expect": "none"},
+  {"about": "emoji and accents count as one character", "old": "👩‍👩‍👧 семья й é\n", "authors": [], "new": "👩‍👩‍👧 семья й é\nда 🇷🇺\n", "who": "&m", "expect": [["&m", "да 🇷🇺\n"]]},
+  {"about": "Windows line ends", "old": "one\r\ntwo\r\n", "authors": [], "new": "one\r\ntwo\r\nthree\r\n", "who": "&m", "expect": [["&m", "three\r\n"]]},
+  {"about": "other people stay", "old": "Anna wrote this.\nMine.\n", "authors": [["@Anna", "Anna wrote this."]], "new": "Anna wrote this.\nMine.\nModel.\n", "who": "&qwen\\:7b", "expect": [["@Anna", "Anna wrote this."], ["&qwen\\:7b", "Model.\n"]]}
+]

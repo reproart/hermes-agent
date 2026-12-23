@@ -26,7 +26,7 @@ from .model import MODEL_ID, PotionModel
 
 logger = logging.getLogger(__name__)
 
-INDEX_VERSION = 1
+INDEX_VERSION = 2  # 2: chunks say who wrote them
 NOTE_SUFFIXES = frozenset({".md", ".markdown", ".mdx", ".txt", ".text"})
 MAX_DEPTH = 6
 MAX_FILES = 5000
@@ -93,7 +93,29 @@ def scan(folder: Path) -> ScanResult:
 
 
 def _read_text(path: Path) -> str:
-    return path.read_bytes().decode("utf-8", errors="replace").replace("\r\n", "\n")
+    """The text of a note, without the block at its end that says who wrote what."""
+    from plugins.note_authorship.markup import split
+
+    return split(path.read_bytes().decode("utf-8", errors="replace")).text.replace("\r\n", "\n")
+
+
+class _Writers:
+    """Who wrote the pieces of a note, for the results: a model must not take its own words for the user's."""
+
+    def __init__(self, path: Path):
+        from plugins.note_authorship import markup, signing
+
+        note = signing.load(path)
+        self.lines: list[tuple[str, list[str]]] = []
+        if note is not None and note.block and note.authors is not None:
+            per_line = markup.line_authors(note.text, note.authors)
+            names = [[markup.name_of(who) if who else "the user" for who in line] for line in per_line]
+            self.lines = [(" ".join(line.split()), who) for line, who in zip(note.text.splitlines(), names) if who]
+
+    def of(self, piece: str) -> list[str]:
+        wanted = [" ".join(line.split()) for line in piece.split("\n") if line.strip()]
+        found = [who for line, names in self.lines if any(line in w or w in line for w in wanted) for who in names]
+        return list(dict.fromkeys(found)) or ["the user"]
 
 
 @dataclass
@@ -173,13 +195,15 @@ class Index:
                 logger.debug("semantic-search: cannot read %s: %s", rel, exc)
                 continue
             pieces = chunk_document(text, os.path.basename(rel))
+            writers = _Writers(self.folder / rel)
             vectors = (
                 np.stack([model.encode(piece.embed_text) for piece in pieces]).astype(np.float32)
                 if pieces else np.zeros((0, model.dim), dtype=np.float32)
             )
             new_files[rel] = {"mtime_ns": mtime, "size": size, "start": len(kept_chunks), "count": len(pieces)}
             kept_chunks.extend(
-                {"file": rel, "section": p.section, "section_index": p.section_index, "text": p.text} for p in pieces
+                {"file": rel, "section": p.section, "section_index": p.section_index, "text": p.text, "by": writers.of(p.text)}
+                for p in pieces
             )
             kept_vectors.append(vectors)
 
@@ -199,19 +223,21 @@ class Index:
             self._bm25 = hybrid.Bm25([f"{c['file']} {c['section']} {c['text']}" for c in self.chunks])
         return self._bm25
 
-    def _expand(self, doc: int) -> str:
-        """The whole section of chunk *doc* when it fits the budget (overlap between pieces is not
+    def _expand(self, doc: int) -> tuple[str, list[str]]:
+        """Text and writers of the whole section of chunk *doc* when it fits the budget (overlap between pieces is not
         stored, so the pieces concatenate to the section)."""
         chunk = self.chunks[doc]
         info = self.files.get(chunk["file"])
         if not info:
-            return chunk["text"]
+            return chunk["text"], chunk["by"]
         siblings = [
-            c["text"] for c in self.chunks[info["start"]:info["start"] + info["count"]]
+            c for c in self.chunks[info["start"]:info["start"] + info["count"]]
             if c["section_index"] == chunk["section_index"]
         ]
-        whole = "\n\n".join(siblings)
-        return whole if len(whole) <= hybrid.SECTION_BUDGET else chunk["text"]
+        whole = "\n\n".join(c["text"] for c in siblings)
+        if len(whole) > hybrid.SECTION_BUDGET:
+            return chunk["text"], chunk["by"]
+        return whole, list(dict.fromkeys(name for c in siblings for name in c["by"]))
 
     def search(
         self,
@@ -235,12 +261,14 @@ class Index:
             if key in seen:  # several pieces of one section collapse into one result
                 continue
             seen.add(key)
+            text, writers = self._expand(hit.doc)
             results.append(
                 {
                     "file": os.path.basename(chunk["file"]),
                     "path": str(self.folder / chunk["file"]),
                     "section": chunk["section"],
-                    "text": self._expand(hit.doc),
+                    "text": text,
+                    "written_by": writers,
                     "score": round(hit.score, 4),
                     "relevance": None if hit.relevance is None else round(hit.relevance, 4),
                     "matched_by": hit.matched_by,

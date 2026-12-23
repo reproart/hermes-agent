@@ -72,10 +72,10 @@ contextBridge.exposeInMainWorld('hermesDesktop', {
     list: dirPath => ipcRenderer.invoke('hermes:notes:list', dirPath),
     open: (filePath, app) => ipcRenderer.invoke('hermes:notes:open', filePath, app),
     reveal: filePath => ipcRenderer.invoke('hermes:notes:reveal', filePath),
-    create: (dirPath, stem, text) => ipcRenderer.invoke('hermes:notes:create', dirPath, stem, text),
+    create: (dirPath, stem, text, author) => ipcRenderer.invoke('hermes:notes:create', dirPath, stem, text, author),
     read: filePath => ipcRenderer.invoke('hermes:notes:read', filePath),
-    write: (filePath, text, expectedMtimeMs, eol) =>
-      ipcRenderer.invoke('hermes:notes:write', filePath, text, expectedMtimeMs, eol)
+    write: (filePath, text, expectedMtimeMs, eol, steps) =>
+      ipcRenderer.invoke('hermes:notes:write', filePath, text, expectedMtimeMs, eol, steps)
   },
   gitRoot: startPath => ipcRenderer.invoke('hermes:fs:gitRoot', startPath),
   worktrees: cwds => ipcRenderer.invoke('hermes:fs:worktrees', cwds),

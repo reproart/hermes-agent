@@ -178,7 +178,13 @@ export interface SavedNote {
  * chosen yet the user is asked for one first; returns null if they decline. Never overwrites: a
  * taken name gets " 2", " 3"… (decided by the main process).
  */
-export async function saveAnswerToNotes(profile: string, text: string, chooseTitle: string): Promise<null | SavedNote> {
+export async function saveAnswerToNotes(
+  profile: string,
+  text: string,
+  chooseTitle: string,
+  /** Who wrote it when not the user, see lib/note-authors. */
+  author: null | string = null
+): Promise<null | SavedNote> {
   let dir = directionNotesDir(profile)
 
   if (!dir) {
@@ -193,7 +199,7 @@ export async function saveAnswerToNotes(profile: string, text: string, chooseTit
     return null
   }
 
-  const created = await window.hermesDesktop.notes.create(dir, noteFileStem(text), text)
+  const created = await window.hermesDesktop.notes.create(dir, noteFileStem(text), text, author)
 
   void loadNotes(profile)
 

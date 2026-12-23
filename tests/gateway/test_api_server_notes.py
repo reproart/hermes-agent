@@ -130,6 +130,21 @@ async def test_a_symlink_out_of_the_library_is_refused(library, tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_a_signed_note_is_read_and_continued_as_text(library):
+    from plugins.note_authorship import markup
+
+    plan = library[0] / "plan.md"
+    text = "mine\nhis\n"
+    plan.write_text(markup.join(text, [None] * 5 + ["&m"] * 4), encoding="utf-8")
+    async with _client() as cli:
+        assert (await cli.post("/v1/notes/append", json={"path": "plan.md", "text": "more"}, headers=AUTH)).status == 200
+        read = await (await cli.get("/v1/notes/read", params={"path": "plan.md"}, headers=AUTH)).json()
+    assert read["note"]["text"] == "mine\nhis\n\nmore\n"
+    note = markup.split(plan.read_text(encoding="utf-8"))
+    assert note.authors == [None] * 5 + ["&m"] * 4 + [None] * 6
+
+
+@pytest.mark.asyncio
 async def test_append_adds_text_without_touching_the_rest(library):
     first, _ = library
     async with _client() as cli:

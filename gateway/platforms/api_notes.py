@@ -247,7 +247,9 @@ def register_note_routes(app: "web.Application", adapter: Any) -> None:
         def call() -> Dict[str, Any]:
             if path.stat().st_size > MAX_NOTE_BYTES:
                 raise _ApiError(413, "too_large", "This note is too large to return.")
-            return _note_view(root, path, text=path.read_text(encoding="utf-8", errors="replace"))
+            from plugins.note_authorship.markup import split
+
+            return _note_view(root, path, text=split(path.read_text(encoding="utf-8", errors="replace")).text)
 
         return web.json_response({"note": await _run(call)})
 
@@ -301,11 +303,20 @@ def register_note_routes(app: "web.Application", adapter: Any) -> None:
         root, path = resolve_note(roots, str(body.get("path") or ""), body.get("root"))
 
         def call() -> Dict[str, Any]:
-            existing = path.read_text(encoding="utf-8", errors="replace")
+            from plugins.note_authorship import markup, signing
+
+            note = signing.load(path)
+            signed = note is not None and bool(note.block) and note.authors is not None
+            existing = note.text if signed else path.read_text(encoding="utf-8", errors="replace")
             addition = text.rstrip("\n") + "\n"
             separator = "" if not existing or existing.endswith("\n\n") else ("\n" if existing.endswith("\n") else "\n\n")
             if len((existing + separator + addition).encode("utf-8")) > MAX_NOTE_BYTES:
                 raise _ApiError(413, "too_large", "The note would exceed 2 MB.")
+            if signed:
+                # Before the block that says who wrote what; a program's text counts as the user's.
+                whole = existing + separator + addition
+                path.write_bytes(markup.join(whole, markup.rewrite(existing, note.authors, whole, None)).encode("utf-8"))
+                return _note_view(root, path)
             with open(path, "a", encoding="utf-8") as handle:
                 handle.write(separator + addition)
             return _note_view(root, path)

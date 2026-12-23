@@ -96,9 +96,13 @@ def test_kill_process_uses_cached_pgid_if_wrapper_already_exited(monkeypatch):
     assert killpg_calls == [(67890, signal.SIGTERM), (67890, 0)]
 
 
-def test_wait_for_process_kills_subprocess_on_keyboardinterrupt():
+def test_wait_for_process_kills_subprocess_on_keyboardinterrupt(monkeypatch):
     """When KeyboardInterrupt arrives mid-poll, the subprocess group must be
     killed before the exception is re-raised."""
+    # The poll loop asks this on every pass, so it tells us the loop is running.
+    polling = threading.Event()
+    monkeypatch.setattr("tools.environments.base.is_interrupted", lambda: polling.set() or False)
+
     env = LocalEnvironment(cwd="/tmp")
     try:
         result_holder = {}
@@ -156,6 +160,14 @@ def test_wait_for_process_kills_subprocess_on_keyboardinterrupt():
         )
         pgid = os.getpgid(target_pid)
         assert _pgid_still_alive(pgid), "sanity: subprocess should be alive"
+
+        # Wait for a pass of the poll loop that started after the subprocess
+        # appeared. Just before the loop the worker starts its drain thread, and
+        # until a new thread runs, CPython 3.11 files it under its creator's
+        # ident: the exception would kill the drain thread instead and leave the
+        # worker waiting for it to start.
+        polling.clear()
+        assert polling.wait(5.0), "test setup: the poll loop did not start"
 
         # Now inject a KeyboardInterrupt into the worker thread the same
         # way CPython's signal machinery would.  We use ctypes.PyThreadState_SetAsyncExc

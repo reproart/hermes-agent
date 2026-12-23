@@ -326,7 +326,7 @@ Common places:
 - `tests/hermes_cli/test_model_switch_custom_providers.py` (and adjacent `tests/hermes_cli/test_model_switch_*.py`)
 - `tests/hermes_cli/test_setup_model_provider.py`
 - `tests/run_agent/test_provider_parity.py`
-- `tests/run_agent/test_run_agent.py`
+- `tests/run_agent/test_run_agent_providers.py`
 - `tests/test_<provider>_adapter.py` for a native provider
 
 For docs-only examples, the exact file set may differ. The point is to cover:

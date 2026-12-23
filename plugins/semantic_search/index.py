@@ -51,13 +51,29 @@ class ScanResult:
     skipped_large: int = 0
 
 
+def _not_the_users(folder: Path) -> Optional[str]:
+    """The model's diary when it lies among these notes. It has a search of its own (plugins/diary): here the model
+    would take its opinions for the user's, and the user would run into what is not written for them."""
+    try:
+        from plugins.diary.store import folder as diary_folder
+
+        diary = diary_folder()
+        if diary is None:
+            return None
+        inside = diary.resolve().relative_to(folder.resolve())
+        return None if inside == Path(".") else str(folder / inside)
+    except (ImportError, OSError, ValueError):
+        return None
+
+
 def scan(folder: Path) -> ScanResult:
-    """Note files under *folder* (hidden and symlinked directories are skipped)."""
+    """Note files under *folder* (hidden and symlinked directories are skipped, and so is the model's diary)."""
     result = ScanResult()
     root = str(folder)
+    diary = _not_the_users(folder)
     for current, dirs, names in os.walk(root, followlinks=False):
         depth = 0 if current == root else os.path.relpath(current, root).count(os.sep) + 1
-        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and depth < MAX_DEPTH and not os.path.islink(os.path.join(current, d)))
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and depth < MAX_DEPTH and not os.path.islink(os.path.join(current, d)) and os.path.join(current, d) != diary)
         for name in sorted(names):
             if name.startswith(".") or os.path.splitext(name)[1].lower() not in NOTE_SUFFIXES:
                 continue

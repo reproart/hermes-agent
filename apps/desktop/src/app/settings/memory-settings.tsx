@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import { notifyError } from '@/store/notifications'
 import type { MemoryPendingWrite, MemoryState, MemoryTarget } from '@/types/hermes'
 
+import { DiarySection } from './diary-section'
 import { SettingsContent } from './primitives'
 
 type Target = 'memory' | 'user'
@@ -248,6 +249,7 @@ export function MemorySettings() {
 
         {section('user', copy.userTitle, copy.userHint, state.user, state.user_profile_enabled)}
         {section('memory', copy.memoryTitle, copy.memoryHint, state.memory, state.memory_enabled)}
+        <DiarySection />
       </div>
     </SettingsContent>
   )

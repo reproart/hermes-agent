@@ -1,0 +1,7 @@
+name: diary
+version: 1.0.0
+description: "A diary the model keeps for itself: what turned out differently from what it expected, and what it thinks now. Off until turned on in Settings -> Memory."
+author: Hermes Agent
+kind: backend
+provides_tools:
+  - diary

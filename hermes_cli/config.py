@@ -2035,6 +2035,13 @@ DEFAULT_CONFIG = {
         "documents": [],
     },
 
+    # The model's own diary (plugins/diary; the desktop app: Settings -> Memory).
+    # One for all profiles, read from the default profile's config.yaml.
+    "diary": {
+        "enabled": False,
+        "folder": "",
+    },
+
     # Mail app on macOS (plugins/apple_mail; turn the toolset on in `hermes tools`).
     # accounts: names as in Mail; an empty list means all of them.
     "apple_mail": {

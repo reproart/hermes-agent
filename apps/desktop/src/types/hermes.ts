@@ -158,6 +158,15 @@ export interface SemanticStatus {
   progress: null | { done: number; file: string; total: number }
 }
 
+export interface DiaryState {
+  /** How often the model looked into its diary in chats. */
+  consulted: number
+  enabled: boolean
+  entries: number
+  folder: null | string
+  missing: boolean
+}
+
 export interface DocumentsStatus {
   /** Files whose content is only in iCloud; they are not downloaded. */
   cloud: number

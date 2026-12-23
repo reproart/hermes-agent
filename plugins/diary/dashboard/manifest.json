@@ -1,0 +1,10 @@
+{
+  "name": "diary",
+  "label": "Diary",
+  "description": "Turns the model's diary on and off for the desktop app (API only, no dashboard tab)",
+  "icon": "BookOpen",
+  "version": "1.0.0",
+  "tab": { "path": "/diary", "position": "end", "hidden": true },
+  "entry": "dist/index.js",
+  "api": "plugin_api.py"
+}

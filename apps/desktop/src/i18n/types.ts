@@ -246,6 +246,16 @@ export interface Translations {
       memory: string
       notifications: string
     }
+    diary: {
+      name: string
+      title: string
+      intro: string
+      count: (count: number) => string
+      consulted: (count: number) => string
+      move: string
+      missing: string
+      failed: string
+    }
     memoryEditor: {
       add: string
       addPlaceholder: string

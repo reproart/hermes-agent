@@ -18,6 +18,7 @@ import type {
   CronJobUpdates,
   CronScripts,
   CustomProvider,
+  DiaryState,
   DocumentSearchResponse,
   DocumentsStatus,
   ElevenLabsVoicesResponse,
@@ -888,6 +889,12 @@ export const restoreBackupNotes = (archive: string) =>
     path: '/api/backup/restore-notes',
     timeoutMs: 600_000
   })
+
+// One diary for all profiles, kept by the app's own server.
+export const getDiary = () => window.hermesDesktop.api<DiaryState>({ path: '/api/plugins/diary' })
+
+export const setDiary = (body: { enabled: boolean; folder?: string; name: string }) =>
+  window.hermesDesktop.api<DiaryState>({ body, method: 'PUT', path: '/api/plugins/diary' })
 
 // Documents belong to the user, not to a direction: these too go to the app's own server.
 export const getDocumentsStatus = () =>

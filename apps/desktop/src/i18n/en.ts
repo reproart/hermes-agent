@@ -307,6 +307,20 @@ export const en: Translations = {
       memory: 'Memory',
       notifications: 'Notifications'
     },
+    diary: {
+      name: 'Hermes diary',
+      title: 'The model’s diary',
+      intro:
+        'The model keeps it for itself: what turned out differently from what it expected, and what it thinks now. It decides what to write and whether to write at all; you can only suggest. In the evening after a day with chats it gets a quiet moment for that, within the daily limit. The files are open, but the model is told that you do not plan to read them: knowing of a reader, it would write differently. One diary for all directions, in new chats.',
+      count: count => `${count} ${count === 1 ? 'entry' : 'entries'}.`,
+      consulted: count =>
+        count === 0
+          ? 'It has not looked into it in chats yet.'
+          : `It looked into it in chats ${count === 1 ? 'once' : `${count} times`}.`,
+      move: 'Another folder…',
+      missing: 'The folder is not there, so the diary is unavailable. If it is on another disk, connect it.',
+      failed: 'Could not change the diary'
+    },
     memoryEditor: {
       add: 'Add',
       addPlaceholder: 'A short, durable fact…',

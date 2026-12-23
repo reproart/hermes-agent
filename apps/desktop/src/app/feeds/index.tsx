@@ -648,15 +648,7 @@ function ItemPreview({ item, onClose, profile }: { item: FeedItem; onClose: () =
 
   return (
     <aside className="flex min-h-0 min-w-0 flex-col border-l border-(--ui-stroke-tertiary)">
-      <header className="flex shrink-0 items-start gap-2 px-4 py-2">
-        <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold">{item.title}</h2>
-          <p className="truncate text-[0.6875rem] text-(--ui-text-tertiary)">
-            {[item.feed_title, item.author, new Date(item.published * 1000).toLocaleDateString(formatLocale())]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-        </div>
+      <header className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-2">
         {item.url && (
           <Button onClick={() => void window.hermesDesktop.openExternal(item.url)} size="xs" variant="secondary">
             {copy.openLink}
@@ -678,6 +670,7 @@ function ItemPreview({ item, onClose, profile }: { item: FeedItem; onClose: () =
         <CopyButton appearance="icon" buttonSize="icon-xs" label={copy.copyText} text={itemMarkdown(item)} />
         <Button
           aria-label={copy.closePreview}
+          className="ml-auto"
           onClick={onClose}
           size="icon-xs"
           title={copy.closePreview}
@@ -687,6 +680,12 @@ function ItemPreview({ item, onClose, profile }: { item: FeedItem; onClose: () =
         </Button>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+        <h2 className="pt-1 text-base font-semibold">{item.title}</h2>
+        <p className="pt-0.5 pb-3 text-[0.6875rem] text-(--ui-text-tertiary)">
+          {[item.feed_title, item.author, new Date(item.published * 1000).toLocaleDateString(formatLocale())]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
         {body ? (
           <CompactMarkdown className="text-sm text-foreground" text={body} />
         ) : (

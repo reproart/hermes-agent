@@ -80,6 +80,23 @@ describe('loading the folder', () => {
     expect(m.$notes.get()).toMatchObject({ error: 'ipc down', status: 'error' })
   })
 
+  it('never shows another folder’s files while loading, but keeps the list during a refresh', async () => {
+    const m = await load()
+    const slow = () => new Promise(() => undefined)
+
+    m.setDirectionNotesDir('acme', '/notes')
+    m.setDirectionNotesDir('home', '/cloud')
+    list.mockResolvedValueOnce({ notes: [{ mtimeMs: 1, name: 'a.md', path: '/notes/a.md', size: 3 }], truncated: false })
+    await m.loadNotes('acme')
+
+    list.mockImplementation(slow)
+    void m.loadNotes('acme')
+    expect(m.$notes.get()).toMatchObject({ notes: [{ name: 'a.md' }], status: 'ready' })
+
+    void m.loadNotes('home')
+    expect(m.$notes.get()).toMatchObject({ dir: '/cloud', notes: [], status: 'loading' })
+  })
+
   it('choosing stores the picked folder; cancelling changes nothing', async () => {
     const m = await load()
 

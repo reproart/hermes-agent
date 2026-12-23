@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react'
 import { useEffect, useMemo, useState } from 'react'
 
 import { CompactMarkdown } from '@/components/chat/compact-markdown'
+import { PageLoader } from '@/components/page-loader'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { CopyButton } from '@/components/ui/copy-button'
@@ -254,6 +255,10 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
             ) : (
               <SemanticSetup />
             ))}
+
+          {dir && !showSemantic && (state.status === 'loading' || state.status === 'idle') && (
+            <PageLoader className="h-auto min-h-48" label={copy.previewLoading} />
+          )}
 
           {dir && !showSemantic && state.status === 'error' && (
             <p className="pt-4 text-sm text-destructive">

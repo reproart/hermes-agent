@@ -123,12 +123,12 @@ export async function loadNotes(profile: string) {
 
   const previous = $notes.get()
 
-  $notes.set({
-    ...previous,
-    dir,
-    error: null,
-    status: previous.dir === dir && previous.status === 'ready' ? 'ready' : 'loading'
-  })
+  // A refresh keeps the list on screen; another folder starts empty, not with the previous one's files.
+  $notes.set(
+    previous.dir === dir && previous.status === 'ready'
+      ? previous
+      : { dir, error: null, notes: [], status: 'loading', truncated: false }
+  )
 
   try {
     const result = await window.hermesDesktop.notes.list(dir)

@@ -1035,6 +1035,7 @@ export const ja = defineLocale({
         delivered: '送信済み',
         saved: '完了',
         silent: '送信する内容なし',
+        paused: '一時停止：1日の上限',
         failed: '失敗'
       },
       tryRule: '試す',

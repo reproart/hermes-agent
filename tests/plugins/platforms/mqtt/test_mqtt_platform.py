@@ -68,6 +68,18 @@ def test_failure_is_told_once_per_streak(sent):
     assert len(sent) == 1
 
 
+def test_past_the_daily_limit_an_agent_rule_waits_and_says_so_once(sent, monkeypatch):
+    from cron import budget
+
+    monkeypatch.setattr(budget, "daily_limit", lambda: 1.0)
+    monkeypatch.setattr(budget, "usage_by_source", lambda *_: [{"cost": 2.0, "kind": "automation", "unpriced_runs": 0}])
+    rule = parse_rule({"topic": "t", "prompt": "do", "label": "Leak", "deliver": "telegram"})
+    state, detail = runner.run_rule(rule, Message("t", "1"))
+    assert state == "paused" and "$2.00" in detail
+    runner.run_rule(rule, Message("t", "2"))
+    assert sent == [("telegram", detail)]
+
+
 def test_agent_rule_has_safe_tools_unless_the_user_widened_it():
     base = {"topic": "t", "prompt": "do"}
     job = runner.build_job(parse_rule(base), Message("t", "x"))

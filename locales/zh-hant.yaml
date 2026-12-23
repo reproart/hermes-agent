@@ -376,3 +376,6 @@ Future messages in this room will use that transcript until `/reset` or another 
     session_db_unavailable_prefix: "工作階段資料庫無法使用"
     session_not_found:           "資料庫中找不到此工作階段。"
     warn_passthrough:            "⚠️ {error}"
+
+cron:
+  budget_reached: "⏸「{name}」未執行：背景執行今天已花費 ${spent}，每日上限為 ${limit}。明天或提高上限後將繼續。"

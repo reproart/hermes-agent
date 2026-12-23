@@ -3677,6 +3677,22 @@ class TestNewEndpoints:
         )
         assert resp.status_code == 400
 
+    def test_background_budget_is_saved_and_reported(self):
+        from hermes_constants import get_hermes_home
+
+        assert self.client.get("/api/analytics/usage").json()["background"]["limit_usd"] is None
+
+        path = get_hermes_home() / "config.yaml"
+        path.write_text("# mine\ncron:\n  wrap_response: false\n", encoding="utf-8")
+        assert self.client.put("/api/cron/budget", json={"limit_usd": 1.5}).json()["limit_usd"] == 1.5
+        assert path.read_text(encoding="utf-8") == "# mine\ncron:\n  wrap_response: false\n  daily_budget_usd: 1.5\n"
+        usage = self.client.get("/api/analytics/usage").json()
+        assert (usage["background"]["limit_usd"], usage["background"]["reached"]) == (1.5, False)
+        assert usage["by_source"] == []
+
+        assert self.client.put("/api/cron/budget", json={"limit_usd": -1}).status_code == 400
+        assert self.client.put("/api/cron/budget", json={"limit_usd": None}).json()["limit_usd"] is None
+
     def test_analytics_usage(self):
         resp = self.client.get("/api/analytics/usage?days=7")
         assert resp.status_code == 200

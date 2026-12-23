@@ -147,6 +147,8 @@ export const ru: Translations = {
       cronDoneTitle: job => `${job}: готово`,
       cronFailedTitle: job => `${job}: ошибка`,
       cronOpen: 'Открыть',
+      budgetTitle: 'Дневной лимит фоновых запусков исчерпан',
+      budgetBody: 'Автоматизации на паузе до завтра. Поднять лимит можно в Центре управления → «Расход».',
       backgroundFailedTitle: 'Фоновая задача завершилась ошибкой'
     }
   },
@@ -1242,6 +1244,25 @@ export const ru: Translations = {
     input: 'вход',
     output: 'выход',
     noDailyActivity: 'По дням данных нет.',
+    topSources: 'На что потрачено',
+    noSourceUsage: 'Пока ничего не потрачено.',
+    sourceCards: 'Карточки агента',
+    sourceChats: place => `Чаты: ${place}`,
+    runs: count => plural(count, 'запуск', 'запуска', 'запусков'),
+    chats: count => plural(count, 'чат', 'чата', 'чатов'),
+    priceUnknown: 'цена неизвестна',
+    budget: {
+      title: 'Автоматизации и правила за сегодня',
+      spent: spent => `Потрачено ${spent}, лимит не задан.`,
+      spentOf: (spent, limit) => `Потрачено ${spent} из ${limit}.`,
+      reached: spent => `Потрачено ${spent}: лимит исчерпан. Автоматизации на паузе до завтра.`,
+      hint: 'Сверх лимита запуски, которые Hermes начинает сам, ждут до завтра. Чаты, карточки и «Запустить сейчас» работают как обычно. Суммы — оценка.',
+      limit: 'Дневной лимит в долларах',
+      noLimit: 'Без лимита',
+      saveFailed: 'Не удалось сохранить лимит',
+      unpriced: count =>
+        `Сегодня ${plural(count, 'запуск', 'запуска', 'запусков')} на модели, цену которой Hermes не знает. Лимит их не учитывает.`
+    },
     topModels: 'Чаще всего: модели',
     noModelUsage: 'Модели ещё не использовались.',
     topSkills: 'Чаще всего: навыки',
@@ -1251,6 +1272,7 @@ export const ru: Translations = {
 
   messaging: {
     search: 'Поиск мессенджера…',
+    addPlatform: count => `Добавить (${count})`,
     loading: 'Загрузка мессенджеров…',
     loadFailed: 'Не удалось загрузить мессенджеры',
     states: {
@@ -1365,6 +1387,7 @@ export const ru: Translations = {
         delivered: 'отправлено',
         saved: 'готово',
         silent: 'отправлять нечего',
+        paused: 'на паузе: дневной лимит',
         failed: 'ошибка'
       },
       tryRule: 'Проверить',
@@ -1670,6 +1693,7 @@ export const ru: Translations = {
     pause: 'Приостановить задачу',
     resumeTitle: 'Возобновить',
     pauseTitle: 'Приостановить',
+    heldBack: time => `Не запущена (${time}): исчерпан дневной лимит фоновых запусков. Поднять его можно в Центре управления → «Расход».`,
     triggerNow: 'Запустить сейчас',
     edit: 'Изменить задачу',
     deleteTitle: 'Удалить задачу?',

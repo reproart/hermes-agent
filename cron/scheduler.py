@@ -203,7 +203,8 @@ _LEGACY_HOME_TARGET_ENV_VARS = {
     "QQBOT_HOME_CHANNEL": "QQ_HOME_CHANNEL",
 }
 
-from cron.jobs import get_due_jobs, mark_job_run, save_job_output, advance_next_run
+from cron import budget
+from cron.jobs import get_due_jobs, mark_job_run, mark_job_skipped, save_job_output, advance_next_run
 
 # Sentinel: when a cron agent has nothing new to report, it can start its
 # response with this marker to suppress delivery.  Output is still saved
@@ -1403,6 +1404,8 @@ def run_job(job: dict) -> tuple[bool, str, str, Optional[str]]:
     
     Returns:
         Tuple of (success, full_output_doc, final_response, error_message)
+
+    Raises ``budget.BudgetReached`` instead of starting an agent past the user's daily limit.
     """
     job_id = job["id"]
     job_name = str(job.get("name") or job.get("prompt") or job_id or "cron job")
@@ -1509,6 +1512,9 @@ def run_job(job: dict) -> tuple[bool, str, str, Optional[str]]:
             f"{output}\n"
         )
         return True, doc, output, None
+
+    # Before the job's script: a digest script marks items as reported when it runs.
+    budget.check(job)
 
     # ---------------------------------------------------------------
     # Default (LLM) path — import and construct the agent machinery now
@@ -2038,7 +2044,9 @@ def run_job(job: dict) -> tuple[bool, str, str, Optional[str]]:
             # suffix keeps it unique against the sessions.title index across runs.
             try:
                 _title_base = " ".join(job_name.split())[:60].strip() or f"cron {job_id}"
-                _cron_title = f"{_title_base} · {_hermes_now().strftime('%b %d %H:%M')}"
+                # Events can start several runs a minute, and titles are unique.
+                _time_format = "%b %d %H:%M:%S" if job.get("event") else "%b %d %H:%M"
+                _cron_title = f"{_title_base} · {_hermes_now().strftime(_time_format)}"
                 _session_db.set_session_title(_cron_session_id, _cron_title)
             except (Exception, KeyboardInterrupt) as e:
                 logger.debug("Job '%s': failed to set cron session title: %s", job_id, e)
@@ -2127,6 +2135,14 @@ def run_one_job(job: dict, *, adapters=None, loop=None, verbose: bool = False) -
             error = "Agent completed but produced empty response (model error, timeout, or misconfiguration)"
 
         mark_job_run(job["id"], success, error, delivery_error=delivery_error, **({"silent": True} if silent else {}))
+        return True
+
+    except budget.BudgetReached as reached:
+        logger.info("Job '%s' not run: %s", job["id"], reached)
+        mark_job_skipped(job["id"], reached.resumes_at)
+        _notify_provider_jobs_changed()
+        if budget.first_notice_today():
+            deliver_run(job, True, reached.text(job.get("name") or job["id"]), None, adapters=adapters, loop=loop)
         return True
 
     except Exception as e:

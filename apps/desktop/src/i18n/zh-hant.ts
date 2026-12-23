@@ -1004,6 +1004,7 @@ export const zhHant = defineLocale({
         delivered: '已傳送',
         saved: '已完成',
         silent: '沒有要傳送的內容',
+        paused: '已暫停：每日上限',
         failed: '失敗'
       },
       tryRule: '試執行',

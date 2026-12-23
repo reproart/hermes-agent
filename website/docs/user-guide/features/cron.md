@@ -429,6 +429,19 @@ Cron jobs inherit your configured fallback providers and credential pool rotatio
 
 This means cron jobs that run at high frequency or during peak hours are more resilient — a single rate-limited key won't fail the entire run.
 
+## Daily spending limit
+
+`cron.daily_budget_usd` caps what runs that Hermes starts by itself (scheduled jobs and event rules with an agent) may spend per day. It is off by default.
+
+```yaml
+cron:
+  daily_budget_usd: 1.0
+```
+
+Once today's runs have cost that much, further ones wait until local midnight or until you raise the limit: a recurring job skips this occurrence, a one-shot is retried later. You get one message a day about it. A run in progress is finished, so the total can end slightly above the limit. Chats, no-agent script jobs and jobs you trigger by hand are not held back.
+
+Costs are estimates. Runs on a model without a known price are not counted; the desktop app (Command Center → Usage) shows how many there were, along with the cost of each job. The limit applies per profile.
+
 ## Schedule formats
 
 The agent's final response is automatically delivered — you do **not** need to include `send_message` in the cron prompt for that same destination. If a cron run calls `send_message` to the exact target the scheduler will already deliver to, Hermes skips that duplicate send and tells the model to put the user-facing content in the final response instead. Use `send_message` only for additional or different targets.

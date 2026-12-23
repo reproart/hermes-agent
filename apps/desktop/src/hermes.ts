@@ -8,6 +8,7 @@ import type {
   AudioTranscriptionResponse,
   AuxiliaryModelsResponse,
   BackendUpdateCheckResponse,
+  BackgroundBudget,
   ConfigSchemaResponse,
   CronBlueprint,
   CronBlueprintPayload,
@@ -861,6 +862,16 @@ export function getUsageAnalytics(days = 30): Promise<AnalyticsResponse> {
   return window.hermesDesktop.api<AnalyticsResponse>({
     ...profileScoped(),
     path: `/api/analytics/usage?days=${Math.max(1, Math.floor(days))}`
+  })
+}
+
+/** The daily limit for runs Hermes starts by itself; null removes it. */
+export function setBackgroundBudget(limitUsd: null | number): Promise<BackgroundBudget> {
+  return window.hermesDesktop.api<BackgroundBudget>({
+    ...profileScoped(),
+    body: { limit_usd: limitUsd },
+    method: 'PUT',
+    path: '/api/cron/budget'
   })
 }
 

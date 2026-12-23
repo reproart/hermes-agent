@@ -145,6 +145,8 @@ export const en: Translations = {
       cronDoneTitle: job => `${job}: done`,
       cronFailedTitle: job => `${job}: failed`,
       cronOpen: 'Open',
+      budgetTitle: 'The daily limit for background runs is reached',
+      budgetBody: 'Automations are on hold until tomorrow. You can raise the limit in Command Center → Usage.',
       backgroundFailedTitle: 'Background task failed'
     }
   },
@@ -957,6 +959,25 @@ export const en: Translations = {
     input: 'input',
     output: 'output',
     noDailyActivity: 'No daily activity.',
+    topSources: 'What it was spent on',
+    noSourceUsage: 'Nothing spent yet.',
+    sourceCards: 'Cards given to the agent',
+    sourceChats: place => `Chats: ${place}`,
+    runs: count => `${count} ${count === 1 ? 'run' : 'runs'}`,
+    chats: count => `${count} ${count === 1 ? 'chat' : 'chats'}`,
+    priceUnknown: 'price unknown',
+    budget: {
+      title: 'Automations and event rules today',
+      spent: spent => `Spent ${spent}, no limit set.`,
+      spentOf: (spent, limit) => `Spent ${spent} of ${limit}.`,
+      reached: spent => `Spent ${spent}: the limit is reached. Automations are on hold until tomorrow.`,
+      hint: 'Past the limit, runs that Hermes starts by itself wait until tomorrow. Chats, cards and “Trigger now” keep working. Amounts are estimates.',
+      limit: 'Daily limit in dollars',
+      noLimit: 'No limit',
+      saveFailed: 'Could not save the limit',
+      unpriced: count =>
+        `${count} ${count === 1 ? 'run' : 'runs'} today used a model whose price Hermes does not know. The limit does not count them.`
+    },
     topModels: 'Top models',
     noModelUsage: 'No model usage yet.',
     topSkills: 'Top skills',
@@ -966,6 +987,7 @@ export const en: Translations = {
 
   messaging: {
     search: 'Search messaging...',
+    addPlatform: count => `Add another (${count})`,
     loading: 'Loading messaging platforms...',
     loadFailed: 'Messaging platforms failed to load',
     states: {
@@ -1079,6 +1101,7 @@ export const en: Translations = {
         delivered: 'sent',
         saved: 'done',
         silent: 'nothing to send',
+        paused: 'on hold: daily limit',
         failed: 'failed'
       },
       tryRule: 'Try it',
@@ -1341,6 +1364,7 @@ export const en: Translations = {
     pause: 'Pause cron',
     resumeTitle: 'Resume',
     pauseTitle: 'Pause',
+    heldBack: time => `Not run (${time}): the daily limit for background runs is reached. You can raise it in Command Center → Usage.`,
     triggerNow: 'Trigger now',
     edit: 'Edit cron',
     deleteTitle: 'Delete cron job?',

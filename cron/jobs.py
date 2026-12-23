@@ -59,6 +59,7 @@ _jobs_file_lock = threading.RLock()
 _jobs_lock_state = threading.local()
 OUTPUT_DIR = CRON_DIR / "output"
 ONESHOT_GRACE_SECONDS = 120
+SKIPPED_RETRY_MINUTES = 15
 
 
 def _jobs_lock_file() -> Path:
@@ -928,6 +929,8 @@ def trigger_job(job_id: str) -> Optional[Dict[str, Any]]:
             "paused_at": None,
             "paused_reason": None,
             "next_run_at": _hermes_now().isoformat(),
+            # Someone is waiting for this one: the daily limit for background runs does not hold it back.
+            "on_request": True,
         },
     )
 
@@ -977,6 +980,7 @@ def mark_job_run(job_id: str, success: bool, error: Optional[str] = None,
                 # Track delivery failures separately — cleared on successful delivery
                 job["last_delivery_error"] = delivery_error
                 job["last_silent"] = silent
+                job.pop("on_request", None)
                 # Clear any external-fire claim so a re-armed recurring job can
                 # be claimed again on its next fire (Phase 4C CAS).
                 job["fire_claim"] = None
@@ -1030,6 +1034,28 @@ def mark_job_run(job_id: str, success: bool, error: Optional[str] = None,
                 return
 
         logger.warning("mark_job_run: job_id %s not found, skipping save", job_id)
+
+
+def mark_job_skipped(job_id: str, resumes_at: datetime) -> None:
+    """Record that a due job was held back by the daily limit for background runs.
+
+    It does not count as a run: ``last_run_at`` and the repeat counter stay. A recurring job waits for its next
+    time; a one-shot is retried until it can run, at the latest when the limit starts anew.
+    """
+    with _jobs_lock():
+        jobs = load_jobs()
+        for job in jobs:
+            if job["id"] != job_id:
+                continue
+            now = _hermes_now()
+            job["last_status"] = "skipped"
+            job["last_error"] = None
+            job["last_skipped_at"] = now.isoformat()
+            job["fire_claim"] = None
+            if job.get("schedule", {}).get("kind") == "once":
+                job["next_run_at"] = min(now + timedelta(minutes=SKIPPED_RETRY_MINUTES), resumes_at).isoformat()
+            save_jobs(jobs)
+            return
 
 
 def advance_next_run(job_id: str) -> bool:

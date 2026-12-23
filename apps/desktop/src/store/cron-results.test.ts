@@ -29,6 +29,20 @@ it('tells about new results that nobody else delivers, and about failures', () =
   expect(finishedJobs([job({ deliver: 'telegram' })], before)).toEqual([])
 })
 
+it('tells once a day that the daily limit holds jobs back', () => {
+  window.hermesDesktop = { api: vi.fn() } as never
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+  const skipped = (at: string) => job({ last_run_at: '2026-01-01', last_skipped_at: at, last_status: 'skipped' })
+
+  $cronJobs.set(before)
+  const stop = watchCronResults(vi.fn())
+  $cronJobs.set([skipped('2026-01-02T08:00')])
+  $cronJobs.set([skipped('2026-01-02T09:00')])
+  stop()
+
+  expect($notifications.get()).toHaveLength(1)
+})
+
 it('previews an answer as plain text', () => {
   expect(plainPreview('## Today\n\n- **Pay** the [bill](https://a.b)\n1. Call')).toBe('Today Pay the bill Call')
 })
@@ -39,7 +53,12 @@ it('shows the result with a way to open it', async () => {
   const api = vi.fn(async ({ path }: { path: string }) =>
     path.includes('/runs')
       ? { runs: [{ id: 'cron_j_1' }] }
-      : { messages: [{ content: 'prompt', role: 'user' }, { content: '**Two** cards today', role: 'assistant' }] }
+      : {
+          messages: [
+            { content: 'prompt', role: 'user' },
+            { content: '**Two** cards today', role: 'assistant' }
+          ]
+        }
   )
 
   window.hermesDesktop = { api } as never

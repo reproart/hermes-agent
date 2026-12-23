@@ -44,14 +44,20 @@ def _short(error: str) -> str:
 
 
 def run_rule(rule: Rule, message: Message, *, adapters=None, loop=None, tell_failure: bool = True) -> Tuple[str, str]:
-    """Returns ``(state, detail)`` for the status board: delivered, saved, silent or failed."""
-    from cron import scheduler
+    """Returns ``(state, detail)`` for the status board: delivered, saved, silent, paused or failed."""
+    from cron import budget, scheduler
 
     job = build_job(rule, message)
     if rule.action == MESSAGE:
         success, response, error = True, render_text(rule.text, message), None
     else:
-        success, _doc, response, error = scheduler.run_job(job)
+        try:
+            success, _doc, response, error = scheduler.run_job(job)
+        except budget.BudgetReached as reached:
+            text = reached.text(rule.label)
+            if budget.first_notice_today():
+                scheduler.deliver_run(job, True, text, None, adapters=adapters, loop=loop)
+            return "paused", text
         if success and not response.strip():
             success, error = False, "The model returned an empty answer."
 

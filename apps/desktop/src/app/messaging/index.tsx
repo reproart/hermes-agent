@@ -33,6 +33,9 @@ interface MessagingViewProps extends React.ComponentProps<'section'> {
   setStatusbarItemGroup?: SetStatusbarItemGroup
 }
 
+/** Set up or switched on, so it belongs to the short list. */
+const inUse = (platform: MessagingPlatformInfo) => platform.enabled || platform.configured
+
 type EditMap = Record<string, Record<string, string>>
 
 const PILL_TONE: Record<StatusTone, string> = {
@@ -107,8 +110,11 @@ export function MessagingView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
   const [query, setQuery] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [saving, setSaving] = useState<string | null>(null)
+  // Until the user decides, the list opens by itself when it holds the selected platform.
+  const [showOthers, setShowOthers] = useState<boolean | null>(null)
   const platformIds = useMemo(() => platforms?.map(p => p.id) ?? [], [platforms])
-  const [selectedId, setSelectedId] = useRouteEnumParam('platform', platformIds, platformIds[0] ?? '')
+  const firstId = platforms?.find(inUse)?.id ?? platformIds[0] ?? ''
+  const [selectedId, setSelectedId] = useRouteEnumParam('platform', platformIds, firstId)
 
   const refreshPlatforms = useCallback(async (silent = false) => {
     if (!silent) {
@@ -181,6 +187,22 @@ export function MessagingView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
         .some(value => String(value).toLowerCase().includes(q))
     )
   }, [platforms, query])
+
+  const others = visiblePlatforms.filter(platform => !inUse(platform))
+  const nothingInUse = Boolean(platforms && !platforms.some(inUse))
+  // Searching, a first set-up and a link to a platform all need the rows themselves, not a closed list.
+  const othersForced = Boolean(query.trim()) || nothingInUse
+  const othersOpen = othersForced || (showOthers ?? others.some(platform => platform.id === selected?.id))
+
+  const platformRow = (platform: MessagingPlatformInfo) => (
+    <li key={platform.id}>
+      <PlatformRow
+        active={selected?.id === platform.id}
+        onSelect={() => setSelectedId(platform.id)}
+        platform={platform}
+      />
+    </li>
+  )
 
   async function handleToggle(platform: MessagingPlatformInfo, enabled: boolean) {
     setSaving(`enabled:${platform.id}`)
@@ -272,17 +294,19 @@ export function MessagingView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
       ) : (
         <div className="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[14rem_minmax(0,1fr)]">
           <aside className="min-h-0 overflow-y-auto p-2">
-            <ul className="space-y-1">
-              {visiblePlatforms.map(platform => (
-                <li key={platform.id}>
-                  <PlatformRow
-                    active={selected?.id === platform.id}
-                    onSelect={() => setSelectedId(platform.id)}
-                    platform={platform}
-                  />
-                </li>
-              ))}
-            </ul>
+            <ul className="space-y-1">{visiblePlatforms.filter(inUse).map(platformRow)}</ul>
+            {!othersForced && others.length > 0 && (
+              <button
+                aria-expanded={othersOpen}
+                className="mt-2 flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-[length:var(--conversation-caption-font-size)] text-(--ui-text-tertiary) hover:bg-(--ui-row-hover-background) hover:text-foreground"
+                onClick={() => setShowOthers(!othersOpen)}
+                type="button"
+              >
+                <DisclosureCaret open={othersOpen} size="0.875rem" />
+                {m.addPlatform(others.length)}
+              </button>
+            )}
+            {othersOpen && <ul className="space-y-1">{others.map(platformRow)}</ul>}
           </aside>
 
           <main className="min-h-0 overflow-hidden">

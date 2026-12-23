@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any, Dict, Literal, Optional
@@ -378,37 +378,28 @@ _OFFICIAL_DOCS_PRICING: Dict[tuple[str, str], PricingEntry] = {
         source_url="https://platform.claude.com/docs/en/about-claude/pricing",
         pricing_version="anthropic-pricing-2026-05",
     ),
-    # DeepSeek
-    (
-        "deepseek",
-        "deepseek-chat",
-    ): PricingEntry(
-        input_cost_per_million=Decimal("0.14"),
-        output_cost_per_million=Decimal("0.28"),
-        source="official_docs_snapshot",
-        source_url="https://api-docs.deepseek.com/quick_start/pricing",
-        pricing_version="deepseek-pricing-2026-03-16",
-    ),
-    (
-        "deepseek",
-        "deepseek-reasoner",
-    ): PricingEntry(
-        input_cost_per_million=Decimal("0.55"),
-        output_cost_per_million=Decimal("2.19"),
-        source="official_docs_snapshot",
-        source_url="https://api-docs.deepseek.com/quick_start/pricing",
-        pricing_version="deepseek-pricing-2026-03-16",
-    ),
+    # DeepSeek, peak prices; see _deepseek_price_now. The other names are older ones billed as Flash.
+    **{
+        ("deepseek", name): PricingEntry(
+            input_cost_per_million=Decimal("0.30"),
+            output_cost_per_million=Decimal("1.20"),
+            cache_read_cost_per_million=Decimal("0.006"),
+            source="official_docs_snapshot",
+            source_url="https://api-docs.deepseek.com/quick_start/pricing",
+            pricing_version="deepseek-pricing-2026-12-23",
+        )
+        for name in ("deepseek-flash", "deepseek-v4-flash", "deepseek-chat", "deepseek-reasoner")
+    },
     (
         "deepseek",
         "deepseek-v4-pro",
     ): PricingEntry(
-        input_cost_per_million=Decimal("1.74"),
-        output_cost_per_million=Decimal("3.48"),
-        cache_read_cost_per_million=Decimal("0.0145"),
+        input_cost_per_million=Decimal("1.32"),
+        output_cost_per_million=Decimal("3.96"),
+        cache_read_cost_per_million=Decimal("0.044"),
         source="official_docs_snapshot",
         source_url="https://api-docs.deepseek.com/quick_start/pricing",
-        pricing_version="deepseek-pricing-2026-05-12",
+        pricing_version="deepseek-pricing-2026-12-23",
     ),
     # Google Gemini
     (
@@ -577,6 +568,8 @@ def resolve_billing_route(
         return BillingRoute(provider="anthropic", model=model.split("/")[-1], base_url=base_url or "", billing_mode="official_docs_snapshot")
     if provider_name == "openai":
         return BillingRoute(provider="openai", model=model.split("/")[-1], base_url=base_url or "", billing_mode="official_docs_snapshot")
+    if provider_name == "deepseek" or base_url_host_matches(base_url or "", "api.deepseek.com"):
+        return BillingRoute(provider="deepseek", model=model.split("/")[-1], base_url=base_url or "", billing_mode="official_docs_snapshot")
     if provider_name in {"minimax", "minimax-cn"}:
         return BillingRoute(provider=provider_name, model=model.split("/")[-1], base_url=base_url or "", billing_mode="official_docs_snapshot")
     if provider_name in {"custom", "local"} or (base and "localhost" in base):
@@ -601,12 +594,28 @@ def _normalize_anthropic_model_name(model: str) -> str:
     return name
 
 
+def _deepseek_price_now(peak: PricingEntry) -> PricingEntry:
+    """DeepSeek charges half outside 01:00-04:00 and 06:00-10:00 UTC on weekdays.
+
+    Chinese public holidays are off-peak too; they are not known here, so those days are estimated a little high.
+    """
+    now = _UTC_NOW()
+    if now.weekday() < 5 and (1 <= now.hour < 4 or 6 <= now.hour < 10):
+        return peak
+    return replace(
+        peak,
+        input_cost_per_million=peak.input_cost_per_million / 2,
+        output_cost_per_million=peak.output_cost_per_million / 2,
+        cache_read_cost_per_million=peak.cache_read_cost_per_million / 2,
+    )
+
+
 def _lookup_official_docs_pricing(route: BillingRoute) -> Optional[PricingEntry]:
     model = route.model.lower()
     # Direct lookup first
     entry = _OFFICIAL_DOCS_PRICING.get((route.provider, model))
     if entry:
-        return entry
+        return _deepseek_price_now(entry) if route.provider == "deepseek" else entry
     # Try normalized name for Anthropic (handles dot-notation like opus-4.7)
     if route.provider == "anthropic":
         normalized = _normalize_anthropic_model_name(model)

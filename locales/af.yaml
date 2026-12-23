@@ -376,3 +376,6 @@ Future messages in this room will use that transcript until `/reset` or another 
     session_db_unavailable_prefix: "Sessie-databasis is nie beskikbaar"
     session_not_found:           "Sessie nie in databasis gevind nie."
     warn_passthrough:            "⚠️ {error}"
+
+cron:
+  budget_reached: "⏸ “{name}” is nie uitgevoer nie: agtergrondlopies het vandag reeds ${spent} gebruik, en die daaglikse limiet is ${limit}. Hulle gaan môre voort, of sodra jy die limiet verhoog."

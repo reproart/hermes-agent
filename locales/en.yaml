@@ -388,3 +388,6 @@ gateway:
     session_db_unavailable_prefix: "Session database not available"
     session_not_found:           "Session not found in database."
     warn_passthrough:            "⚠️ {error}"
+
+cron:
+  budget_reached: "⏸ “{name}” was not run: background runs have already used ${spent} today, and the daily limit is ${limit}. They go on tomorrow, or as soon as you raise the limit."

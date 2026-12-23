@@ -2357,6 +2357,10 @@ DEFAULT_CONFIG = {
         # 1 = serial (pre-v0.9 behaviour).
         # Also overridable via HERMES_CRON_MAX_PARALLEL env var.
         "max_parallel_jobs": None,
+        # Most dollars a day for runs Hermes starts by itself (scheduled jobs and
+        # event rules with an agent). Once spent, they wait until tomorrow; chats
+        # and jobs started by hand go on. null/0 = no limit.
+        "daily_budget_usd": None,
     },
 
     # Kanban multi-agent coordination — controls the dispatcher loop that

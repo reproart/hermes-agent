@@ -376,3 +376,6 @@ Future messages in this room will use that transcript until `/reset` or another 
     session_db_unavailable_prefix: "会话数据库不可用"
     session_not_found:           "数据库中未找到该会话。"
     warn_passthrough:            "⚠️ {error}"
+
+cron:
+  budget_reached: "⏸ “{name}”未运行：后台运行今天已花费 ${spent}，每日上限为 ${limit}。明天或提高上限后将继续。"

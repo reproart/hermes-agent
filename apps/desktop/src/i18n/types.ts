@@ -162,6 +162,8 @@ export interface Translations {
       cronDoneTitle: (job: string) => string
       cronFailedTitle: (job: string) => string
       cronOpen: string
+      budgetTitle: string
+      budgetBody: string
       backgroundFailedTitle: string
     }
   }
@@ -795,6 +797,24 @@ export interface Translations {
     input: string
     output: string
     noDailyActivity: string
+    topSources: string
+    noSourceUsage: string
+    sourceCards: string
+    sourceChats: (place: string) => string
+    runs: (count: number) => string
+    chats: (count: number) => string
+    priceUnknown: string
+    budget: {
+      title: string
+      spent: (spent: string) => string
+      spentOf: (spent: string, limit: string) => string
+      reached: (spent: string) => string
+      hint: string
+      limit: string
+      noLimit: string
+      saveFailed: string
+      unpriced: (count: number) => string
+    }
     topModels: string
     noModelUsage: string
     topSkills: string
@@ -804,6 +824,7 @@ export interface Translations {
 
   messaging: {
     search: string
+    addPlatform: (count: number) => string
     loading: string
     loadFailed: string
     states: Record<string, string>
@@ -1013,6 +1034,7 @@ export interface Translations {
     pause: string
     resumeTitle: string
     pauseTitle: string
+    heldBack: (time: string) => string
     triggerNow: string
     edit: string
     deleteTitle: string

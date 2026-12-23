@@ -72,7 +72,7 @@ from gateway.status import (
     get_runtime_status_running_pid,
     read_runtime_status,
 )
-from utils import env_var_enabled
+from utils import atomic_roundtrip_yaml_update, env_var_enabled
 
 try:
     from fastapi import (
@@ -11195,15 +11195,48 @@ async def get_usage_analytics(days: int = 30, profile: Optional[str] = None):
             "top_skills": [],
         })
 
+        from cron import budget
+        from cron.jobs import list_jobs
+
+        jobs = _call_cron_for_profile(profile, "list_jobs", True) if profile else list_jobs(True)
+        job_names = {job["id"]: job.get("name") or job["id"] for job in jobs}
+        with _config_profile_scope(profile):
+            background = budget.status(db)
+
         return {
             "daily": daily,
             "by_model": by_model,
+            "by_source": budget.usage_by_source(db, cutoff, job_names),
+            "background": background,
             "totals": totals,
             "period_days": days,
             "skills": skills,
         }
     finally:
         db.close()
+
+
+class BackgroundBudgetUpdate(BaseModel):
+    limit_usd: Optional[float] = None
+    profile: Optional[str] = None
+
+
+@app.put("/api/cron/budget")
+async def update_background_budget(body: BackgroundBudgetUpdate):
+    """Set the daily limit for runs Hermes starts by itself; null or 0 removes it."""
+    from cron import budget
+
+    try:
+        limit = budget.parse_limit(body.limit_usd)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    with _config_profile_scope(body.profile):
+        atomic_roundtrip_yaml_update(get_config_path(), "cron.daily_budget_usd", limit)
+        db = _open_session_db_for_profile(body.profile)
+        try:
+            return budget.status(db)
+        finally:
+            db.close()
 
 
 @app.get("/api/analytics/models")

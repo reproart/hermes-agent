@@ -1,4 +1,7 @@
+from datetime import datetime, timezone
 from types import SimpleNamespace
+
+import pytest
 
 from agent.usage_pricing import (
     CanonicalUsage,
@@ -218,35 +221,34 @@ def test_nous_portal_pricing_preserves_vendor_prefixed_model_ids(monkeypatch):
     assert float(entry.output_cost_per_million) == 125.0
 
 
-def test_deepseek_v4_pro_pricing_entry_exists():
-    """Regression test: deepseek-v4-pro must have a pricing entry.
+@pytest.mark.parametrize(
+    ("model", "provider", "base_url"),
+    [
+        ("deepseek-v4-pro", "deepseek", None),
+        ("deepseek-flash", "deepseek", None),
+        ("deepseek-v4-flash", "deepseek", None),
+        ("deepseek-chat", "deepseek", None),
+        ("deepseek-flash", "custom", "https://api.deepseek.com/v1"),
+    ],
+)
+def test_deepseek_calls_have_a_price_even_with_cached_tokens(monkeypatch, model, provider, base_url):
+    """DeepSeek caches by itself, so a price without the cache part left nearly every call "unknown" (see #24218)."""
+    monkeypatch.setattr("agent.usage_pricing.fetch_endpoint_model_metadata", lambda *a, **k: {})
+    usage = CanonicalUsage(input_tokens=1000, output_tokens=500, cache_read_tokens=9000)
 
-    Before this fix, deepseek-v4-pro sessions showed as unknown cost
-    in hermes insights because the _OFFICIAL_DOCS_PRICING table had no
-    entry for that model.  See #24218.
-    """
-    entry = get_pricing_entry(
-        "deepseek-v4-pro",
-        provider="deepseek",
-    )
-
-    assert entry is not None
-    assert entry.input_cost_per_million is not None
-    assert entry.output_cost_per_million is not None
-    assert float(entry.input_cost_per_million) == 1.74
-    assert float(entry.output_cost_per_million) == 3.48
-    assert float(entry.cache_read_cost_per_million) == 0.0145
-
-
-def test_deepseek_v4_pro_estimate_usage_cost():
-    """Ensure deepseek-v4-pro sessions get a dollar estimate, not unknown."""
-    result = estimate_usage_cost(
-        "deepseek-v4-pro",
-        CanonicalUsage(input_tokens=1000000, output_tokens=500000),
-        provider="deepseek",
-    )
+    result = estimate_usage_cost(model, usage, provider=provider, base_url=base_url)
 
     assert result.status == "estimated"
-    assert result.amount_usd is not None
-    # 1M input × $1.74/M + 500K output × $3.48/M = $1.74 + $1.74 = $3.48
-    assert float(result.amount_usd) == 3.48
+    assert result.amount_usd > 0
+
+
+def test_deepseek_costs_half_outside_peak_hours(monkeypatch):
+    usage = CanonicalUsage(input_tokens=1000, output_tokens=500, cache_read_tokens=9000)
+
+    def cost(*when):
+        monkeypatch.setattr("agent.usage_pricing._UTC_NOW", lambda: datetime(2026, 12, *when, tzinfo=timezone.utc))
+        return estimate_usage_cost("deepseek-flash", usage, provider="deepseek").amount_usd
+
+    peak = cost(23, 1)  # Wednesday
+    assert cost(23, 9, 59) == peak
+    assert cost(23, 0, 59) == cost(23, 4) == cost(23, 10) == cost(26, 7) == peak / 2  # the 26th is a Saturday

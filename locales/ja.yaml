@@ -376,3 +376,6 @@ Future messages in this room will use that transcript until `/reset` or another 
     session_db_unavailable_prefix: "セッションデータベースが利用できません"
     session_not_found:           "データベースにセッションが見つかりません。"
     warn_passthrough:            "⚠️ {error}"
+
+cron:
+  budget_reached: "⏸「{name}」は実行されませんでした。バックグラウンド実行は今日すでに ${spent} を使い、1 日の上限は ${limit} です。明日、または上限を上げると再開します。"

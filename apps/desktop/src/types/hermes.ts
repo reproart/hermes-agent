@@ -539,8 +539,29 @@ export interface AnalyticsModelEntry {
   sessions: number
 }
 
+/** Where model calls came from: an automation by its name, the agent's cards, or a chat by its place. */
+export interface AnalyticsSourceEntry {
+  cost: number
+  kind: 'automation' | 'cards' | 'chat'
+  name: string
+  runs: number
+  tokens: number
+  unpriced_runs: number
+}
+
+/** Today's spending of runs Hermes starts by itself, against the daily limit. */
+export interface BackgroundBudget {
+  limit_usd: null | number
+  reached: boolean
+  spent_usd: number
+  /** Runs whose model has no known price: the limit does not see them. */
+  unpriced_runs: number
+}
+
 export interface AnalyticsResponse {
+  background?: BackgroundBudget
   by_model: AnalyticsModelEntry[]
+  by_source?: AnalyticsSourceEntry[]
   daily: AnalyticsDailyEntry[]
   period_days: number
   skills: {
@@ -585,6 +606,8 @@ export interface CronJob {
   last_run_at?: null | string
   /** The run had nothing to report. */
   last_silent?: boolean
+  /** Held back by the daily limit for background runs; ``last_status`` is then "skipped". */
+  last_skipped_at?: null | string
   last_status?: null | string
   name?: null | string
   next_run_at?: null | string

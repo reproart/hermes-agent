@@ -17,9 +17,11 @@ import {
 import type { ActionStatusResponse, AnalyticsResponse, StatusResponse } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { sessionTitle } from '@/lib/chat-runtime'
+import { formatCost } from '@/lib/format-cost'
 import { Activity, AlertCircle, BarChart3, Pin } from '@/lib/icons'
 import { formatLocale } from '@/lib/locale-format'
 import { exportSession } from '@/lib/session-export'
+import { sessionSourceLabel } from '@/lib/session-source'
 import { cn } from '@/lib/utils'
 import { upsertDesktopActionTask } from '@/store/activity'
 import { $pinnedSessionIds, pinSession, unpinSession } from '@/store/layout'
@@ -29,6 +31,8 @@ import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
 import { useRouteEnumParam } from '../hooks/use-route-enum-param'
 import { OverlayMain, OverlayNavItem, OverlaySidebar, OverlaySplitLayout } from '../overlays/overlay-split-layout'
 import { OverlayView } from '../overlays/overlay-view'
+
+import { BackgroundBudget } from './background-budget'
 
 export type CommandCenterSection = 'sessions' | 'system' | 'usage'
 
@@ -456,20 +460,6 @@ function formatTokens(value: null | number | undefined): string {
   return num.toLocaleString(formatLocale())
 }
 
-function formatCost(value: null | number | undefined): string {
-  const num = Number(value || 0)
-
-  if (num === 0) {
-    return '$0.00'
-  }
-
-  if (num < 0.01) {
-    return '<$0.01'
-  }
-
-  return `$${num.toFixed(2)}`
-}
-
 function formatInteger(value: null | number | undefined): string {
   return Number(value ?? 0).toLocaleString(formatLocale())
 }
@@ -489,6 +479,7 @@ function UsagePanel({ error, loading, onRefresh, period, usage }: UsagePanelProp
   const totals = usage?.totals
   const byModel = usage?.by_model ?? []
   const topSkills = usage?.skills?.top_skills ?? []
+  const bySource = usage?.by_source ?? []
 
   const maxTokens = useMemo(() => {
     if (!daily.length) {
@@ -498,7 +489,7 @@ function UsagePanel({ error, loading, onRefresh, period, usage }: UsagePanelProp
     return daily.reduce((acc, entry) => Math.max(acc, (entry.input_tokens || 0) + (entry.output_tokens || 0)), 1)
   }, [daily])
 
-  if (!totals) {
+  if (!usage || !totals) {
     return (
       <div className="min-h-0 flex-1">
         {loading ? (
@@ -539,6 +530,8 @@ function UsagePanel({ error, loading, onRefresh, period, usage }: UsagePanelProp
           value={formatCost(totals.total_estimated_cost)}
         />
       </div>
+
+      {usage.background && <BackgroundBudget budget={usage.background} onChange={onRefresh} />}
 
       <section>
         <div className="mb-2 flex items-baseline justify-between">
@@ -593,6 +586,23 @@ function UsagePanel({ error, loading, onRefresh, period, usage }: UsagePanelProp
 
       <div className="grid min-h-0 gap-x-8 gap-y-5 border-t border-(--ui-stroke-tertiary) pt-5 sm:grid-cols-2">
         <UsageList
+          emptyLabel={cc.noSourceUsage}
+          rows={bySource.slice(0, 8).map(entry => ({
+            key: `${entry.kind}:${entry.name}`,
+            label:
+              entry.kind === 'cards'
+                ? cc.sourceCards
+                : entry.kind === 'chat'
+                  ? cc.sourceChats(sessionSourceLabel(entry.name) ?? entry.name)
+                  : entry.name,
+            value: `${entry.kind === 'chat' ? cc.chats(entry.runs) : cc.runs(entry.runs)} · ${
+              entry.unpriced_runs && !entry.cost ? cc.priceUnknown : formatCost(entry.cost)
+            }`
+          }))}
+          text
+          title={cc.topSources}
+        />
+        <UsageList
           emptyLabel={cc.noModelUsage}
           rows={byModel.slice(0, 6).map(entry => ({
             key: entry.model,
@@ -618,10 +628,13 @@ function UsagePanel({ error, loading, onRefresh, period, usage }: UsagePanelProp
 function UsageList({
   emptyLabel,
   rows,
+  text = false,
   title
 }: {
   emptyLabel: string
   rows: Array<{ key: string; label: string; value: string }>
+  /** The labels are words, not ids. */
+  text?: boolean
   title: string
 }) {
   return (
@@ -637,7 +650,9 @@ function UsageList({
         <ul>
           {rows.map(row => (
             <li className="flex items-center justify-between gap-2 py-1.5" key={row.key}>
-              <span className="min-w-0 truncate font-mono text-[0.7rem] text-foreground">{row.label}</span>
+              <span className={cn('min-w-0 truncate text-foreground', text ? 'text-xs' : 'font-mono text-[0.7rem]')}>
+                {row.label}
+              </span>
               <span className="shrink-0 text-[0.65rem] text-(--ui-text-tertiary)">{row.value}</span>
             </li>
           ))}

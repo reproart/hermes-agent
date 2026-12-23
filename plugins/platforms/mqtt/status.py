@@ -51,7 +51,7 @@ class StatusBoard:
         self._entry(rule_id)["last_message"] = {"at": time.time(), "payload": shown, "skipped": skipped, "topic": topic}
 
     def run(self, rule_id: str, state: str, detail: str = "") -> None:
-        """``state``: running, delivered, saved, silent or failed."""
+        """``state``: running, delivered, saved, silent, paused or failed."""
         self._entry(rule_id)["last_run"] = {"at": time.time(), "detail": detail[:_SHOWN_PAYLOAD], "state": state}
 
     def last_state(self, rule_id: str) -> str:

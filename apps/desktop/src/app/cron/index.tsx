@@ -627,6 +627,12 @@ function CronJobDetail({
             </div>
 
             {prompt && <p className="line-clamp-3 text-xs text-muted-foreground">{prompt}</p>}
+            {job.last_status === 'skipped' && (
+              <p className="inline-flex items-start gap-1 text-[0.7rem] text-amber-600 dark:text-amber-300">
+                <AlertTriangle className="mt-px size-3 shrink-0" />
+                <span>{c.heldBack(formatTime(job.last_skipped_at))}</span>
+              </p>
+            )}
             {job.last_error && (
               <p className="inline-flex items-start gap-1 text-[0.7rem] text-destructive">
                 <AlertTriangle className="mt-px size-3 shrink-0" />

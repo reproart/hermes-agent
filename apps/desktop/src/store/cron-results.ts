@@ -22,6 +22,36 @@ export function finishedJobs(next: readonly CronJob[], previous: readonly CronJo
   )
 }
 
+/** A job the daily limit has held back since the previous list. */
+export function heldBackJob(next: readonly CronJob[], previous: readonly CronJob[]): CronJob | undefined {
+  const before = new Map(previous.map(job => [job.id, job.last_skipped_at]))
+
+  return next.find(
+    job => job.last_status === 'skipped' && before.has(job.id) && job.last_skipped_at !== before.get(job.id)
+  )
+}
+
+let toldAboutLimitOn = ''
+
+/** Once a day, however many jobs are waiting. */
+function announceLimit() {
+  const today = new Date().toDateString()
+
+  if (toldAboutLimitOn === today) {
+    return
+  }
+
+  toldAboutLimitOn = today
+  const title = translateNow('notifications.native.budgetTitle')
+  const message = translateNow('notifications.native.budgetBody')
+
+  if (isBackgrounded()) {
+    dispatchNativeNotification({ body: message, kind: 'cronDone', title })
+  } else {
+    notify({ durationMs: 15_000, kind: 'warning', message, title })
+  }
+}
+
 /** The start of an answer as one plain line. */
 export const plainPreview = (markdown: string): string => {
   const text = markdown
@@ -66,4 +96,10 @@ async function announce(job: CronJob, open: (sessionId: string) => void) {
 
 /** Tell the user about results of scheduled jobs as they appear in the job list. Returns the unsubscribe function. */
 export const watchCronResults = (open: (sessionId: string) => void) =>
-  $cronJobs.listen((next, previous) => finishedJobs(next, previous).forEach(job => void announce(job, open)))
+  $cronJobs.listen((next, previous) => {
+    finishedJobs(next, previous).forEach(job => void announce(job, open))
+
+    if (heldBackJob(next, previous)) {
+      announceLimit()
+    }
+  })

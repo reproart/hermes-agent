@@ -141,6 +141,8 @@ export const zh: Translations = {
       cronDoneTitle: job => `${job}：已完成`,
       cronFailedTitle: job => `${job}：失败`,
       cronOpen: '打开',
+      budgetTitle: '后台运行已达每日上限',
+      budgetBody: '自动化已暂停至明天。可在“命令中心 → 用量”中提高上限。',
       backgroundFailedTitle: '后台任务失败'
     }
   },
@@ -1143,6 +1145,24 @@ export const zh: Translations = {
     input: '输入',
     output: '输出',
     noDailyActivity: '暂无每日活动。',
+    topSources: '花费去向',
+    noSourceUsage: '暂无花费。',
+    sourceCards: '交给智能体的卡片',
+    sourceChats: place => `聊天：${place}`,
+    runs: count => `${count} 次运行`,
+    chats: count => `${count} 个聊天`,
+    priceUnknown: '价格未知',
+    budget: {
+      title: '今天的自动化与事件规则',
+      spent: spent => `已花费 ${spent}，未设上限。`,
+      spentOf: (spent, limit) => `已花费 ${spent}，上限 ${limit}。`,
+      reached: spent => `已花费 ${spent}，达到上限。自动化暂停至明天。`,
+      hint: '超过上限后，Hermes 自行启动的运行会等到明天。聊天、卡片和“立即触发”不受影响。金额为估算值。',
+      limit: '每日上限（美元）',
+      noLimit: '无上限',
+      saveFailed: '无法保存上限',
+      unpriced: count => `今天有 ${count} 次运行使用了 Hermes 不知道价格的模型，上限不计入这些运行。`
+    },
     topModels: '常用模型',
     noModelUsage: '暂无模型用量。',
     topSkills: '常用技能',
@@ -1152,6 +1172,7 @@ export const zh: Translations = {
 
   messaging: {
     search: '搜索消息平台…',
+    addPlatform: count => `添加其他（${count}）`,
     loading: '正在加载消息平台…',
     loadFailed: '消息平台加载失败',
     states: {
@@ -1262,6 +1283,7 @@ export const zh: Translations = {
         delivered: '已发送',
         saved: '已完成',
         silent: '没有要发送的内容',
+        paused: '已暂停：每日上限',
         failed: '失败'
       },
       tryRule: '试运行',
@@ -1520,6 +1542,7 @@ export const zh: Translations = {
     pause: '暂停定时任务',
     resumeTitle: '恢复',
     pauseTitle: '暂停',
+    heldBack: time => `未运行（${time}）：后台运行已达每日上限。可在“命令中心 → 用量”中提高。`,
     triggerNow: '立即触发',
     edit: '编辑定时任务',
     deleteTitle: '删除定时任务？',

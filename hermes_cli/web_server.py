@@ -4754,6 +4754,13 @@ _PLATFORM_OVERRIDES: dict[str, dict[str, Any]] = {
         "env_vars": ("HASS_URL", "HASS_TOKEN"),
         "required_env": ("HASS_URL", "HASS_TOKEN"),
     },
+    "mqtt": {
+        "name": "MQTT",
+        "description": "React to messages from devices, scripts and servers, and publish back.",
+        "docs_url": "https://mqtt.org/getting-started/",
+        "env_vars": ("MQTT_URL", "MQTT_USERNAME", "MQTT_PASSWORD"),
+        "required_env": ("MQTT_URL",),
+    },
     "email": {
         "name": "Email",
         "description": "Talk to Hermes through an IMAP/SMTP mailbox.",
@@ -4886,6 +4893,7 @@ _PLATFORM_ORDER: tuple[str, ...] = (
     "signal",
     "bluebubbles",
     "homeassistant",
+    "mqtt",
     "email",
     "sms",
     "dingtalk",
@@ -5060,7 +5068,9 @@ def _messaging_platform_catalog() -> tuple[dict[str, Any], ...]:
 
     try:
         from gateway.platform_registry import platform_registry
+        from hermes_cli.plugins import discover_plugins
 
+        discover_plugins()  # idempotent; the first request may come before anything loaded them
         for plugin_entry in platform_registry.plugin_entries():
             if plugin_entry.name in seen:
                 continue
@@ -12625,6 +12635,7 @@ def _discover_dashboard_plugins() -> list:
     search_dirs = [
         (get_hermes_home() / "plugins", "user"),
         (bundled_root / "memory", "bundled"),
+        (bundled_root / "platforms", "bundled"),
         (bundled_root, "bundled"),
     ]
     # GHSA-5qr3-c538-wm9j (#29156): the previous ``os.environ.get(...)``

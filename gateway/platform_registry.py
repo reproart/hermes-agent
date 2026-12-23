@@ -158,6 +158,10 @@ class PlatformEntry:
     # targets when the gateway is not co-resident with the cron process.
     standalone_sender_fn: Optional[Callable[..., Awaitable[dict]]] = None
 
+    # True when every target is an address as written (e.g. an MQTT topic), so
+    # ``<name>:<target>`` must not be looked up in the channel directory.
+    literal_targets: bool = False
+
 
 class PlatformRegistry:
     """Central registry of platform adapters.

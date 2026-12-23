@@ -537,6 +537,12 @@ def _parse_target_ref(platform_name: str, target_ref: str):
     # XMPP JIDs (user@server or room@conference.server) are explicit
     if platform_name == "xmpp" and "@" in target_ref:
         return target_ref, None, True
+    from gateway.platform_registry import platform_registry
+    from hermes_cli.plugins import discover_plugins
+    discover_plugins()  # idempotent; `hermes send` gets here before anything else loaded them
+    entry = platform_registry.get(platform_name)
+    if entry is not None and entry.literal_targets and target_ref.strip():
+        return target_ref.strip(), None, True
     return None, None, False
 
 

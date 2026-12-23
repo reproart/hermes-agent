@@ -1,0 +1,10 @@
+{
+  "name": "mqtt",
+  "label": "MQTT",
+  "description": "MQTT rules for the desktop app (API only, no dashboard tab)",
+  "icon": "Radio",
+  "version": "1.0.0",
+  "tab": { "path": "/mqtt", "position": "end", "hidden": true },
+  "entry": "dist/index.js",
+  "api": "plugin_api.py"
+}

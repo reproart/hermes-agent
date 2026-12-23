@@ -659,6 +659,7 @@ const sidebars: SidebarsConfig = {
             'user-guide/messaging/line',
             'user-guide/messaging/simplex',
             'user-guide/messaging/ntfy',
+            'user-guide/messaging/mqtt',
             'user-guide/messaging/open-webui',
             'user-guide/messaging/webhooks',
           ],

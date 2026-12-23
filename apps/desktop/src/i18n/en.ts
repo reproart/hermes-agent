@@ -1014,7 +1014,92 @@ export const en: Translations = {
     failedUpdate: name => `Failed to update ${name}`,
     failedSave: name => `Failed to save ${name}`,
     failedClear: key => `Failed to clear ${key}`,
+    mqtt: {
+      rules: 'Rules',
+      rulesHint: 'A rule says what to do when a message arrives in a topic. Changes apply within seconds.',
+      addRule: 'Add rule',
+      editRule: 'Edit',
+      saveFailed: 'Could not save',
+      topic: 'Topic',
+      topicHint: '+ stands for any one level, # for everything below: home/+/temperature, servers/#',
+      badTopic: "'+' must be a whole level and '#' the whole last one.",
+      name: 'Name',
+      namePlaceholder: 'Optional',
+      actions: {
+        agent: 'Agent',
+        script: 'Script',
+        message: 'Notification'
+      },
+      actionHints: {
+        agent:
+          'The agent reads the message and follows your instructions. It can be wrong, so use a script where mistakes are not acceptable.',
+        script: 'Your script runs without AI. Same message, same result.',
+        message: 'Sends a text you wrote. Without AI.'
+      },
+      prompt: 'Instructions',
+      promptPlaceholder:
+        'What the message means and what to do in each case. For example: this is a temperature sensor; if it is above 28, tell me, otherwise stay silent.',
+      text: 'Text',
+      textHint: '{value} is the whole message, {topic} the topic, {state} or {data.temp} a field of a JSON message.',
+      textPlaceholder: 'Washing machine: {state}',
+      script: 'Script',
+      scriptHint: dir =>
+        `A .py or .sh file in ${dir}. It gets the topic as its argument and the message on standard input. What it prints is sent; printing nothing means nothing to send.`,
+      chooseScript: 'Choose a script',
+      filter: 'Script before the agent',
+      filterHint: dir =>
+        `Optional, from ${dir}. The agent gets what the script printed instead of the message, and does not start if it printed nothing.`,
+      noFilter: 'None',
+      deliver: 'Send the result to',
+      deliverLocal: 'Nowhere, show it here only',
+      deliverTopic: 'An MQTT topic',
+      deliverTopicHint: 'The topic must be allowed below.',
+      cooldown: 'Pause, seconds',
+      cooldownHint: 'After a run, ignore further messages for this long. 0 means no pause.',
+      onlyChanges: 'Ignore a message that repeats the previous one',
+      allTools: 'Give the agent all tools',
+      allToolsHint:
+        'Files, commands and everything else automations have. Only for topics where nobody else can write. Without this it has web search and the topics allowed below.',
+      publish: 'Topics Hermes may publish to',
+      publishHint: 'One per line, + and # are allowed. While the list is empty, Hermes cannot publish anything.',
+      message: 'Message',
+      lastMessage: 'Last message',
+      lastRun: 'Last run',
+      noMessages: 'No messages yet.',
+      skipped: {
+        retained: 'stored by the broker earlier, ignored',
+        unchanged: 'same as before, ignored',
+        cooldown: 'ignored because of the pause',
+        limit: 'ignored: hourly limit of agent runs',
+        busy: 'ignored: too many are waiting',
+        unreadable: 'not text, ignored'
+      },
+      runStates: {
+        running: 'running',
+        delivered: 'sent',
+        saved: 'done',
+        silent: 'nothing to send',
+        failed: 'failed'
+      },
+      tryRule: 'Try it',
+      tryHint: 'The rule runs as if this message had just arrived, and the result is really sent.',
+      tryOffline: 'Connect to the broker to try a rule.',
+      run: 'Run',
+      runFailed: 'Could not run the rule',
+      deleteTitle: name => `Delete the rule “${name}”?`,
+      deleteHint: 'The script file and the topic stay as they are.'
+    },
     fieldCopy: {
+      MQTT_URL: {
+        label: 'Broker address',
+        help: 'For example mqtt://192.168.1.10:1883, or mqtts://broker.example.com:8883 with encryption.'
+      },
+      MQTT_USERNAME: { label: 'User name', help: 'If the broker asks for one.' },
+      MQTT_PASSWORD: { label: 'Password', help: 'If the broker asks for one.' },
+      MQTT_HOME_CHANNEL: {
+        label: 'Default topic',
+        help: 'Where automations publish when they deliver to MQTT without naming a topic.'
+      },
       TELEGRAM_BOT_TOKEN: {
         label: 'Bot token',
         help: 'Create a bot with @BotFather, then paste the token it gives you.',

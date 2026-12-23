@@ -553,6 +553,17 @@ Used by the bundled LINE platform plugin (`plugins/platforms/line/`). See [Messa
 
 See [the ntfy messaging guide](/user-guide/messaging/ntfy) — particularly the **identity model** section — before deploying with untrusted topics.
 
+### MQTT
+
+| Variable | Description |
+|----------|-------------|
+| `MQTT_URL` | Broker address, e.g. `mqtt://192.168.1.10:1883` or `mqtts://broker.example.com:8883`. Required. |
+| `MQTT_USERNAME` | User name, if the broker asks for one. |
+| `MQTT_PASSWORD` | Password, if the broker asks for one. |
+| `MQTT_HOME_CHANNEL` | Topic for cron jobs with `deliver: mqtt`. |
+
+Rules and allowed topics live in `config.yaml`; see [the MQTT guide](/user-guide/messaging/mqtt).
+
 ### Advanced Messaging Tuning
 
 Advanced per-platform knobs for throttling the outbound message batcher. Most users never need to touch these; defaults are set to respect each platform's rate limits without feeling sluggish.

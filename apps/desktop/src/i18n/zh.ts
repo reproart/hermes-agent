@@ -1200,7 +1200,86 @@ export const zh: Translations = {
     failedUpdate: name => `更新 ${name} 失败`,
     failedSave: name => `保存 ${name} 失败`,
     failedClear: key => `清除 ${key} 失败`,
+    mqtt: {
+      rules: '规则',
+      rulesHint: '规则决定主题收到消息时要做什么。更改会在几秒内生效。',
+      addRule: '添加规则',
+      editRule: '编辑',
+      saveFailed: '保存失败',
+      topic: '主题',
+      topicHint: '+ 代表任意一级，# 代表其下全部：home/+/temperature、servers/#',
+      badTopic: '“+”必须单独占一级，“#”必须是最后一级。',
+      name: '名称',
+      namePlaceholder: '可选',
+      actions: {
+        agent: '智能体',
+        script: '脚本',
+        message: '通知'
+      },
+      actionHints: {
+        agent: '智能体阅读消息并按你的说明处理。它可能出错；不允许出错的地方请用脚本。',
+        script: '运行你的脚本，不使用 AI。相同的消息得到相同的结果。',
+        message: '发送你写好的文本，不使用 AI。'
+      },
+      prompt: '处理说明',
+      promptPlaceholder: '消息是什么意思，各种情况下该做什么。例如：这是温度传感器；高于 28 就告诉我，否则保持沉默。',
+      text: '文本',
+      textHint: '{value} 是整条消息，{topic} 是主题，{state} 或 {data.temp} 是 JSON 消息中的字段。',
+      textPlaceholder: '洗衣机：{state}',
+      script: '脚本',
+      scriptHint: dir =>
+        `${dir} 中的 .py 或 .sh 文件。主题作为参数传入，消息通过标准输入传入。脚本输出的内容会被发送；没有输出则不发送。`,
+      chooseScript: '选择脚本',
+      filter: '智能体之前的脚本',
+      filterHint: dir => `可选，来自 ${dir}。智能体收到的是脚本的输出而不是原消息；脚本没有输出时智能体不会启动。`,
+      noFilter: '无',
+      deliver: '结果发送到',
+      deliverLocal: '不发送，仅在此显示',
+      deliverTopic: 'MQTT 主题',
+      deliverTopicHint: '该主题必须在下方允许。',
+      cooldown: '间隔（秒）',
+      cooldownHint: '运行后在这段时间内忽略新消息。0 表示不限制。',
+      onlyChanges: '忽略与上一条相同的消息',
+      allTools: '给智能体全部工具',
+      allToolsHint:
+        '文件、命令以及自动化拥有的其他工具。仅用于他人无法写入的主题。不开启时，智能体只能搜索网页并发布到下方允许的主题。',
+      publish: 'Hermes 可以发布到的主题',
+      publishHint: '每行一个，可使用 + 和 #。列表为空时 Hermes 不能发布任何内容。',
+      message: '消息',
+      lastMessage: '最近消息',
+      lastRun: '最近运行',
+      noMessages: '还没有消息。',
+      skipped: {
+        retained: '代理服务器之前保存的消息，已忽略',
+        unchanged: '与上一条相同，已忽略',
+        cooldown: '间隔期内，已忽略',
+        limit: '已忽略：达到每小时智能体运行上限',
+        busy: '已忽略：等待的消息过多',
+        unreadable: '不是文本，已忽略'
+      },
+      runStates: {
+        running: '运行中',
+        delivered: '已发送',
+        saved: '已完成',
+        silent: '没有要发送的内容',
+        failed: '失败'
+      },
+      tryRule: '试运行',
+      tryHint: '规则会像刚收到这条消息一样运行，结果会真的发送。',
+      tryOffline: '连接到代理服务器后才能试运行。',
+      run: '运行',
+      runFailed: '无法运行规则',
+      deleteTitle: name => `删除规则“${name}”？`,
+      deleteHint: '脚本文件和主题保持不变。'
+    },
     fieldCopy: {
+      MQTT_URL: {
+        label: '代理服务器地址',
+        help: '例如 mqtt://192.168.1.10:1883，或使用加密的 mqtts://broker.example.com:8883。'
+      },
+      MQTT_USERNAME: { label: '用户名', help: '代理服务器要求时填写。' },
+      MQTT_PASSWORD: { label: '密码', help: '代理服务器要求时填写。' },
+      MQTT_HOME_CHANNEL: { label: '默认主题', help: '自动化发送到 MQTT 但未指定主题时使用。' },
       TELEGRAM_BOT_TOKEN: {
         label: 'Bot 令牌',
         help: '用 @BotFather 创建一个机器人，然后粘贴它给你的令牌。',
@@ -1256,6 +1335,7 @@ export const zh: Translations = {
       WHATSAPP_ALLOWED_USERS: { label: '允许的 WhatsApp 用户', help: '推荐。逗号分隔的电话号码或 WhatsApp ID。' }
     },
     platformIntro: {
+      mqtt: '填写代理服务器地址；如果需要登录，再填写用户名和密码。使用 mqtts:// 时连接会加密。',
       telegram:
         '在 Telegram 中，与 @BotFather 对话，运行 /newbot，复制它给你的令牌。然后从 @userinfobot 获取你的数字用户 ID。',
       discord:

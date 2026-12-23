@@ -1,0 +1,27 @@
+name: mqtt-platform
+label: MQTT
+kind: platform
+version: 1.0.0
+description: >
+  Connects Hermes to an MQTT broker. A rule ties a topic to what should happen
+  when a message arrives: a prompt for the agent, a script without a model, or
+  a plain notification. Hermes may publish only to topics the user allowed.
+author: Hermes Agent
+requires_env:
+  - name: MQTT_URL
+    description: "Broker address, e.g. mqtt://192.168.1.10:1883 or mqtts://broker.example.com:8883"
+    prompt: "Broker address"
+    password: false
+optional_env:
+  - name: MQTT_USERNAME
+    description: "User name, if the broker asks for one"
+    prompt: "User name (or empty)"
+    password: false
+  - name: MQTT_PASSWORD
+    description: "Password, if the broker asks for one"
+    prompt: "Password (or empty)"
+    password: true
+  - name: MQTT_HOME_CHANNEL
+    description: "Topic for automations that deliver to MQTT without naming one"
+    prompt: "Default topic to publish to (or empty)"
+    password: false

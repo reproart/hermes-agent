@@ -203,6 +203,7 @@ nemo-relay = ["nemo-relay==0.3"]
 homeassistant = ["aiohttp==3.13.4"]
 sms = ["aiohttp==3.13.4"]
 teams = ["microsoft-teams-apps==2.0.13.4", "aiohttp==3.13.4"]
+mqtt = ["paho-mqtt==2.1.0"]
 # Computer use — macOS background desktop control via cua-driver (MCP stdio).
 # The cua-driver binary itself is installed via `hermes tools` post-setup
 # (curl install script); this extra just pins the MCP client used to talk
@@ -334,6 +335,7 @@ hermes_cli = ["web_dist/**/*", "tui_dist/**/*", "scripts/install.sh", "scripts/i
 gateway = ["assets/**/*"]
 plugins = [
   "*/dashboard/manifest.json",
+  "platforms/*/dashboard/manifest.json",
   "*/dashboard/dist/*",
   "*/dashboard/dist/**/*",
   # Plugin discovery (hermes_cli/plugins.py) reads a plugin.yaml/plugin.yml

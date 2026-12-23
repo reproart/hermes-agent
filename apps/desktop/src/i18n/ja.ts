@@ -970,7 +970,89 @@ export const ja = defineLocale({
     failedUpdate: name => `${name} の更新に失敗しました`,
     failedSave: name => `${name} の保存に失敗しました`,
     failedClear: key => `${key} のクリアに失敗しました`,
+    mqtt: {
+      rules: 'ルール',
+      rulesHint: 'トピックにメッセージが届いたときの動作を決めます。変更は数秒で反映されます。',
+      addRule: 'ルールを追加',
+      editRule: '編集',
+      saveFailed: '保存できませんでした',
+      topic: 'トピック',
+      topicHint: '+ は任意の1階層、# はそれ以下すべて：home/+/temperature、servers/#',
+      badTopic: '「+」は1階層全体、「#」は最後の階層全体でなければなりません。',
+      name: '名前',
+      namePlaceholder: '任意',
+      actions: {
+        agent: 'エージェント',
+        script: 'スクリプト',
+        message: '通知'
+      },
+      actionHints: {
+        agent:
+          'エージェントがメッセージを読み、指示どおりに対応します。間違えることもあるため、間違いが許されない場合はスクリプトを使ってください。',
+        script: 'AI を使わずにスクリプトを実行します。同じメッセージには同じ結果になります。',
+        message: '用意した文章を送ります。AI は使いません。'
+      },
+      prompt: '指示',
+      promptPlaceholder:
+        'メッセージの意味と、場合ごとの対応。例：これは温度センサーです。28 を超えたら知らせ、それ以外は何もしないでください。',
+      text: '文章',
+      textHint: '{value} はメッセージ全体、{topic} はトピック、{state} や {data.temp} は JSON の項目です。',
+      textPlaceholder: '洗濯機：{state}',
+      script: 'スクリプト',
+      scriptHint: dir =>
+        `${dir} にある .py または .sh ファイル。トピックは引数、メッセージは標準入力で渡されます。出力した内容が送信され、出力がなければ何も送信されません。`,
+      chooseScript: 'スクリプトを選択',
+      filter: 'エージェントの前のスクリプト',
+      filterHint: dir =>
+        `任意。${dir} から選びます。エージェントにはメッセージの代わりにスクリプトの出力が渡され、出力がなければ起動しません。`,
+      noFilter: 'なし',
+      deliver: '結果の送信先',
+      deliverLocal: '送信せず、ここに表示',
+      deliverTopic: 'MQTT トピック',
+      deliverTopicHint: '下でトピックを許可する必要があります。',
+      cooldown: '間隔（秒）',
+      cooldownHint: '実行後、この時間は新しいメッセージを無視します。0 は制限なし。',
+      onlyChanges: '前回と同じメッセージは無視する',
+      allTools: 'エージェントにすべてのツールを許可',
+      allToolsHint:
+        'ファイル、コマンドなど、自動化で使えるすべてのツール。他人が書き込めないトピックでのみ使ってください。オフの場合はウェブ検索と、下で許可したトピックへの発行だけです。',
+      publish: 'Hermes が発行できるトピック',
+      publishHint: '1 行に 1 つ、+ と # も使えます。空の場合、Hermes は何も発行できません。',
+      message: 'メッセージ',
+      lastMessage: '最後のメッセージ',
+      lastRun: '最後の実行',
+      noMessages: 'まだメッセージはありません。',
+      skipped: {
+        retained: 'ブローカーに保存されていたメッセージのため無視',
+        unchanged: '前回と同じため無視',
+        cooldown: '間隔中のため無視',
+        limit: '無視：1 時間あたりの実行上限に達しました',
+        busy: '無視：待機中のメッセージが多すぎます',
+        unreadable: 'テキストではないため無視'
+      },
+      runStates: {
+        running: '実行中',
+        delivered: '送信済み',
+        saved: '完了',
+        silent: '送信する内容なし',
+        failed: '失敗'
+      },
+      tryRule: '試す',
+      tryHint: 'このメッセージが今届いたものとしてルールを実行し、結果は実際に送信されます。',
+      tryOffline: 'ルールを試すにはブローカーに接続してください。',
+      run: '実行',
+      runFailed: 'ルールを実行できませんでした',
+      deleteTitle: name => `ルール「${name}」を削除しますか？`,
+      deleteHint: 'スクリプトファイルとトピックはそのまま残ります。'
+    },
     fieldCopy: {
+      MQTT_URL: {
+        label: 'ブローカーのアドレス',
+        help: '例：mqtt://192.168.1.10:1883、暗号化する場合は mqtts://broker.example.com:8883。'
+      },
+      MQTT_USERNAME: { label: 'ユーザー名', help: 'ブローカーが要求する場合。' },
+      MQTT_PASSWORD: { label: 'パスワード', help: 'ブローカーが要求する場合。' },
+      MQTT_HOME_CHANNEL: { label: '既定のトピック', help: '自動化がトピックを指定せずに MQTT へ送るときの発行先。' },
       TELEGRAM_BOT_TOKEN: {
         label: 'ボットトークン',
         help: '@BotFather でボットを作成し、表示されたトークンを貼り付けてください。',

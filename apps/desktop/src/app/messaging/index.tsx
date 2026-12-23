@@ -26,6 +26,7 @@ import { CREDENTIAL_CONTROL_CLASS } from '../settings/credential-key-ui'
 import { ListRow } from '../settings/primitives'
 import type { SetStatusbarItemGroup } from '../shell/statusbar-controls'
 
+import { MqttRulesSection } from './mqtt'
 import { PlatformAvatar } from './platform-icon'
 
 interface MessagingViewProps extends React.ComponentProps<'section'> {
@@ -76,6 +77,7 @@ const FIELD_COPY: Record<string, { advanced?: boolean }> = {
   BLUEBUBBLES_ALLOW_ALL_USERS: { advanced: true },
   MATTERMOST_ALLOW_ALL_USERS: { advanced: true },
   MATTERMOST_HOME_CHANNEL: { advanced: true },
+  MQTT_HOME_CHANNEL: { advanced: true },
   QQ_ALLOW_ALL_USERS: { advanced: true },
   QQBOT_HOME_CHANNEL: { advanced: true },
   QQBOT_HOME_CHANNEL_NAME: { advanced: true },
@@ -339,6 +341,11 @@ function PlatformRow({
   )
 }
 
+/** Platforms with settings of their own besides credentials; shown once those are set. */
+const PLATFORM_SECTIONS: Record<string, React.ComponentType<{ platform: MessagingPlatformInfo }>> = {
+  mqtt: MqttRulesSection
+}
+
 function PlatformDetail({
   edits,
   onClear,
@@ -366,6 +373,7 @@ function PlatformDetail({
   const advancedFields = platform.env_vars.filter(field => !field.required && fieldCopy(field, m).advanced)
   const hiddenCount = advancedFields.length
   const isSavingEnv = saving === `env:${platform.id}`
+  const PlatformSection = platform.configured ? PLATFORM_SECTIONS[platform.id] : undefined
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -395,6 +403,8 @@ function PlatformDetail({
               <span>{platform.error_code === 'telegram_token_shared' ? m.tokenShared : platform.error_message}</span>
             </div>
           )}
+
+          {PlatformSection && <PlatformSection platform={platform} />}
 
           <section>
             <SectionTitle>{m.getCredentials}</SectionTitle>
@@ -536,6 +546,7 @@ const PLATFORM_INTRO: Record<string, string> = {
   qqbot: 'Register an app on the QQ Open Platform (q.qq.com) and copy the App ID and Client Secret.',
   api_server:
     'Expose Hermes as an OpenAI-compatible API. Set an auth key, then point Open WebUI / LobeChat / etc. at the host:port.',
+  mqtt: 'Enter the address of your broker and, if it asks for them, a user name and password. Encryption is on with mqtts://.',
   webhook:
     'Run an HTTP server that other tools (GitHub, GitLab, custom apps) can POST to. Use the secret to verify signatures.'
 }

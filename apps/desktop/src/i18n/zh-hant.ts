@@ -942,7 +942,86 @@ export const zhHant = defineLocale({
     failedUpdate: name => `更新 ${name} 失敗`,
     failedSave: name => `儲存 ${name} 失敗`,
     failedClear: key => `清除 ${key} 失敗`,
+    mqtt: {
+      rules: '規則',
+      rulesHint: '規則決定主題收到訊息時要做什麼。變更會在幾秒內生效。',
+      addRule: '新增規則',
+      editRule: '編輯',
+      saveFailed: '儲存失敗',
+      topic: '主題',
+      topicHint: '+ 代表任意一層，# 代表其下全部：home/+/temperature、servers/#',
+      badTopic: '「+」必須單獨佔一層，「#」必須是最後一層。',
+      name: '名稱',
+      namePlaceholder: '選填',
+      actions: {
+        agent: '代理',
+        script: '腳本',
+        message: '通知'
+      },
+      actionHints: {
+        agent: '代理閱讀訊息並依你的說明處理。它可能出錯；不允許出錯的地方請用腳本。',
+        script: '執行你的腳本，不使用 AI。相同的訊息得到相同的結果。',
+        message: '傳送你寫好的文字，不使用 AI。'
+      },
+      prompt: '處理說明',
+      promptPlaceholder: '訊息是什麼意思，各種情況下該做什麼。例如：這是溫度感測器；高於 28 就告訴我，否則保持沉默。',
+      text: '文字',
+      textHint: '{value} 是整則訊息，{topic} 是主題，{state} 或 {data.temp} 是 JSON 訊息中的欄位。',
+      textPlaceholder: '洗衣機：{state}',
+      script: '腳本',
+      scriptHint: dir =>
+        `${dir} 中的 .py 或 .sh 檔案。主題以參數傳入，訊息經由標準輸入傳入。腳本輸出的內容會被傳送；沒有輸出則不傳送。`,
+      chooseScript: '選擇腳本',
+      filter: '代理之前的腳本',
+      filterHint: dir => `選填，來自 ${dir}。代理收到的是腳本的輸出而非原訊息；腳本沒有輸出時代理不會啟動。`,
+      noFilter: '無',
+      deliver: '結果傳送到',
+      deliverLocal: '不傳送，僅在此顯示',
+      deliverTopic: 'MQTT 主題',
+      deliverTopicHint: '該主題必須在下方允許。',
+      cooldown: '間隔（秒）',
+      cooldownHint: '執行後在這段時間內忽略新訊息。0 表示不限制。',
+      onlyChanges: '忽略與上一則相同的訊息',
+      allTools: '給代理全部工具',
+      allToolsHint:
+        '檔案、命令以及自動化擁有的其他工具。僅用於他人無法寫入的主題。未開啟時，代理只能搜尋網頁並發布到下方允許的主題。',
+      publish: 'Hermes 可以發布到的主題',
+      publishHint: '每行一個，可使用 + 和 #。清單為空時 Hermes 不能發布任何內容。',
+      message: '訊息',
+      lastMessage: '最近訊息',
+      lastRun: '最近執行',
+      noMessages: '還沒有訊息。',
+      skipped: {
+        retained: 'Broker 先前儲存的訊息，已忽略',
+        unchanged: '與上一則相同，已忽略',
+        cooldown: '間隔期內，已忽略',
+        limit: '已忽略：達到每小時代理執行上限',
+        busy: '已忽略：等待的訊息過多',
+        unreadable: '不是文字，已忽略'
+      },
+      runStates: {
+        running: '執行中',
+        delivered: '已傳送',
+        saved: '已完成',
+        silent: '沒有要傳送的內容',
+        failed: '失敗'
+      },
+      tryRule: '試執行',
+      tryHint: '規則會像剛收到這則訊息一樣執行，結果會真的傳送。',
+      tryOffline: '連線到 Broker 後才能試執行。',
+      run: '執行',
+      runFailed: '無法執行規則',
+      deleteTitle: name => `刪除規則「${name}」？`,
+      deleteHint: '腳本檔案和主題保持不變。'
+    },
     fieldCopy: {
+      MQTT_URL: {
+        label: 'Broker 位址',
+        help: '例如 mqtt://192.168.1.10:1883，或使用加密的 mqtts://broker.example.com:8883。'
+      },
+      MQTT_USERNAME: { label: '使用者名稱', help: 'Broker 要求時填寫。' },
+      MQTT_PASSWORD: { label: '密碼', help: 'Broker 要求時填寫。' },
+      MQTT_HOME_CHANNEL: { label: '預設主題', help: '自動化傳送到 MQTT 但未指定主題時使用。' },
       TELEGRAM_BOT_TOKEN: {
         label: 'Bot Token',
         help: '用 @BotFather 建立機器人，然後貼上它給您的 Token。',

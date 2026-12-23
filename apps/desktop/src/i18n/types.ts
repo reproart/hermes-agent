@@ -841,6 +841,55 @@ export interface Translations {
     failedUpdate: (name: string) => string
     failedSave: (name: string) => string
     failedClear: (key: string) => string
+    mqtt: {
+      rules: string
+      rulesHint: string
+      addRule: string
+      editRule: string
+      saveFailed: string
+      topic: string
+      topicHint: string
+      badTopic: string
+      name: string
+      namePlaceholder: string
+      actions: Record<'agent' | 'message' | 'script', string>
+      actionHints: Record<'agent' | 'message' | 'script', string>
+      prompt: string
+      promptPlaceholder: string
+      text: string
+      textHint: string
+      textPlaceholder: string
+      script: string
+      scriptHint: (dir: string) => string
+      chooseScript: string
+      filter: string
+      filterHint: (dir: string) => string
+      noFilter: string
+      deliver: string
+      deliverLocal: string
+      deliverTopic: string
+      deliverTopicHint: string
+      cooldown: string
+      cooldownHint: string
+      onlyChanges: string
+      allTools: string
+      allToolsHint: string
+      publish: string
+      publishHint: string
+      message: string
+      lastMessage: string
+      lastRun: string
+      noMessages: string
+      skipped: Record<string, string>
+      runStates: Record<string, string>
+      tryRule: string
+      tryHint: string
+      tryOffline: string
+      run: string
+      runFailed: string
+      deleteTitle: (name: string) => string
+      deleteHint: string
+    }
     fieldCopy: Record<string, { label?: string; help?: string; placeholder?: string }>
     platformIntro: Record<string, string>
   }

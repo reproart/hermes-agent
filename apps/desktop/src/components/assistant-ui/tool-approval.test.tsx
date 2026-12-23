@@ -71,6 +71,23 @@ describe('PendingToolApproval', () => {
     expect(screen.getByRole('button', { name: /Reject/ })).toBeTruthy()
   })
 
+  it('shows an event for the calendar in full, with only yes and no', async () => {
+    const request = mockGateway()
+
+    $activeSessionId.set('sess-1')
+    setApprovalRequest({ command: 'Doctor\n15:00–16:00', confirm: true, description: 'Add to the calendar?', sessionId: 'sess-1' })
+    render(<PendingToolApproval part={part('calendar')} />)
+
+    expect(screen.getByText('Add to the calendar?')).toBeTruthy()
+    expect(screen.getByText(/15:00–16:00/)).toBeTruthy()
+    expect(screen.getAllByRole('button')).toHaveLength(2)
+
+    fireEvent.click(screen.getByRole('button', { name: /Confirm/ }))
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('approval.respond', { choice: 'once', session_id: 'sess-1' })
+    )
+  })
+
   it('sends approval.respond {choice: "once"} and clears the request on Run', async () => {
     const request = mockGateway()
     setRequest()

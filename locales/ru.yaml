@@ -379,3 +379,20 @@ Future messages in this room will use that transcript until `/reset` or another 
 
 cron:
   budget_reached: "⏸ «{name}» не запущено: фоновые запуски уже потратили сегодня ${spent}, а дневной лимит — ${limit}. Они продолжатся завтра или сразу, как вы поднимете лимит."
+
+confirm:
+  accept: "Подтвердить"
+  decline: "Отклонить"
+  reply: "Ответьте {approve}, чтобы подтвердить, или {deny}, чтобы отклонить."
+
+calendar:
+  add: "Добавить в календарь?"
+  busy: "В это же время"
+  calendar: "Календарь"
+  daily: "Каждый день"
+  weekly: "Каждую неделю"
+  monthly: "Каждый месяц"
+  yearly: "Каждый год"
+  until: "до {date}"
+  alert: "Напоминание: за {minutes} мин"
+  weekdays: "пн вт ср чт пт сб вс"

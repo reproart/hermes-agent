@@ -1444,7 +1444,9 @@ class AIAgent:
             review_memory=review_memory,
             review_skills=review_skills,
         )
-        t = threading.Thread(target=target, daemon=True, name="bg-review")
+        from tools.approval import carry_unattended
+
+        t = threading.Thread(target=carry_unattended(target), daemon=True, name="bg-review")
         t.start()
 
     def _build_memory_write_metadata(

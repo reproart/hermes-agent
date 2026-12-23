@@ -3294,8 +3294,11 @@ class TelegramAdapter(BasePlatformAdapter):
         self, chat_id: str, command: str, session_key: str,
         description: str = "dangerous command",
         metadata: Optional[Dict[str, Any]] = None,
+        confirm: bool = False,
     ) -> SendResult:
         """Send an inline-keyboard approval prompt with interactive buttons.
+
+        ``confirm``: a question about one action (``tools.approval.confirm_with_user``), answered with yes or no.
 
         The buttons call ``resolve_gateway_approval()`` to unblock the waiting
         agent thread — same mechanism as the text ``/approve`` flow.
@@ -3322,7 +3325,15 @@ class TelegramAdapter(BasePlatformAdapter):
                 self._approval_counter = itertools.count(1)
             approval_id = next(self._approval_counter)
 
-            keyboard = InlineKeyboardMarkup([
+            if confirm:
+                from agent.i18n import t
+
+                text = f"<b>{_html.escape(description)}</b>\n\n{_html.escape(cmd_preview)}"
+                rows = [[
+                    InlineKeyboardButton(f"✅ {t('confirm.accept')}", callback_data=f"ea:once:{approval_id}"),
+                    InlineKeyboardButton(f"❌ {t('confirm.decline')}", callback_data=f"ea:deny:{approval_id}"),
+                ]]
+            keyboard = InlineKeyboardMarkup(rows if confirm else [
                 [
                     InlineKeyboardButton("✅ Allow Once", callback_data=f"ea:once:{approval_id}"),
                     InlineKeyboardButton("✅ Session", callback_data=f"ea:session:{approval_id}"),

@@ -106,6 +106,24 @@ class TestTelegramExecApproval:
         assert kwargs["reply_markup"] is not None  # InlineKeyboardMarkup
 
     @pytest.mark.asyncio
+    async def test_a_question_about_one_action_has_only_yes_and_no(self, monkeypatch):
+        import gateway.platforms.telegram as telegram_platform
+
+        monkeypatch.setenv("HERMES_LANGUAGE", "ru")
+        monkeypatch.setattr(telegram_platform, "InlineKeyboardButton", lambda text, callback_data: (text, callback_data.split(":")[1]))
+        monkeypatch.setattr(telegram_platform, "InlineKeyboardMarkup", lambda rows: rows)
+        adapter = _make_adapter()
+        adapter._bot.send_message = AsyncMock(return_value=MagicMock(message_id=42))
+
+        await adapter.send_exec_approval(
+            chat_id="12345", command="Врач <15:00>", session_key="s", description="Добавить?", confirm=True
+        )
+
+        kwargs = adapter._bot.send_message.call_args[1]
+        assert kwargs["reply_markup"] == [[("✅ Подтвердить", "once"), ("❌ Отклонить", "deny")]]
+        assert "Врач &lt;15:00&gt;" in kwargs["text"] and "Command" not in kwargs["text"]
+
+    @pytest.mark.asyncio
     async def test_stores_approval_state(self):
         adapter = _make_adapter()
         mock_msg = MagicMock()

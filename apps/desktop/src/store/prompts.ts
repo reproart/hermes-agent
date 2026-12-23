@@ -71,6 +71,8 @@ export interface ApprovalRequest extends KeyedPrompt {
   // false when the backend won't honor a permanent allow (tirith warning) → hide "Always allow".
   allowPermanent?: boolean
   command: string
+  /** A question about one action (an event for the calendar), not about a command: yes or no, each time. */
+  confirm?: boolean
   description: string
 }
 

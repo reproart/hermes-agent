@@ -379,3 +379,20 @@ Future messages in this room will use that transcript until `/reset` or another 
 
 cron:
   budget_reached: "⏸ “{name}” is nie uitgevoer nie: agtergrondlopies het vandag reeds ${spent} gebruik, en die daaglikse limiet is ${limit}. Hulle gaan môre voort, of sodra jy die limiet verhoog."
+
+confirm:
+  accept: "Bevestig"
+  decline: "Weier"
+  reply: "Antwoord {approve} om te bevestig of {deny} om te weier."
+
+calendar:
+  add: "Voeg by die kalender?"
+  busy: "Op dieselfde tyd"
+  calendar: "Kalender"
+  daily: "Elke dag"
+  weekly: "Elke week"
+  monthly: "Elke maand"
+  yearly: "Elke jaar"
+  until: "tot {date}"
+  alert: "Herinnering: {minutes} min vooraf"
+  weekdays: "Ma Di Wo Do Vr Sa So"

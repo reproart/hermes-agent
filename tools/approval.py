@@ -47,6 +47,38 @@ _approval_tool_call_id: contextvars.ContextVar[str] = contextvars.ContextVar(
 )
 
 
+# Set for the length of one unattended run. It used to be an environment variable, which the first scheduled job left
+# behind for the whole process: from then on every chat of the gateway or the app counted as unattended too.
+_unattended: contextvars.ContextVar[bool] = contextvars.ContextVar("approval_unattended", default=False)
+
+
+def enter_unattended_run() -> contextvars.Token[bool]:
+    """Nobody is there to approve anything until ``leave_unattended_run``: this is a scheduled job."""
+    return _unattended.set(True)
+
+
+def leave_unattended_run(token: contextvars.Token[bool]) -> None:
+    _unattended.reset(token)
+
+
+def is_unattended() -> bool:
+    return _unattended.get() or env_var_enabled("HERMES_CRON_SESSION")
+
+
+def carry_unattended(target):
+    """Wrap ``target`` for another thread, so that a subagent of a scheduled job is unattended as well."""
+    unattended = is_unattended()
+
+    def run(*args, **kwargs):
+        token = _unattended.set(unattended)
+        try:
+            return target(*args, **kwargs)
+        finally:
+            _unattended.reset(token)
+
+    return run
+
+
 def _fire_approval_hook(hook_name: str, **kwargs) -> None:
     """Invoke a plugin lifecycle hook for the approval system.
 
@@ -145,7 +177,7 @@ def _is_gateway_approval_context() -> bool:
     fall through to the gateway branch would submit a pending approval
     with no listener and block the job indefinitely.
     """
-    if env_var_enabled("HERMES_CRON_SESSION"):
+    if is_unattended():
         return False
     if env_var_enabled("HERMES_GATEWAY_SESSION"):
         return True
@@ -1182,7 +1214,7 @@ def check_dangerous_command(command: str, env_type: str,
 
     if not is_cli and not is_gateway:
         # Cron sessions: respect cron_mode config
-        if env_var_enabled("HERMES_CRON_SESSION"):
+        if is_unattended():
             if _get_cron_approval_mode() == "deny":
                 return {
                     "approved": False,
@@ -1422,7 +1454,7 @@ def check_all_command_guards(command: str, env_type: str,
     # flows, we do not block on approvals and we skip external guard work.
     if not is_cli and not is_gateway and not is_ask:
         # Cron sessions: respect cron_mode config
-        if env_var_enabled("HERMES_CRON_SESSION"):
+        if is_unattended():
             if _get_cron_approval_mode() == "deny":
                 # Run detection to get a description for the block message
                 is_dangerous, _pk, description = detect_dangerous_command(command)
@@ -1711,7 +1743,7 @@ def check_execute_code_guard(code: str, env_type: str) -> dict:
     is_ask = env_var_enabled("HERMES_EXEC_ASK")
 
     # Cron: no user is present to approve arbitrary code.
-    if env_var_enabled("HERMES_CRON_SESSION"):
+    if is_unattended():
         if _get_cron_approval_mode() == "deny":
             return {
                 "approved": False,
@@ -1856,12 +1888,24 @@ def check_execute_code_guard(code: str, env_type: str) -> dict:
 # MCP elicitation entry point
 # =========================================================================
 
+def confirm_with_user(details: str, question: str) -> str:
+    """Ask the user to agree to one action that is not a command, e.g. adding an event to their calendar.
+
+    Asked every time: neither YOLO mode nor an earlier "always" answers it. ``details`` is what will be done, in full.
+    Returns ``"accept"``, ``"decline"``, ``"cancel"`` (no answer in time) or ``"unattended"`` (nobody to ask).
+    """
+    if is_unattended():
+        return "unattended"
+    return request_elicitation_consent(details, question, surface="confirm", kind="confirm")
+
+
 def request_elicitation_consent(
     message: str,
     description: str,
     *,
     timeout_seconds: int | None = None,
     surface: str = "mcp-elicitation",
+    kind: str = "",
 ) -> str:
     """Route an MCP elicitation request to whichever approval surface owns
     the active session and return a normalized result.
@@ -1900,6 +1944,9 @@ def request_elicitation_consent(
             "pattern_key": "mcp_elicitation",
             "pattern_keys": ["mcp_elicitation"],
         }
+        if kind:
+            # Lets a surface word it as a question about an action, not as a dangerous command.
+            approval_data.update(kind=kind, allow_permanent=False)
         try:
             decision = _await_gateway_decision(
                 session_key, notify_cb, approval_data, surface=surface,
@@ -1922,11 +1969,20 @@ def request_elicitation_consent(
     # CLI / TUI path. allow_permanent=False because elicitation is a
     # per-call confirmation — there is no pattern to remember.
     try:
+        callback = None
+        if kind:
+            from tools.delegate_tool import _subagent_auto_approve
+            from tools.terminal_tool import _get_approval_callback
+
+            callback = _get_approval_callback()
+            if callback is _subagent_auto_approve:
+                return "decline"  # that is the user agreeing to commands beforehand, not to this
         choice = prompt_dangerous_approval(
             message,
             description,
             timeout_seconds=timeout_seconds,
             allow_permanent=False,
+            approval_callback=callback,
         )
     except Exception as exc:
         logger.error(

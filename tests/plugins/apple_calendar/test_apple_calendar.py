@@ -103,3 +103,85 @@ def test_scheduled_runs_that_read_the_calendar_get_nothing_dangerous(monkeypatch
     assert "enabled_toolsets" not in specs["important-mail"], "the calendar does not change a job that only reads mail"
     tools = {name for toolsets in readers for toolset in toolsets for name in resolve_toolset(toolset)}
     assert not tools & {"terminal", "execute_code", "write_file", "patch", "read_file", "web_extract", "browser_navigate", "send_message", "delegate_task", "memory"}
+
+
+# -- adding ------------------------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def adding(mac, monkeypatch):
+    """The Mac takes events; ``adding.answer`` is what the user says to the question."""
+    from tools import approval
+
+    class Adding:
+        answer = "accept"
+        asked = []
+        saved = []
+
+    Adding.asked, Adding.saved, Adding.mac = [], [], mac
+    calendars = [{"id": "h", "title": "Holidays", "default": False}, {"id": "w", "title": "Work", "default": True}]
+    monkeypatch.setattr(tool, "writable_calendars", lambda: calendars)
+    monkeypatch.setattr(tool, "add_event", lambda e: Adding.saved.append(e) or "id")
+    monkeypatch.setattr(approval, "confirm_with_user", lambda details, question: Adding.asked.append(details) or Adding.answer)
+    monkeypatch.setenv("HERMES_LANGUAGE", "ru")
+    return Adding
+
+
+def add(**args):
+    return call(action="add", **{"title": "Врач", "start": "2026-12-24 15:00", **args})
+
+
+def test_the_user_sees_everything_that_is_saved(adding):
+    adding.mac.events = [event("Планёрка", "2026-12-24T15:30", "2026-12-24T16:30"), event("Обед", "2026-12-24T13:00", "2026-12-24T15:00")]
+    out = add(location="ул. Мира, 5", notes="Взять полис", alert_minutes=30, repeat="weekly", repeat_until="2027-01-31")
+
+    assert out["added"] == "Врач" and out["at_the_same_time"] == ["Планёрка 15:30–16:30"]
+    [details] = adding.asked
+    for part in ("Врач", "2026-12-24 (чт) 15:00–16:00", "Каждую неделю, до 2027-01-31", "ул. Мира, 5", "Календарь: Work", "за 30 мин", "Взять полис", "Планёрка 15:30–16:30"):
+        assert part in details
+    [saved] = adding.saved
+    assert (saved["calendar_id"], saved["end"] - saved["start"], saved["all_day"], saved["alert_minutes"]) == ("w", 3600, False, 30)
+    json.dumps(saved)
+
+
+@pytest.mark.parametrize("answer", ["decline", "cancel", "unattended"])
+def test_nothing_is_saved_without_a_yes(adding, answer):
+    adding.answer = answer
+    assert "error" in add() and not adding.saved
+
+
+def test_whole_days(adding):
+    assert add(start="2026-12-24", end="2026-12-26")["when"] == "2026-12-24 (чт) – 2026-12-26 (сб)"
+    assert adding.saved[0]["all_day"] and adding.saved[0]["end"] - adding.saved[0]["start"] == 2 * 86400
+
+
+def test_calendars(adding, monkeypatch):
+    assert add(calendar="holidays")["calendar"] == "Holidays"
+    assert "Holidays, Work" in add(calendar="Family")["error"]
+    monkeypatch.setattr(tool, "_calendars", lambda: ["Holidays"])
+    assert add()["calendar"] == "Holidays" and "error" in add(calendar="Work")
+
+
+@pytest.mark.parametrize("args", [
+    {"title": " "}, {"start": "tomorrow"}, {"end": "2026-12-24 14:00"}, {"end": "2026-12-25"}, {"repeat": "hourly"},
+    {"repeat_until": "2027-01-01"}, {"repeat": "daily", "repeat_until": "2026-01-01"},
+])
+def test_what_makes_no_sense_is_refused_before_the_user_is_asked(adding, args):
+    assert "error" in add(**args) and not adding.asked
+
+
+def test_the_same_event_is_not_added_twice(adding):
+    adding.mac.events = [event("врач", "2026-12-24T15:00", "2026-12-24T16:00")]
+    assert "already" in add()["error"] and not adding.asked
+
+
+def test_a_scheduled_run_adds_nothing_even_when_commands_are_allowed(adding, monkeypatch):
+    from tools import approval
+
+    monkeypatch.setattr(approval, "_YOLO_MODE_FROZEN", True)
+    token = approval.enter_unattended_run()
+    try:
+        assert "Nobody is here" in add()["error"]
+    finally:
+        approval.leave_unattended_run(token)
+    assert not adding.saved and add()["added"]

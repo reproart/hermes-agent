@@ -1,6 +1,6 @@
 name: apple_calendar
 version: 1.0.0
-description: "Reads events from the Calendar app on this Mac (iCloud, Google, Exchange). Never adds, changes or deletes them."
+description: "Reads events from the Calendar app on this Mac (iCloud, Google, Exchange) and adds new ones after the user has confirmed each. Never changes or deletes any."
 author: Hermes Agent
 kind: backend
 provides_tools:

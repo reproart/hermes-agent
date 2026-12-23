@@ -2365,6 +2365,7 @@ export const zh: Translations = {
     approval: {
       gatewayDisconnected: 'Hermes 网关未连接',
       sendFailed: '无法发送审批响应',
+      confirm: '确认',
       run: '运行',
       command: '命令',
       moreOptions: '更多审批选项',

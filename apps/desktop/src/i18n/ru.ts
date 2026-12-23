@@ -2531,6 +2531,7 @@ export const ru: Translations = {
     approval: {
       gatewayDisconnected: 'Шлюз Hermes не подключён',
       sendFailed: 'Не удалось отправить ответ',
+      confirm: 'Подтвердить',
       run: 'Выполнить',
       command: 'Команда',
       moreOptions: 'Другие варианты',

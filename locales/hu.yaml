@@ -379,3 +379,20 @@ Future messages in this room will use that transcript until `/reset` or another 
 
 cron:
   budget_reached: "⏸ „{name}” nem futott le: a háttérfutások ma már ${spent} összeget használtak el, a napi keret ${limit}. Holnap folytatódnak, vagy amint megemeled a keretet."
+
+confirm:
+  accept: "Megerősítés"
+  decline: "Elutasítás"
+  reply: "Válaszolj {approve} a megerősítéshez vagy {deny} az elutasításhoz."
+
+calendar:
+  add: "Hozzáadjam a naptárhoz?"
+  busy: "Ugyanekkor"
+  calendar: "Naptár"
+  daily: "Minden nap"
+  weekly: "Minden héten"
+  monthly: "Minden hónapban"
+  yearly: "Minden évben"
+  until: "eddig: {date}"
+  alert: "Emlékeztető: {minutes} perccel előtte"
+  weekdays: "H K Sze Cs P Szo V"

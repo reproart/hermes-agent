@@ -379,3 +379,20 @@ Future messages in this room will use that transcript until `/reset` or another 
 
 cron:
   budget_reached: "⏸ «{name}» non è stato eseguito: le attività in background hanno già speso ${spent} oggi e il limite giornaliero è ${limit}. Riprenderanno domani o appena alzi il limite."
+
+confirm:
+  accept: "Conferma"
+  decline: "Rifiuta"
+  reply: "Rispondi {approve} per confermare o {deny} per rifiutare."
+
+calendar:
+  add: "Aggiungere al calendario?"
+  busy: "Alla stessa ora"
+  calendar: "Calendario"
+  daily: "Ogni giorno"
+  weekly: "Ogni settimana"
+  monthly: "Ogni mese"
+  yearly: "Ogni anno"
+  until: "fino al {date}"
+  alert: "Avviso: {minutes} min prima"
+  weekdays: "lun mar mer gio ven sab dom"

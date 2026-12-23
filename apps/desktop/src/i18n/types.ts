@@ -1739,6 +1739,7 @@ export interface Translations {
     approval: {
       gatewayDisconnected: string
       sendFailed: string
+      confirm: string
       run: string
       command: string
       moreOptions: string

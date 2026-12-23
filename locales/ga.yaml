@@ -383,3 +383,20 @@ Future messages in this room will use that transcript until `/reset` or another 
 
 cron:
   budget_reached: "⏸ Níor ritheadh “{name}”: tá ${spent} caite cheana inniu ag rití sa chúlra, agus is é ${limit} an teorainn laethúil. Leanfaidh siad amárach, nó a luaithe a ardóidh tú an teorainn."
+
+confirm:
+  accept: "Deimhnigh"
+  decline: "Diúltaigh"
+  reply: "Freagair {approve} chun deimhniú nó {deny} chun diúltú."
+
+calendar:
+  add: "Cuir leis an bhféilire?"
+  busy: "Ag an am céanna"
+  calendar: "Féilire"
+  daily: "Gach lá"
+  weekly: "Gach seachtain"
+  monthly: "Gach mí"
+  yearly: "Gach bliain"
+  until: "go dtí {date}"
+  alert: "Foláireamh: {minutes} nóim roimhe"
+  weekdays: "Luan Máirt Céad Déar Aoine Sath Domh"

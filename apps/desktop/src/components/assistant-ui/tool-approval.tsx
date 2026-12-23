@@ -36,7 +36,8 @@ import type { ToolPart } from './tool-fallback-model'
 // approval at a time, so the single pending row of those tools IS the row that
 // raised it. The command/description text comes from `$approvalRequest` (the
 // event payload), which is the only place that data reliably exists.
-export const APPROVAL_TOOLS = new Set(['terminal', 'execute_code'])
+// `calendar` asks before it adds an event (tools/approval.py::confirm_with_user).
+export const APPROVAL_TOOLS = new Set(['calendar', 'execute_code', 'terminal'])
 
 // Canonical gateway choices (ui-tui/src/components/prompts.tsx).
 type ApprovalChoice = 'once' | 'session' | 'always' | 'deny'
@@ -49,6 +50,19 @@ export const PendingToolApproval: FC<{ part: ToolPart }> = ({ part }) => {
   }
 
   return <ApprovalBar request={request} />
+}
+
+function Details({ className, text }: { className?: string; text: string }) {
+  return (
+    <pre
+      className={cn(
+        'max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-md border border-(--ui-stroke-tertiary) bg-(--ui-chat-surface-background) px-2.5 py-1.5 font-sans text-xs leading-snug text-foreground',
+        className
+      )}
+    >
+      {text.trim()}
+    </pre>
+  )
 }
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.platform)
@@ -127,7 +141,9 @@ const ApprovalBar: FC<{ request: ApprovalRequest }> = ({ request }) => {
 
   return (
     <div className="mt-1 ps-5" data-slot="tool-approval-inline">
-      <div className="flex items-center gap-2.5">
+      {request.confirm && <p className="mb-1.5 text-sm font-medium">{request.description}</p>}
+      {request.confirm && <Details text={request.command} />}
+      <div className={cn('flex items-center gap-2.5', request.confirm && 'mt-2')}>
         <div className="inline-flex h-6 items-stretch overflow-hidden rounded-md border border-primary/25 bg-primary/10 text-primary">
           <Button
             className="h-full gap-1 rounded-none px-2 text-xs font-medium text-primary hover:bg-primary/15 hover:text-primary"
@@ -136,41 +152,49 @@ const ApprovalBar: FC<{ request: ApprovalRequest }> = ({ request }) => {
             size="xs"
             variant="ghost"
           >
-            {submitting === 'once' ? <Loader2 className="size-3 animate-spin" /> : copy.run}
+            {submitting === 'once' ? (
+              <Loader2 className="size-3 animate-spin" />
+            ) : request.confirm ? (
+              copy.confirm
+            ) : (
+              copy.run
+            )}
             {submitting !== 'once' && <span className="text-[0.625rem] text-primary/60">{isMac ? '⌘⏎' : 'Ctrl⏎'}</span>}
           </Button>
-          <span aria-hidden className="w-px self-stretch bg-primary/20" />
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                aria-label={copy.moreOptions}
-                className="h-full w-5 rounded-none px-0 text-primary hover:bg-primary/15 hover:text-primary"
-                disabled={busy}
-                size="xs"
-                variant="ghost"
-              >
-                <ChevronDown className="size-3" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="min-w-44">
-              <DropdownMenuItem onSelect={() => void respond('session')}>{copy.allowSession}</DropdownMenuItem>
-              {allowPermanent && (
-                <DropdownMenuItem
-                  onSelect={() => {
-                    // Defer one tick so the menu fully unmounts before the dialog
-                    // mounts — otherwise Radix's focus-return races the dialog and
-                    // dismisses it via onInteractOutside.
-                    setTimeout(() => setConfirmAlways(true), 0)
-                  }}
+          {!request.confirm && <span aria-hidden className="w-px self-stretch bg-primary/20" />}
+          {!request.confirm && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  aria-label={copy.moreOptions}
+                  className="h-full w-5 rounded-none px-0 text-primary hover:bg-primary/15 hover:text-primary"
+                  disabled={busy}
+                  size="xs"
+                  variant="ghost"
                 >
-                  {copy.alwaysAllowMenu}
+                  <ChevronDown className="size-3" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="min-w-44">
+                <DropdownMenuItem onSelect={() => void respond('session')}>{copy.allowSession}</DropdownMenuItem>
+                {allowPermanent && (
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      // Defer one tick so the menu fully unmounts before the dialog
+                      // mounts — otherwise Radix's focus-return races the dialog and
+                      // dismisses it via onInteractOutside.
+                      setTimeout(() => setConfirmAlways(true), 0)
+                    }}
+                  >
+                    {copy.alwaysAllowMenu}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem onSelect={() => void respond('deny')} variant="destructive">
+                  {copy.reject}
                 </DropdownMenuItem>
-              )}
-              <DropdownMenuItem onSelect={() => void respond('deny')} variant="destructive">
-                {copy.reject}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
 
         <Button
@@ -184,7 +208,7 @@ const ApprovalBar: FC<{ request: ApprovalRequest }> = ({ request }) => {
           {submitting !== 'deny' && <span className="text-[0.625rem] opacity-55">Esc</span>}
         </Button>
 
-        {hasCommand && (
+        {hasCommand && !request.confirm && (
           <Button
             aria-expanded={showCommand}
             className="h-6 gap-1 rounded-md px-1.5 text-xs font-normal text-(--ui-text-tertiary) hover:text-foreground"
@@ -198,10 +222,8 @@ const ApprovalBar: FC<{ request: ApprovalRequest }> = ({ request }) => {
         )}
       </div>
 
-      {showCommand && hasCommand && (
-        <pre className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md border border-(--ui-stroke-tertiary) bg-(--ui-chat-surface-background) px-2.5 py-1.5 font-mono text-xs leading-snug text-foreground">
-          {request.command.trim()}
-        </pre>
+      {showCommand && hasCommand && !request.confirm && (
+        <Details className="mt-1.5 max-h-40 font-mono" text={request.command} />
       )}
 
       <Dialog onOpenChange={setConfirmAlways} open={confirmAlways}>

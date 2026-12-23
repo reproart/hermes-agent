@@ -1,4 +1,4 @@
-"""The Mac's calendar for the agent — bundled plugin with one opt-in, read-only ``calendar`` tool, on macOS only.
+"""The Mac's calendar for the agent — bundled plugin with one opt-in ``calendar`` tool, on macOS only.
 
 Off until the user turns the toolset on (Skills & Tools, or ``hermes tools``).
 """

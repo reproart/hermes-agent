@@ -36,6 +36,7 @@ from toolsets import TOOLSETS
 # not natively known (named custom providers, third-party aggregators, etc.).
 # Must match hermes_cli.runtime_provider.RUNTIME_PROVIDER_TYPE_CUSTOM.
 _RUNTIME_PROVIDER_CUSTOM = "custom"
+from tools.approval import carry_unattended
 from tools import file_state
 from tools.terminal_tool import set_approval_callback as _set_subagent_approval_cb
 from utils import base_url_hostname, is_truthy_value
@@ -1654,7 +1655,7 @@ def _run_single_child(
                 stream_callback=_relay_child_text,
             )
 
-        _child_future = _timeout_executor.submit(_run_with_thread_capture)
+        _child_future = _timeout_executor.submit(carry_unattended(_run_with_thread_capture))
         try:
             result = _child_future.result(timeout=child_timeout)
         except Exception as _timeout_exc:
@@ -2348,7 +2349,7 @@ def delegate_task(
             futures = {}
             for i, t, child in children:
                 future = executor.submit(
-                    _run_single_child,
+                    carry_unattended(_run_single_child),
                     task_index=i,
                     goal=t["goal"],
                     child=child,

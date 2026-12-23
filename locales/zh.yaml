@@ -379,3 +379,20 @@ Future messages in this room will use that transcript until `/reset` or another 
 
 cron:
   budget_reached: "⏸ “{name}”未运行：后台运行今天已花费 ${spent}，每日上限为 ${limit}。明天或提高上限后将继续。"
+
+confirm:
+  accept: "确认"
+  decline: "拒绝"
+  reply: "回复 {approve} 确认，或回复 {deny} 拒绝。"
+
+calendar:
+  add: "添加到日历？"
+  busy: "同一时间"
+  calendar: "日历"
+  daily: "每天"
+  weekly: "每周"
+  monthly: "每月"
+  yearly: "每年"
+  until: "直到 {date}"
+  alert: "提醒：提前 {minutes} 分钟"
+  weekdays: "周一 周二 周三 周四 周五 周六 周日"

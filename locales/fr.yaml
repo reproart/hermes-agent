@@ -379,3 +379,20 @@ Future messages in this room will use that transcript until `/reset` or another 
 
 cron:
   budget_reached: "⏸ « {name} » n’a pas été lancé : les tâches de fond ont déjà dépensé ${spent} aujourd’hui et la limite quotidienne est de ${limit}. Elles reprendront demain, ou dès que vous relèverez la limite."
+
+confirm:
+  accept: "Confirmer"
+  decline: "Refuser"
+  reply: "Répondez {approve} pour confirmer ou {deny} pour refuser."
+
+calendar:
+  add: "Ajouter au calendrier ?"
+  busy: "Au même moment"
+  calendar: "Calendrier"
+  daily: "Chaque jour"
+  weekly: "Chaque semaine"
+  monthly: "Chaque mois"
+  yearly: "Chaque année"
+  until: "jusqu’au {date}"
+  alert: "Rappel : {minutes} min avant"
+  weekdays: "lun mar mer jeu ven sam dim"

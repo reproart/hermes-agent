@@ -2201,6 +2201,7 @@ export const en: Translations = {
     approval: {
       gatewayDisconnected: 'Hermes gateway is not connected',
       sendFailed: 'Could not send approval response',
+      confirm: 'Confirm',
       run: 'Run',
       command: 'Command',
       moreOptions: 'More approval options',

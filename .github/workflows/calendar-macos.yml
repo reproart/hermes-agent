@@ -33,6 +33,11 @@ jobs:
             for client in $clients; do grant "$db" "$client"; done
           done
           sudo pkill -9 tccd || true
+      # The agent's side needs a few of Hermes' own packages.
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q pyyaml==6.0.3 ruamel.yaml==0.18.17 python-dotenv==1.2.2
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
       - run: node apps/desktop/scripts/check-calendar-macos.cjs
       - name: Who macOS held responsible
         if: failure()

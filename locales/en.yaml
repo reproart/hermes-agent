@@ -391,3 +391,20 @@ gateway:
 
 cron:
   budget_reached: "⏸ “{name}” was not run: background runs have already used ${spent} today, and the daily limit is ${limit}. They go on tomorrow, or as soon as you raise the limit."
+
+confirm:
+  accept: "Confirm"
+  decline: "Decline"
+  reply: "Reply {approve} to confirm or {deny} to decline."
+
+calendar:
+  add: "Add to the calendar?"
+  busy: "At the same time"
+  calendar: "Calendar"
+  daily: "Every day"
+  weekly: "Every week"
+  monthly: "Every month"
+  yearly: "Every year"
+  until: "until {date}"
+  alert: "Alert: {minutes} min before"
+  weekdays: "Mon Tue Wed Thu Fri Sat Sun"

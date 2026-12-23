@@ -15591,11 +15591,15 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
 
                 cmd = approval_data.get("command", "")
                 desc = approval_data.get("description", "dangerous command")
+                is_confirm = approval_data.get("kind") == "confirm"
+                _send_buttons = getattr(type(_status_adapter), "send_exec_approval", None)
+                if is_confirm and _send_buttons and "confirm" not in inspect.signature(_send_buttons).parameters:
+                    _send_buttons = None  # it could only offer "always allow this command"
 
                 # Prefer button-based approval when the adapter supports it.
                 # Check the *class* for the method, not the instance — avoids
                 # false positives from MagicMock auto-attribute creation in tests.
-                if getattr(type(_status_adapter), "send_exec_approval", None) is not None:
+                if _send_buttons is not None:
                     try:
                         _approval_fut = safe_schedule_threadsafe(
                             _status_adapter.send_exec_approval(
@@ -15604,6 +15608,7 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
                                 session_key=_approval_session_key,
                                 description=desc,
                                 metadata=_status_thread_metadata,
+                                **({"confirm": True} if is_confirm else {}),
                             ),
                             _loop_for_step,
                             logger=logger,
@@ -15636,6 +15641,8 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
                     f"Reply `{_p}approve` to execute, `{_p}approve session` to approve this pattern "
                     f"for the session, `{_p}approve always` to approve permanently, or `{_p}deny` to cancel."
                 )
+                if is_confirm:
+                    msg = f"**{desc}**\n\n{cmd}\n\n" + t("confirm.reply", approve=f"`{_p}approve`", deny=f"`{_p}deny`")
                 try:
                     _approval_send_fut = safe_schedule_threadsafe(
                         _status_adapter.send(

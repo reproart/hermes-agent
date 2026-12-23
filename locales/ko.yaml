@@ -379,3 +379,20 @@ Future messages in this room will use that transcript until `/reset` or another 
 
 cron:
   budget_reached: "⏸ “{name}”이(가) 실행되지 않았습니다. 백그라운드 실행이 오늘 이미 ${spent}를 사용했으며 일일 한도는 ${limit}입니다. 내일 또는 한도를 올리면 다시 시작됩니다."
+
+confirm:
+  accept: "확인"
+  decline: "거부"
+  reply: "확인하려면 {approve}, 거부하려면 {deny}로 답장하세요."
+
+calendar:
+  add: "캘린더에 추가할까요?"
+  busy: "같은 시간"
+  calendar: "캘린더"
+  daily: "매일"
+  weekly: "매주"
+  monthly: "매월"
+  yearly: "매년"
+  until: "{date}까지"
+  alert: "알림: {minutes}분 전"
+  weekdays: "월 화 수 목 금 토 일"

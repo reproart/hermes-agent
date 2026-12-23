@@ -993,6 +993,7 @@ export function useMessageStream({
           // false only when a tirith warning forbids it; backend omits the field otherwise.
           allowPermanent: payload?.allow_permanent !== false,
           command,
+          confirm: payload?.kind === 'confirm',
           description,
           sessionId: sessionId ?? null
         })

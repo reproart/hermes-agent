@@ -379,3 +379,20 @@ Future messages in this room will use that transcript until `/reset` or another 
 
 cron:
   budget_reached: "⏸「{name}」は実行されませんでした。バックグラウンド実行は今日すでに ${spent} を使い、1 日の上限は ${limit} です。明日、または上限を上げると再開します。"
+
+confirm:
+  accept: "確認"
+  decline: "拒否"
+  reply: "確認するには {approve}、拒否するには {deny} と返信してください。"
+
+calendar:
+  add: "カレンダーに追加しますか？"
+  busy: "同じ時間帯"
+  calendar: "カレンダー"
+  daily: "毎日"
+  weekly: "毎週"
+  monthly: "毎月"
+  yearly: "毎年"
+  until: "{date} まで"
+  alert: "通知：{minutes} 分前"
+  weekdays: "月 火 水 木 金 土 日"

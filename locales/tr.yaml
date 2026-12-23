@@ -379,3 +379,20 @@ Future messages in this room will use that transcript until `/reset` or another 
 
 cron:
   budget_reached: "⏸ “{name}” çalıştırılmadı: arka plan çalıştırmaları bugün ${spent} harcadı, günlük sınır ${limit}. Yarın ya da sınırı yükselttiğinizde devam ederler."
+
+confirm:
+  accept: "Onayla"
+  decline: "Reddet"
+  reply: "Onaylamak için {approve}, reddetmek için {deny} yazın."
+
+calendar:
+  add: "Takvime eklensin mi?"
+  busy: "Aynı saatte"
+  calendar: "Takvim"
+  daily: "Her gün"
+  weekly: "Her hafta"
+  monthly: "Her ay"
+  yearly: "Her yıl"
+  until: "{date} tarihine kadar"
+  alert: "Uyarı: {minutes} dk önce"
+  weekdays: "Pzt Sal Çar Per Cum Cmt Paz"

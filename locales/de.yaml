@@ -379,3 +379,20 @@ Future messages in this room will use that transcript until `/reset` or another 
 
 cron:
   budget_reached: "⏸ „{name}“ wurde nicht ausgeführt: Hintergrundläufe haben heute schon ${spent} verbraucht, das Tageslimit ist ${limit}. Sie laufen morgen weiter oder sobald du das Limit erhöhst."
+
+confirm:
+  accept: "Bestätigen"
+  decline: "Ablehnen"
+  reply: "Antworte {approve} zum Bestätigen oder {deny} zum Ablehnen."
+
+calendar:
+  add: "In den Kalender eintragen?"
+  busy: "Zur selben Zeit"
+  calendar: "Kalender"
+  daily: "Jeden Tag"
+  weekly: "Jede Woche"
+  monthly: "Jeden Monat"
+  yearly: "Jedes Jahr"
+  until: "bis {date}"
+  alert: "Erinnerung: {minutes} Min. vorher"
+  weekdays: "Mo Di Mi Do Fr Sa So"

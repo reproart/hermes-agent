@@ -40,6 +40,7 @@ import { resetSessionBackground } from '@/store/composer-status'
 import { clearNotifications, notify, notifyError } from '@/store/notifications'
 import { requestDesktopOnboarding } from '@/store/onboarding'
 import { $activeGatewayProfile, $newChatProfile, ensureGatewayProfile, normalizeProfileKey } from '@/store/profile'
+import { takeSecondPass } from '@/store/second-pass'
 import {
   $busy,
   $connection,
@@ -328,6 +329,8 @@ interface PromptActionsOptions {
 interface SubmitTextOptions {
   attachments?: ComposerAttachment[]
   fromQueue?: boolean
+  /** Let a fresh run check the answer before it is final */
+  secondPass?: boolean
 }
 
 /** Everything a slash handler needs about the invocation it's serving. */
@@ -700,6 +703,7 @@ export function usePromptActions({
         attachmentRefs = syncedAttachments.map(optimisticAttachmentRef).filter((r): r is string => Boolean(r))
         rewriteOptimistic(sessionId)
         const text = buildContextText(syncedAttachments)
+        const checked = options?.secondPass ? { second_pass: true } : {}
 
         // On sleep/wake the gateway's in-memory session may have been cleared
         // while the desktop app still holds the old session ID. Detect this,
@@ -707,7 +711,7 @@ export function usePromptActions({
         let submitErr: unknown = null
 
         try {
-          await withSessionBusyRetry(() => requestGateway('prompt.submit', { session_id: sessionId, text }))
+          await withSessionBusyRetry(() => requestGateway('prompt.submit', { session_id: sessionId, text, ...checked }))
         } catch (firstErr) {
           if (isSessionNotFoundError(firstErr) && selectedStoredSessionIdRef.current) {
             // Re-register the session in the gateway and get a fresh live ID.
@@ -719,7 +723,7 @@ export function usePromptActions({
 
             if (recoveredId) {
               activeSessionIdRef.current = recoveredId
-              await withSessionBusyRetry(() => requestGateway('prompt.submit', { session_id: recoveredId, text }))
+              await withSessionBusyRetry(() => requestGateway('prompt.submit', { session_id: recoveredId, text, ...checked }))
             } else {
               submitErr = firstErr
             }
@@ -1557,7 +1561,8 @@ export function usePromptActions({
         await requestGateway('prompt.submit', {
           session_id: activeSessionId,
           text: userText,
-          truncate_before_user_ordinal: truncateBeforeUserOrdinal
+          truncate_before_user_ordinal: truncateBeforeUserOrdinal,
+          ...(takeSecondPass() && { second_pass: true })
         })
       } catch (err) {
         updateSessionState(activeSessionId, state => ({

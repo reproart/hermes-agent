@@ -1826,6 +1826,9 @@ export const zh: Translations = {
     ],
     startVoice: '开始语音对话',
     queueMessage: '排队消息',
+    secondPass: '二次核查',
+    secondPassOff: '二次核查：对照来源检查下一条回答',
+    secondPassOn: '下一条回答将被核查',
     steer: '引导当前运行',
     stop: '停止',
     send: '发送',
@@ -2403,7 +2406,7 @@ export const zh: Translations = {
       skip: '跳过',
       send: '发送'
     },
-    toolTitles: {},
+    toolTitles: { second_pass: { done: '已核查回答', pending: '正在核查回答' } },
     toolCounts: {},
     toolText: {
       running: action => `正在运行 ${action}`,
@@ -2456,6 +2459,7 @@ export const zh: Translations = {
       copyFile: '复制文件',
       copyPath: '复制路径',
       outputAlt: '工具输出',
+      draft: '草稿',
       rawResponse: '原始响应',
       copyActivity: '复制活动',
       recoveredOne: '在 1 个失败步骤后已恢复',

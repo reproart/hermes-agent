@@ -4399,6 +4399,23 @@ def run_conversation(
                 ):
                     messages.pop()
 
+                # The user asked for a second pass on this message: what the
+                # model wrote is a draft until a fresh run has checked it.
+                # Only with a call left in the budget for the final answer.
+                if getattr(agent, "second_pass_requested", False):
+                    agent.second_pass_requested = False
+                    if (
+                        final_response
+                        and agent.valid_tool_names
+                        and api_call_count < agent.max_iterations
+                        and agent.iteration_budget.remaining > 0
+                    ):
+                        from agent import second_pass
+
+                        if second_pass.run(agent, messages, final_msg, final_response):
+                            agent._session_messages = messages
+                            continue
+
                 messages.append(final_msg)
                 
                 _turn_exit_reason = f"text_response(finish_reason={finish_reason})"

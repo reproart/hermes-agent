@@ -246,6 +246,34 @@ export function appendAssistantTextPart(parts: ChatMessagePart[], delta: string)
   return next
 }
 
+/**
+ * After a second pass (agent/second_pass.py) the text before the check is only a draft: it moves into the card of the
+ * check, and what the model wrote afterwards is the answer. A check that failed has no report, and its draft stays.
+ */
+export function foldCheckedDraft(parts: ChatMessagePart[]): ChatMessagePart[] {
+  const at = parts.findLastIndex(
+    part =>
+      part.type === 'tool-call' && part.toolName === 'second_pass' && Boolean(parseMaybeJsonObject(part.result).report)
+  )
+
+  const from = parts.slice(0, Math.max(at, 0)).findLastIndex(part => part.type === 'tool-call') + 1
+  const draft = parts.slice(from, Math.max(at, 0)).flatMap(part => (part.type === 'text' ? [part.text] : []))
+
+  if (at < 0 || !draft.length) {
+    return parts
+  }
+
+  const args = { draft: draft.join('\n\n').trim() }
+
+  return parts.flatMap((part, index) => {
+    if (index === at) {
+      return [{ ...part, args: args as never } as ChatMessagePart]
+    }
+
+    return index >= from && index < at && part.type === 'text' ? [] : [part]
+  })
+}
+
 export function hasToolPart(message: ChatMessage): boolean {
   return message.parts.some(part => part.type === 'tool-call')
 }
@@ -833,7 +861,7 @@ export function toChatMessages(messages: SessionMessage[]): ChatMessage[] {
   flushPendingTools(messages.length)
 
   const withoutGeneratedImageEchoes = result.map(message =>
-    message.role === 'assistant' ? { ...message, parts: dedupeGeneratedImageEchoesInParts(message.parts) } : message
+    message.role === 'assistant' ? { ...message, parts: foldCheckedDraft(dedupeGeneratedImageEchoesInParts(message.parts)) } : message
   )
 
   return withUniqueToolCallIds(

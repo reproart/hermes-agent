@@ -1262,6 +1262,9 @@ export interface Translations {
     followUpPlaceholders: readonly string[]
     startVoice: string
     queueMessage: string
+    secondPass: string
+    secondPassOff: string
+    secondPassOn: string
     steer: string
     stop: string
     send: string
@@ -1830,6 +1833,7 @@ export interface Translations {
       copyFile: string
       copyPath: string
       outputAlt: string
+      draft: string
       rawResponse: string
       copyActivity: string
       recoveredOne: string

@@ -272,6 +272,9 @@ function ToolEntry({ part }: ToolEntryProps) {
     toolViewMode !== 'technical' &&
     Boolean(view.rawResult.trim())
 
+  const checkedDraft =
+    part.toolName === 'second_pass' ? String((part.args as { draft?: string } | undefined)?.draft ?? '') : ''
+
   const hasExpandableContent = Boolean(
     (view.previewTarget && isPreviewableTarget(view.previewTarget)) ||
     view.imageUrl ||
@@ -436,10 +439,26 @@ function ToolEntry({ part }: ToolEntryProps) {
                     {view.rendersAnsi ? <AnsiText text={view.detail} /> : view.detail}
                   </pre>
                 ) : (
-                  <CompactMarkdown className={cn(TOOL_SECTION_SURFACE_CLASS, 'wrap-anywhere')} text={view.detail} />
+                  <CompactMarkdown
+                    className={cn(
+                      TOOL_SECTION_SURFACE_CLASS,
+                      'wrap-anywhere',
+                      part.toolName === 'second_pass' && 'max-h-80'
+                    )}
+                    text={view.detail}
+                  />
                 )}
               </div>
             ))}
+          {checkedDraft && (
+            <details className="max-w-full">
+              <summary className={cn(TOOL_SECTION_LABEL_CLASS, 'mb-0')}>{copy.draft}</summary>
+              <CompactMarkdown
+                className="mt-1 max-h-80 overflow-auto px-2 py-1.5 text-xs wrap-anywhere text-(--ui-text-tertiary)"
+                text={checkedDraft}
+              />
+            </details>
+          )}
           {showRawSearchDrilldown && (
             <details className="max-w-full">
               <summary className={cn(TOOL_SECTION_LABEL_CLASS, 'mb-0')}>{copy.rawResponse}</summary>

@@ -53,6 +53,7 @@ import {
 } from '@/store/composer-queue'
 import { $statusItemsBySession } from '@/store/composer-status'
 import { notify } from '@/store/notifications'
+import { $secondPass, takeSecondPass } from '@/store/second-pass'
 import { $gatewayState, $messages, setSessionPickerOpen } from '@/store/session'
 import { $threadScrolledUp } from '@/store/thread-scroll'
 import { useTheme } from '@/themes'
@@ -1360,10 +1361,11 @@ export function ChatBar({
       return false
     }
 
-    if (!enqueueQueuedPrompt(activeQueueSessionKey, { text: draft, attachments })) {
+    if (!enqueueQueuedPrompt(activeQueueSessionKey, { text: draft, attachments, secondPass: $secondPass.get() })) {
       return false
     }
 
+    takeSecondPass()
     clearDraft()
     clearComposerAttachments()
     triggerHaptic('selection')
@@ -1409,7 +1411,7 @@ export function ChatBar({
 
       try {
         const accepted = await Promise.resolve(
-          onSubmit(entry.text, { attachments: entry.attachments, fromQueue: true })
+          onSubmit(entry.text, { attachments: entry.attachments, fromQueue: true, secondPass: entry.secondPass })
         )
 
         if (accepted === false) {
@@ -1545,16 +1547,20 @@ export function ChatBar({
     setQueueEdit(null)
   }, [activeQueueSessionKey, editingQueuedPrompt, queueEdit]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const dispatchSubmit = (text: string, attachments?: ComposerAttachment[]) => {
+  const dispatchSubmit = (text: string, attachments?: ComposerAttachment[], secondPass = false) => {
     const submittedScope = activeQueueSessionKeyRef.current
     const submittedAttachments = attachments ?? []
 
     const restore = () => {
       loadIntoComposer(text, submittedAttachments)
       stashAt(activeQueueSessionKeyRef.current, text, submittedAttachments)
+
+      if (secondPass) {
+        $secondPass.set(true)
+      }
     }
 
-    void Promise.resolve(attachments ? onSubmit(text, { attachments }) : onSubmit(text))
+    void Promise.resolve(attachments ? onSubmit(text, { attachments, secondPass }) : onSubmit(text))
       .then(accepted => void (accepted === false ? restore() : clearSessionDraft(submittedScope)))
       .catch(restore)
   }
@@ -1616,7 +1622,9 @@ export function ChatBar({
       resetBrowseState(sessionId)
       clearDraft()
       clearComposerAttachments()
-      dispatchSubmit(text, submittedAttachments)
+      // A slash command is not a question to check: the switch stays on for the message after it.
+      const isCommand = !attachments.length && SLASH_COMMAND_RE.test(text.trim())
+      dispatchSubmit(text, submittedAttachments, !isCommand && takeSecondPass())
     }
 
     focusInput()

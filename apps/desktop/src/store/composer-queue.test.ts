@@ -44,7 +44,8 @@ describe('composer queue store', () => {
 
   it('clones attachments when queueing', () => {
     const source = [attachment('a-1')]
-    const queued = enqueueQueuedPrompt(SESSION_KEY, { attachments: source, text: 'check clones' })
+    const queued = enqueueQueuedPrompt(SESSION_KEY, { attachments: source, secondPass: true, text: 'check clones' })
+    expect(getQueuedPrompts(SESSION_KEY)[0].secondPass).toBe(true)
 
     expect(queued).not.toBeNull()
     expect(getQueuedPrompts(SESSION_KEY)[0]?.attachments[0]).toEqual(source[0])

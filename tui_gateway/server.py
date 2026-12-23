@@ -6117,6 +6117,8 @@ def _(rid, params: dict) -> dict:
                     print(f"[tui_gateway] prompt.submit: replace_messages failed: {exc}", file=sys.stderr)
         session["running"] = True
         session["last_active"] = time.time()
+        # For this message only: check the answer before it is final (agent/second_pass.py).
+        session["second_pass"] = params.get("second_pass") is True
         _start_inflight_turn(session, text)
 
     # Persist the DB row lazily, now that the user has actually sent a message.
@@ -6487,6 +6489,7 @@ def _run_prompt_submit(rid, sid: str, session: dict, text: Any) -> None:
                     run_kwargs["task_id"] = session["session_key"]
             except (TypeError, ValueError):
                 pass
+            agent.second_pass_requested = bool(session.pop("second_pass", False))
             result = agent.run_conversation(run_message, **run_kwargs)
 
             last_reasoning = None

@@ -10,6 +10,7 @@ import {
   type ChatMessage,
   type ChatMessagePart,
   chatMessageText,
+  foldCheckedDraft,
   type GatewayEventPayload,
   reasoningPart,
   renderMediaTags,
@@ -520,7 +521,7 @@ export function useMessageStream({
 
       mutateStream(
         sessionId,
-        parts => dedupeGeneratedImageEchoesInParts(upsertToolPart(parts, payload, phase)),
+        parts => foldCheckedDraft(dedupeGeneratedImageEchoesInParts(upsertToolPart(parts, payload, phase))),
         () => upsertToolPart([], payload, phase),
         { pending: m => phase !== 'complete' || (m.pending ?? false) }
       )

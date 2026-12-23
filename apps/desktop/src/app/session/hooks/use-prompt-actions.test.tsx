@@ -48,7 +48,7 @@ interface HarnessHandle {
   steerPrompt: (text: string) => Promise<boolean>
   submitText: (
     text: string,
-    options?: { attachments?: ComposerAttachment[]; fromQueue?: boolean }
+    options?: { attachments?: ComposerAttachment[]; fromQueue?: boolean; secondPass?: boolean }
   ) => Promise<boolean>
 }
 
@@ -298,6 +298,29 @@ describe('usePromptActions submit / queue drain semantics', () => {
       session_id: RUNTIME_SESSION_ID,
       text: 'hello after a stop'
     })
+  })
+
+  it('asks for a second pass only for the message it was switched on for', async () => {
+    const requestGateway = vi.fn(async () => ({}) as never)
+    let handle: HarnessHandle | null = null
+    render(
+      <Harness
+        busyRef={{ current: false }}
+        onReady={h => (handle = h)}
+        onSeedState={() => undefined}
+        refreshSessions={async () => undefined}
+        requestGateway={requestGateway}
+      />
+    )
+
+    await handle!.submitText('check me', { fromQueue: true, secondPass: true })
+    await handle!.submitText('not me', { fromQueue: true, secondPass: false })
+
+    const sent = (requestGateway.mock.calls as unknown[][]).filter(call => call[0] === 'prompt.submit')
+    expect(sent.map(call => call[1])).toEqual([
+      { second_pass: true, session_id: RUNTIME_SESSION_ID, text: 'check me' },
+      { session_id: RUNTIME_SESSION_ID, text: 'not me' }
+    ])
   })
 
   it('a fromQueue drain sends even when busyRef is still true on the settle edge', async () => {

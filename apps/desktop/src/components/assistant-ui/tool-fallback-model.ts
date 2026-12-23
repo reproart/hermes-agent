@@ -105,6 +105,7 @@ const TOOL_META: Record<string, ToolMeta> = {
     icon: 'search',
     tone: 'agent'
   },
+  second_pass: { done: 'Checked the answer', pending: 'Checking the answer', icon: 'check-all', tone: 'agent' },
   terminal: { done: 'Ran command', pending: 'Running command', icon: 'terminal', tone: 'terminal' },
   todo: { done: 'Updated todos', pending: 'Updating todos', icon: 'tools', tone: 'agent' },
   vision_analyze: { done: 'Analyzed image', pending: 'Analyzing image', icon: 'eye', tone: 'image' },
@@ -1166,6 +1167,10 @@ function toolDetailText(
     if (content) {
       return content
     }
+  }
+
+  if (part.toolName === 'second_pass') {
+    return firstStringField(resultRecord, ['report'])
   }
 
   if (part.toolName === 'write_file' || part.toolName === 'edit_file') {

@@ -7,6 +7,8 @@ export interface QueuedPromptEntry {
   text: string
   attachments: ComposerAttachment[]
   queuedAt: number
+  /** Check the answer to this message (see store/second-pass.ts) */
+  secondPass?: boolean
 }
 
 type QueueState = Record<string, QueuedPromptEntry[]>
@@ -80,7 +82,7 @@ export const getQueuedPrompts = (key: string | null | undefined): QueuedPromptEn
 
 export const enqueueQueuedPrompt = (
   key: string | null | undefined,
-  payload: { text: string; attachments: ComposerAttachment[] }
+  payload: { text: string; attachments: ComposerAttachment[]; secondPass?: boolean }
 ): null | QueuedPromptEntry => {
   const sid = sidOf(key)
 
@@ -92,7 +94,8 @@ export const enqueueQueuedPrompt = (
     id: nextId(),
     text: payload.text,
     attachments: cloneAttachments(payload.attachments),
-    queuedAt: Date.now()
+    queuedAt: Date.now(),
+    ...(payload.secondPass && { secondPass: true })
   }
 
   writeSession(sid, [...queueFor(sid), entry])

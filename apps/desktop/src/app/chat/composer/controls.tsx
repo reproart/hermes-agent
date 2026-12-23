@@ -1,3 +1,5 @@
+import { useStore } from '@nanostores/react'
+
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { KbdCombo } from '@/components/ui/kbd'
@@ -7,6 +9,7 @@ import { triggerHaptic } from '@/lib/haptics'
 import { AudioLines, Layers3, Loader2, Square, SteeringWheel } from '@/lib/icons'
 import { formatCombo } from '@/lib/keybinds/combo'
 import { cn } from '@/lib/utils'
+import { $secondPass } from '@/store/second-pass'
 
 import type { ConversationStatus } from './hooks/use-voice-conversation'
 import { ModelPill } from './model-pill'
@@ -84,6 +87,7 @@ export function ComposerControls({
   return (
     <div className="ml-auto flex shrink-0 items-center gap-(--composer-control-gap)">
       <ModelPill disabled={disabled} model={state.model} />
+      <SecondPassButton disabled={disabled} />
       {/* While the agent runs and the user is typing, steer takes over the mic's
           slot rather than crowding the row with an extra button. */}
       {canSteer ? (
@@ -140,6 +144,31 @@ export function ComposerControls({
         </Tip>
       )}
     </div>
+  )
+}
+
+function SecondPassButton({ disabled }: { disabled: boolean }) {
+  const { t } = useI18n()
+  const on = useStore($secondPass)
+
+  return (
+    <Tip label={on ? t.composer.secondPassOn : t.composer.secondPassOff}>
+      <Button
+        aria-label={t.composer.secondPass}
+        aria-pressed={on}
+        className={cn(GHOST_ICON_BTN, 'p-0', on && 'bg-(--chrome-action-hover) text-primary hover:text-primary')}
+        disabled={disabled}
+        onClick={() => {
+          triggerHaptic('selection')
+          $secondPass.set(!on)
+        }}
+        size="icon"
+        type="button"
+        variant="ghost"
+      >
+        <Codicon name="check-all" size="1rem" />
+      </Button>
+    </Tip>
   )
 }
 

@@ -836,9 +836,12 @@ Restore a previously created Hermes backup into your Hermes home directory. All 
 | Option | Description |
 |--------|-------------|
 | `-f`, `--force` | Skip the existing-installation confirmation prompt. |
+| `--safely` | Stop running gateways first, save the current state to the `backups` folder, and start the gateways again afterwards. |
 
 :::warning
-Stop the gateway before importing to avoid conflicts with running processes.
+Stop the gateway before importing to avoid conflicts with running processes, or pass `--safely`: it stops the running gateways of all profiles, saves the current state to `~/.hermes/backups/before-restore-*.zip`, imports, and starts them again.
+
+The desktop app makes such archives by itself once a week (Settings → Backup, `backup.weekly` and `backup.folder` in `config.yaml`) and restores them. Its archives also hold the notes folders; `hermes import` leaves those out, the app gives them back without overwriting notes that exist.
 :::
 
 ### Examples

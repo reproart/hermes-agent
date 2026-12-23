@@ -52,6 +52,10 @@ contextBridge.exposeInMainWorld('hermesDesktop', {
     pickDefaultProjectDir: () => ipcRenderer.invoke('hermes:setting:defaultProjectDir:pick')
   },
   revealLogs: () => ipcRenderer.invoke('hermes:logs:reveal'),
+  backup: {
+    restore: archive => ipcRenderer.invoke('hermes:backup:restore', archive),
+    reveal: target => ipcRenderer.invoke('hermes:backup:reveal', target)
+  },
   getRecentLogs: () => ipcRenderer.invoke('hermes:logs:recent'),
   readDir: dirPath => ipcRenderer.invoke('hermes:fs:readDir', dirPath),
   calendar:

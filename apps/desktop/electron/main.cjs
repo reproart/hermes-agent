@@ -35,6 +35,7 @@ const {
   SESSION_WINDOW_MIN_HEIGHT,
   SESSION_WINDOW_MIN_WIDTH
 } = require('./session-windows.cjs')
+const { createRestoreGate, restoreBackup } = require('./backup-restore.cjs')
 const { PRIVACY_SETTINGS, readCalendarForIpc } = require('./calendar.cjs')
 const { captureBounds, captureWindowUrl, createCaptureShortcut } = require('./quick-capture.cjs')
 const { canImportHermesCli, verifyHermesCli } = require('./backend-probes.cjs')
@@ -684,6 +685,8 @@ let connectionPromise = null
 // backends spawned lazily when a session belongs to a different profile. A user
 // with no named profiles never populates this map, so their experience is
 // byte-for-byte the single-backend behavior.
+// Closed while a backup is being restored: no server may open the data meanwhile.
+const restoreGate = createRestoreGate()
 const backendPool = new Map() // profile -> { process, port, token, connectionPromise, lastActiveAt }
 // Keep the pool light: cap concurrent profile backends (LRU eviction) and reap
 // idle ones. A user idles at exactly the primary backend; pool backends only
@@ -4641,6 +4644,7 @@ function primaryProfileKey() {
 // mode), and any OTHER profile to a lazily-spawned pool backend. An empty /
 // unknown profile resolves to the primary, so all legacy callers are unchanged.
 async function ensureBackend(profile) {
+  await restoreGate.wait()
   const key = profile && String(profile).trim() ? String(profile).trim() : primaryProfileKey()
 
   if (key === primaryProfileKey()) {
@@ -4910,6 +4914,7 @@ async function startHermes() {
   if (connectionPromise) return connectionPromise
 
   connectionPromise = (async () => {
+    await restoreGate.wait()
     await advanceBootProgress('backend.resolve', 'Resolving Hermes backend', 8)
     // Resolve for the desktop's primary profile so a per-profile remote
     // override on the active profile is honored (falls back to env / global).
@@ -6008,6 +6013,43 @@ ipcMain.handle('hermes:logs:reveal', async () => {
   } catch (error) {
     return { ok: false, path: DESKTOP_LOG_PATH, error: error.message }
   }
+})
+
+ipcMain.handle('hermes:backup:reveal', (_event, target) => shell.showItemInFolder(path.resolve(String(target || ''))))
+
+ipcMain.handle('hermes:backup:restore', async (event, archive) => {
+  const result = await restoreBackup(archive, {
+    gate: restoreGate,
+    launch: async () => {
+      const backend = resolveHermesBackend([])
+
+      return {
+        args: args => [...backend.args, ...args],
+        command: backend.command,
+        options: hiddenWindowsChildOptions({
+          cwd: resolveHermesCwd(),
+          env: { ...process.env, HERMES_HOME, ...backend.env, HERMES_NONINTERACTIVE: '1' },
+          shell: backend.shell,
+          stdio: ['ignore', 'pipe', 'pipe']
+        })
+      }
+    },
+    log: rememberLog,
+    spawn,
+    stopBackends: async () => {
+      await Promise.all([...backendPool.keys()].map(teardownPoolBackendAndWait))
+      await teardownPrimaryBackendAndWait()
+    }
+  }).catch(error => ({ error: error.message, ok: false }))
+
+  if (result.ok) {
+    // The window that asked reloads itself, after noting what to tell the user.
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (window.webContents !== event.sender) window.reload()
+    }
+  }
+
+  return result
 })
 
 ipcMain.handle('hermes:logs:recent', async () => ({ path: DESKTOP_LOG_PATH, lines: hermesLog.slice(-200) }))

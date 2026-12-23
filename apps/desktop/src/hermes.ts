@@ -9,6 +9,7 @@ import type {
   AuxiliaryModelsResponse,
   BackendUpdateCheckResponse,
   BackgroundBudget,
+  BackupOverview,
   ConfigSchemaResponse,
   CronBlueprint,
   CronBlueprintPayload,
@@ -31,6 +32,7 @@ import type {
   ModelAssignmentResponse,
   ModelInfoResponse,
   ModelOptionsResponse,
+  NotesRestoreResult,
   OAuthPollResponse,
   OAuthProvidersResponse,
   OAuthStartResponse,
@@ -864,6 +866,22 @@ export function getUsageAnalytics(days = 30): Promise<AnalyticsResponse> {
     path: `/api/analytics/usage?days=${Math.max(1, Math.floor(days))}`
   })
 }
+
+// Backups cover every profile, so these go to the app's own server, not to the profile being shown.
+export const getBackups = () => window.hermesDesktop.api<BackupOverview>({ path: '/api/backup' })
+
+export const saveBackupSettings = (body: { folder?: string; weekly?: boolean }) =>
+  window.hermesDesktop.api<BackupOverview>({ body, method: 'PUT', path: '/api/backup' })
+
+export const startBackup = () => window.hermesDesktop.api<{ ok: boolean }>({ method: 'POST', path: '/api/backup/run' })
+
+export const restoreBackupNotes = (archive: string) =>
+  window.hermesDesktop.api<NotesRestoreResult>({
+    body: { archive },
+    method: 'POST',
+    path: '/api/backup/restore-notes',
+    timeoutMs: 600_000
+  })
 
 /** The daily limit for runs Hermes starts by itself; null removes it. */
 export function setBackgroundBudget(limitUsd: null | number): Promise<BackgroundBudget> {

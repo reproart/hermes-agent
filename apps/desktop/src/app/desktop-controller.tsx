@@ -104,6 +104,7 @@ import { CommandPalette } from './command-palette'
 import { useGatewayBoot } from './gateway/hooks/use-gateway-boot'
 import { useGatewayRequest } from './gateway/hooks/use-gateway-request'
 import { useKeybinds } from './hooks/use-keybinds'
+import { useStartupNotices } from './hooks/use-startup-notices'
 import { SIDEBAR_COLLAPSE_MEDIA_QUERY } from './layout-constants'
 import { ModelPickerOverlay } from './model-picker-overlay'
 import { ModelVisibilityOverlay } from './model-visibility-overlay'
@@ -305,6 +306,8 @@ export function DesktopController() {
 
   // Results of scheduled jobs: nobody is watching when they finish.
   useEffect(() => watchCronResults(sessionId => navigate(sessionRoute(sessionId))), [navigate])
+
+  useStartupNotices()
 
   // Notification action button (Approve/Reject) — resolve in place, no navigation.
   useEffect(() => {

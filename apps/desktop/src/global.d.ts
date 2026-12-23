@@ -69,6 +69,11 @@ declare global {
         setDefaultProjectDir: (dir: null | string) => Promise<{ dir: null | string }>
       }
       revealLogs: () => Promise<{ ok: boolean; path: string; error?: string }>
+      backup: {
+        /** Replace all of Hermes' data with the backup's; the app's servers stop meanwhile. */
+        restore: (archive: string) => Promise<{ error?: string; ok: boolean }>
+        reveal: (path: string) => Promise<void>
+      }
       getRecentLogs: () => Promise<{ path: string; lines: string[] }>
       readDir: (path: string) => Promise<HermesReadDirResult>
       /** The Mac's own calendar, read only; absent on other systems. The first call may show the system permission prompt. */

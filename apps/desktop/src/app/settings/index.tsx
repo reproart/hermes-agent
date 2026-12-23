@@ -5,7 +5,7 @@ import { Tip } from '@/components/ui/tooltip'
 import { getHermesConfigDefaults, getHermesConfigRecord, saveHermesConfig } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
-import { Archive, Bell, Brain, Globe, Info, KeyRound, Settings2, Sparkles, Terminal, Wrench, Zap } from '@/lib/icons'
+import { Archive, Bell, Brain, Globe, Info, KeyRound, Save, Settings2, Sparkles, Terminal, Wrench, Zap } from '@/lib/icons'
 import { notifyError } from '@/store/notifications'
 
 import { useRouteEnumParam } from '../hooks/use-route-enum-param'
@@ -15,6 +15,7 @@ import { OverlayView } from '../overlays/overlay-view'
 
 import { AboutSettings } from './about-settings'
 import { AppearanceSettings } from './appearance-settings'
+import { BackupSettings } from './backup-settings'
 import { ConfigSettings } from './config-settings'
 import { SECTIONS } from './constants'
 import { GatewaySettings } from './gateway-settings'
@@ -34,6 +35,7 @@ const SETTINGS_VIEWS: readonly SettingsViewId[] = [
   'keys',
   'mcp',
   'local-api',
+  'backup',
   'memory',
   'notifications',
   'sessions',
@@ -187,6 +189,12 @@ export function SettingsView({ gateway, onClose, onConfigSaved, onMainModelChang
             onClick={() => setActiveView('local-api')}
           />
           <OverlayNavItem
+            active={activeView === 'backup'}
+            icon={Save}
+            label={t.settings.nav.backup}
+            onClick={() => setActiveView('backup')}
+          />
+          <OverlayNavItem
             active={activeView === 'sessions'}
             icon={Archive}
             label={t.settings.nav.archivedChats}
@@ -253,6 +261,8 @@ export function SettingsView({ gateway, onClose, onConfigSaved, onMainModelChang
             <MemorySettings />
           ) : activeView === 'local-api' ? (
             <LocalApiSettings />
+          ) : activeView === 'backup' ? (
+            <BackupSettings />
           ) : activeView === 'notifications' ? (
             <NotificationsSettings />
           ) : (

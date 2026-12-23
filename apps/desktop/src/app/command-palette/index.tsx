@@ -34,6 +34,7 @@ import {
   Plus,
   RefreshCw,
   Rss,
+  Save,
   Search,
   Settings,
   Settings2,
@@ -144,6 +145,7 @@ const toSessionEntry = (session: SessionRow): SessionEntry => ({
 type NonConfigSettingsLabel =
   | 'about'
   | 'archivedChats'
+  | 'backup'
   | 'gateway'
   | 'keysSettings'
   | 'keysTools'
@@ -170,6 +172,7 @@ const NON_CONFIG_SETTINGS: ReadonlyArray<{
     tab: 'providers&pview=keys'
   },
   { icon: Globe, keywords: ['connection', 'messaging'], labelKey: 'gateway', tab: 'gateway' },
+  { icon: Save, keywords: ['restore', 'archive', 'copy'], labelKey: 'backup', tab: 'backup' },
   {
     icon: KeyRound,
     keywords: ['api', 'secrets', 'tokens', 'credentials', 'browser', 'search'],

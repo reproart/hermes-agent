@@ -4254,7 +4254,20 @@ def cmd_import(args):
     """Restore a Hermes backup from a zip file."""
     from hermes_cli.backup import run_import
 
-    run_import(args)
+    if not getattr(args, "safely", False):
+        run_import(args)
+        return
+
+    from hermes_cli import auto_backup
+
+    try:
+        with auto_backup.gateways_stopped():
+            print(f"Current state saved: {auto_backup.make_safety_copy(Path(args.zipfile).expanduser().resolve())}")
+            if run_import(args):
+                raise auto_backup.BackupError("Some files could not be restored, see above.")
+    except auto_backup.BackupError as exc:
+        print(f"Error: {exc}")
+        sys.exit(1)
 
 
 def _print_version_info(*, check_updates: bool = True) -> None:

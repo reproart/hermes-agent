@@ -2650,6 +2650,16 @@ DEFAULT_CONFIG = {
     },
 
     # ``hermes update`` behaviour.
+    # Copies Hermes makes by itself (the desktop app: Settings -> Backup). One
+    # setting for all profiles, read from the default profile's config.yaml.
+    "backup": {
+        # Once a week, while the desktop app is open: chats, cards, settings,
+        # memory and the notes folders in one zip that `hermes import` restores.
+        "weekly": True,
+        # Where to; empty = <HERMES_HOME>/backups, on the same disk.
+        "folder": "",
+    },
+
     "updates": {
         # Run a full ``hermes backup``-style zip of HERMES_HOME before every
         # ``hermes update``.  Backups land in ``<HERMES_HOME>/backups/`` and

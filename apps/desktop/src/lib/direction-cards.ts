@@ -125,7 +125,9 @@ export const formatBytes = (bytes: number): string =>
     ? `${bytes} B`
     : bytes < 1024 * 1024
       ? `${Math.round(bytes / 1024)} KB`
-      : `${(bytes / 1024 / 1024).toFixed(1)} MB`
+      : bytes < 1024 ** 3
+        ? `${(bytes / 1024 / 1024).toFixed(1)} MB`
+        : `${(bytes / 1024 ** 3).toFixed(1)} GB`
 
 /**
  * First message of a card's chat: the card itself plus its id, so the agent can

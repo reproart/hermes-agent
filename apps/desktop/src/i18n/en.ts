@@ -302,6 +302,7 @@ export const en: Translations = {
       mcp: 'MCP',
       archivedChats: 'Archived Chats',
       about: 'About',
+      backup: 'Backup',
       localApi: 'Local API',
       memory: 'Memory',
       notifications: 'Notifications'
@@ -336,6 +337,67 @@ export const en: Translations = {
       title: 'Memory',
       userHint: 'Who you are: name, role, preferences, style.',
       userTitle: 'User profile'
+    },
+    backup: {
+      title: 'Backup',
+      intro:
+        'One archive with everything Hermes knows: chats, cards, automations, memory, settings and keys of all directions, and the notes folders. It leaves out only what Hermes can download again.',
+      remote: 'Hermes runs on another computer, so its data is backed up there: hermes backup.',
+      loadFailed: 'Could not load the backups',
+      saveFailed: 'Could not save',
+      last: when => `Last copy: ${when}`,
+      never: 'No copy yet',
+      failed: (when, why) => `The attempt on ${when} failed. ${why}`,
+      errors: {
+        busy: 'A copy is already being made.',
+        folder: 'The folder is not there. If it is on an external disk, connect it.',
+        space: 'There is not enough free space.'
+      },
+      copyNow: 'Back up now',
+      copying: 'Copying…',
+      weekly: 'Once a week by itself',
+      weeklyHint: 'While the app is open. The last four copies are kept.',
+      folder: 'Where to',
+      sameDisk:
+        'This is the same disk Hermes is on: such a copy helps after a mistake, but not if the computer breaks. Better choose a folder in the cloud or on another disk.',
+      folderHint: 'The archive holds your API keys and private chats, so the folder should be yours alone.',
+      chooseFolder: 'Choose folder…',
+      resetFolder: 'Default',
+      notes: 'Notes folders in the copy',
+      noNotes: 'None: no direction has a notes folder yet.',
+      copies: 'Copies',
+      empty: 'Copies will appear here.',
+      kinds: {
+        'before-restore': 'Before a restore',
+        'hermes-auto': 'Full copy',
+        'pre-migration': 'Before a migration',
+        'pre-update': 'Before an update'
+      },
+      noteCount: count => `${count} ${count === 1 ? 'note' : 'notes'}`,
+      leftOut: count => `${count} ${count === 1 ? 'file' : 'files'} not copied`,
+      reveal: 'Show in folder',
+      restore: 'Restore…',
+      fromFile: 'Restore from a file…',
+      restoreTitle: 'Restore from a copy',
+      restoreIntro: 'What should come back?',
+      notesHint:
+        'Notes only. Deleted ones go back to their place. Existing ones are not touched: if a note has changed since, its older version is put in a separate folder.',
+      restoreNotes: 'Give back notes',
+      allHint:
+        'All of Hermes: chats, cards, automations, memory and settings become what they were in the copy, and later changes are gone. The current state is saved first, so you can return to it. Notes are not touched.',
+      restoreAll: 'Restore all of Hermes',
+      restoring: 'Restoring. This can take a few minutes; the window will reload by itself. Do not close the app.',
+      restoreFailed: 'Could not restore',
+      notesRestored: count => `${count} ${count === 1 ? 'note is' : 'notes are'} back`,
+      noNotesInCopy: 'There are no notes in this file.',
+      notesAllThere: 'All notes from the copy are in place',
+      notesAside: count =>
+        `${count} ${count === 1 ? 'note differs' : 'notes differ'} from the copy: the older versions are in a separate folder.`,
+      restored: 'Hermes is restored from the copy',
+      restoredHint: 'The state before that is in Settings → Backup, marked “Before a restore”.',
+      overdue: 'Backups have not worked for a while',
+      overdueHint: 'The last good copy is more than two weeks old.',
+      open: 'Open'
     },
     localApi: {
       copy: 'Copy',

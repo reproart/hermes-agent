@@ -241,6 +241,7 @@ export interface Translations {
       mcp: string
       archivedChats: string
       about: string
+      backup: string
       localApi: string
       memory: string
       notifications: string
@@ -271,6 +272,53 @@ export interface Translations {
       userHint: string
       userTitle: string
       approvalOn: string
+    }
+    backup: {
+      title: string
+      intro: string
+      remote: string
+      loadFailed: string
+      saveFailed: string
+      last: (when: string) => string
+      never: string
+      failed: (when: string, why: string) => string
+      errors: Record<string, string>
+      copyNow: string
+      copying: string
+      weekly: string
+      weeklyHint: string
+      folder: string
+      sameDisk: string
+      folderHint: string
+      chooseFolder: string
+      resetFolder: string
+      notes: string
+      noNotes: string
+      copies: string
+      empty: string
+      kinds: Record<string, string>
+      noteCount: (count: number) => string
+      leftOut: (count: number) => string
+      reveal: string
+      restore: string
+      fromFile: string
+      restoreTitle: string
+      restoreIntro: string
+      notesHint: string
+      restoreNotes: string
+      allHint: string
+      restoreAll: string
+      restoring: string
+      restoreFailed: string
+      notesRestored: (count: number) => string
+      notesAllThere: string
+      noNotesInCopy: string
+      notesAside: (count: number) => string
+      restored: string
+      restoredHint: string
+      overdue: string
+      overdueHint: string
+      open: string
     }
     localApi: {
       copy: string

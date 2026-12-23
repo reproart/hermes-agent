@@ -165,6 +165,12 @@ async def _lifespan(app: "FastAPI"):
         )
         cron_thread.start()
 
+        from hermes_cli import auto_backup
+
+        threading.Thread(
+            target=auto_backup.run_weekly, args=(cron_stop,), daemon=True, name="weekly-backup"
+        ).start()
+
     try:
         yield
     finally:
@@ -9305,6 +9311,61 @@ async def run_backup(body: BackupRequest):
         _log.exception("Failed to spawn backup")
         raise HTTPException(status_code=500, detail=f"Failed to run backup: {exc}")
     return {"ok": True, "pid": proc.pid, "name": "backup"}
+
+
+class AutoBackupUpdate(BaseModel):
+    weekly: Optional[bool] = None
+    folder: Optional[str] = None
+
+
+class NotesRestore(BaseModel):
+    archive: str
+
+
+@app.get("/api/backup")
+def get_auto_backup():
+    from hermes_cli import auto_backup
+
+    return auto_backup.overview()
+
+
+@app.put("/api/backup")
+def update_auto_backup(body: AutoBackupUpdate):
+    from hermes_cli import auto_backup
+
+    try:
+        auto_backup.save_settings(weekly=body.weekly, folder=body.folder)
+    except auto_backup.BackupError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return auto_backup.overview()
+
+
+@app.post("/api/backup/run")
+def start_auto_backup():
+    """Start a copy; ``GET /api/backup`` tells when it is done and how it went."""
+    from hermes_cli import auto_backup
+
+    if auto_backup.is_running():
+        raise HTTPException(status_code=409, detail="A backup is already being made.")
+
+    def run():
+        try:
+            auto_backup.create()
+        except auto_backup.BackupError as exc:
+            _log.warning("Backup failed: %s", exc)
+
+    threading.Thread(target=run, daemon=True, name="backup-now").start()
+    return {"ok": True}
+
+
+@app.post("/api/backup/restore-notes")
+def restore_backup_notes(body: NotesRestore):
+    from hermes_cli import auto_backup
+
+    try:
+        return auto_backup.restore_notes(Path(body.archive).expanduser())
+    except auto_backup.BackupError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 class ImportRequest(BaseModel):

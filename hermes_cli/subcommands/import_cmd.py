@@ -28,4 +28,10 @@ def build_import_cmd_parser(subparsers, *, cmd_import: Callable) -> None:
         action="store_true",
         help="Overwrite existing files without confirmation",
     )
+    import_parser.add_argument(
+        "--safely",
+        action="store_true",
+        help="First stop running gateways and save the current state to the backups folder; "
+        "start the gateways again afterwards",
+    )
     import_parser.set_defaults(func=cmd_import)

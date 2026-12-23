@@ -88,6 +88,18 @@ _EXCLUDED_NAMES = {
     "cron.pid",
 }
 
+# Left out of the backups Hermes makes by itself: what it downloads, builds or logs again. They are kept for months
+# in several copies, and the notes search model alone is half a gigabyte. Only directly inside a home (the root or
+# ``profiles/<name>``), so that a skill's own ``cache`` or ``bin`` folder stays.
+_REBUILT_HOME_DIRS = frozenset({
+    "audio_cache", "bin", "browser_screenshots", "cache", "chrome-debug", "document_cache", "image_cache", "logs",
+    "models", "node", "runtime", "semantic", "state-snapshots", "tmp",
+})
+
+# Parts of an automatic copy that do not belong into the Hermes home: see ``hermes_cli/auto_backup.py``.
+MANIFEST_NAME = "hermes-backup.json"
+NOTES_DIR = "notes-folders"
+
 # File names that ``hermes import`` must never overwrite, matched by basename so
 # they're caught for the root profile (``gateway_state.json``) and for named
 # profiles alike (``profiles/<name>/gateway_state.json``).
@@ -150,6 +162,13 @@ def _should_exclude(rel_path: Path) -> bool:
     return False
 
 
+def _in_rebuilt_home_dir(rel_path: Path) -> bool:
+    parts = rel_path.parts
+    if len(parts) > 2 and parts[0] == "profiles":
+        parts = parts[2:]
+    return bool(parts) and parts[0] in _REBUILT_HOME_DIRS
+
+
 def _should_skip_backup_file(abs_path: Path, rel_path: Path, out_path: Path) -> bool:
     """Return True when a candidate file should not be written to a backup zip."""
     if _should_exclude(rel_path):
@@ -193,6 +212,31 @@ def _safe_copy_db(src: Path, dst: Path) -> bool:
             return False
 
 
+def _write_db(content: Path, target: Path) -> None:
+    """Make ``target`` hold the database in ``content``.
+
+    Through SQLite, so that a program that still has the database open sees one ordinary change. Overwriting the file
+    under it would mix the old write-ahead log with the new pages.
+    """
+    if target.exists():
+        try:
+            source = sqlite3.connect(f"file:{content}?mode=ro", uri=True)
+            try:
+                live = sqlite3.connect(str(target), timeout=15)
+                try:
+                    source.backup(live)
+                    return
+                finally:
+                    live.close()
+            finally:
+                source.close()
+        except sqlite3.Error as exc:
+            logger.warning("Replacing %s as a file: %s", target, exc)
+    for suffix in ("-wal", "-shm", "-journal"):
+        target.with_name(target.name + suffix).unlink(missing_ok=True)
+    os.replace(content, target)
+
+
 # ---------------------------------------------------------------------------
 # Backup
 # ---------------------------------------------------------------------------
@@ -204,6 +248,50 @@ def _format_size(nbytes: int) -> str:
             return f"{nbytes:.1f} {unit}" if unit != "B" else f"{nbytes} {unit}"
         nbytes /= 1024
     return f"{nbytes:.1f} TB"
+
+
+def _collect_files(
+    hermes_root: Path, out_path: Path, *, rebuilt: bool = True
+) -> tuple[list[tuple[Path, Path]], set[str]]:
+    """``(files, skipped dirs)`` of a backup; files as ``(absolute, relative)``. ``rebuilt=False`` leaves out what
+    Hermes can get again by itself."""
+    files: list[tuple[Path, Path]] = []
+    skipped_dirs: set[str] = set()
+
+    for dirpath, dirnames, filenames in os.walk(hermes_root, followlinks=False):
+        rel_dir = Path(dirpath).relative_to(hermes_root)
+        # Prune in-place so os.walk doesn't descend.
+        kept = [
+            d for d in dirnames
+            if not _should_exclude(rel_dir / d) and (rebuilt or not _in_rebuilt_home_dir(rel_dir / d))
+        ]
+        skipped_dirs.update(str(rel_dir / d) for d in set(dirnames) - set(kept))
+        dirnames[:] = kept
+
+        for fname in filenames:
+            rel = rel_dir / fname
+            if not _should_skip_backup_file(hermes_root / rel, rel, out_path):
+                files.append((hermes_root / rel, rel))
+
+    return files, skipped_dirs
+
+
+def _add_file(zf: zipfile.ZipFile, abs_path: Path, arcname: str, staging_dir: Path) -> int:
+    """Add one file and return its size. Raises OSError or ValueError when it cannot be read."""
+    if abs_path.suffix != ".db":
+        zf.write(abs_path, arcname=arcname)
+        return abs_path.stat().st_size
+    # Stage the snapshot alongside the output zip so that the temp file lives on the same filesystem.  The system
+    # default (/tmp) may be a small tmpfs that cannot hold large databases, causing silent backup incompleteness.
+    with tempfile.NamedTemporaryFile(suffix=".db", delete=False, dir=str(staging_dir)) as tmp:
+        tmp_db = Path(tmp.name)
+    try:
+        if not _safe_copy_db(abs_path, tmp_db):
+            raise OSError("SQLite safe copy failed")
+        zf.write(tmp_db, arcname=arcname)
+        return tmp_db.stat().st_size
+    finally:
+        tmp_db.unlink(missing_ok=True)
 
 
 def run_backup(args) -> None:
@@ -234,33 +322,7 @@ def run_backup(args) -> None:
 
     # Collect files
     print(f"Scanning {display_hermes_home()} ...")
-    files_to_add: list[tuple[Path, Path]] = []  # (absolute, relative)
-    skipped_dirs = set()
-
-    for dirpath, dirnames, filenames in os.walk(hermes_root, followlinks=False):
-        dp = Path(dirpath)
-        rel_dir = dp.relative_to(hermes_root)
-
-        # Prune excluded directories in-place so os.walk doesn't descend
-        # ``hermes-agent`` is only pruned at the root level; nested dirs
-        # with the same name (e.g. in skills/) must be preserved.
-        is_root = rel_dir == Path(".")
-        orig_dirnames = dirnames[:]
-        dirnames[:] = [
-            d for d in dirnames
-            if d not in _EXCLUDED_DIRS or (d == "hermes-agent" and not is_root)
-        ]
-        for removed in set(orig_dirnames) - set(dirnames):
-            skipped_dirs.add(str(rel_dir / removed))
-
-        for fname in filenames:
-            fpath = dp / fname
-            rel = fpath.relative_to(hermes_root)
-
-            if _should_skip_backup_file(fpath, rel, out_path):
-                continue
-
-            files_to_add.append((fpath, rel))
+    files_to_add, skipped_dirs = _collect_files(hermes_root, out_path)
 
     if not files_to_add:
         print("No files to back up.")
@@ -277,27 +339,7 @@ def run_backup(args) -> None:
     with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for i, (abs_path, rel_path) in enumerate(files_to_add, 1):
             try:
-                # Safe copy for SQLite databases (handles WAL mode)
-                if abs_path.suffix == ".db":
-                    # Stage the snapshot alongside the output zip so that the
-                    # temp file lives on the same filesystem.  The system
-                    # default (/tmp) may be a small tmpfs that cannot hold
-                    # large databases, causing silent backup incompleteness.
-                    with tempfile.NamedTemporaryFile(
-                        suffix=".db", delete=False, dir=str(out_path.parent)
-                    ) as tmp:
-                        tmp_db = Path(tmp.name)
-                    if _safe_copy_db(abs_path, tmp_db):
-                        zf.write(tmp_db, arcname=str(rel_path))
-                        total_bytes += tmp_db.stat().st_size
-                        tmp_db.unlink(missing_ok=True)
-                    else:
-                        tmp_db.unlink(missing_ok=True)
-                        errors.append(f"  {rel_path}: SQLite safe copy failed")
-                        continue
-                else:
-                    zf.write(abs_path, arcname=str(rel_path))
-                    total_bytes += abs_path.stat().st_size
+                total_bytes += _add_file(zf, abs_path, str(rel_path), out_path.parent)
             except (PermissionError, OSError, ValueError) as exc:
                 errors.append(f"  {rel_path}: {exc}")
                 continue
@@ -387,8 +429,8 @@ def _detect_prefix(zf: zipfile.ZipFile) -> str:
     return ""
 
 
-def run_import(args) -> None:
-    """Restore a Hermes backup from a zip file."""
+def run_import(args) -> Optional[List[str]]:
+    """Restore a Hermes backup from a zip file. Returns what could not be restored (None when nothing was tried)."""
     zip_path = Path(args.zipfile).expanduser().resolve()
 
     if not zip_path.is_file():
@@ -442,6 +484,7 @@ def run_import(args) -> None:
 
         errors = []
         restored = 0
+        notes = 0
         skipped_runtime: list[str] = []
         t0 = time.monotonic()
 
@@ -453,6 +496,11 @@ def run_import(args) -> None:
                 rel = member
 
             if not rel:
+                continue
+
+            # Notes live outside the Hermes home and are given back from the app, without overwriting any.
+            if rel == MANIFEST_NAME or rel.startswith(f"{NOTES_DIR}/"):
+                notes += rel != MANIFEST_NAME
                 continue
 
             # Never overwrite volatile gateway/process runtime state. These are
@@ -476,8 +524,19 @@ def run_import(args) -> None:
 
             try:
                 target.parent.mkdir(parents=True, exist_ok=True)
-                with zf.open(member) as src, open(target, "wb") as dst:
-                    dst.write(src.read())
+                with tempfile.NamedTemporaryFile(prefix=".import-", dir=str(target.parent), delete=False) as tmp:
+                    tmp_path = Path(tmp.name)
+                try:
+                    with zf.open(member) as src, open(tmp_path, "wb") as dst:
+                        shutil.copyfileobj(src, dst)
+                    if target.suffix == ".db":
+                        _write_db(tmp_path, target)
+                    else:
+                        # In place, so that the file's own mode and links stay.
+                        with open(tmp_path, "rb") as src, open(target, "wb") as dst:
+                            shutil.copyfileobj(src, dst)
+                finally:
+                    tmp_path.unlink(missing_ok=True)
                 if target.name in _SECRET_FILE_NAMES:
                     os.chmod(target, 0o600)
                 restored += 1
@@ -500,6 +559,9 @@ def run_import(args) -> None:
                 print(e)
             if len(errors) > 10:
                 print(f"  ... and {len(errors) - 10} more")
+
+        if notes:
+            print(f"\n  {notes} notes are in this backup too. Give them back in the app: Settings → Backup.")
 
         if skipped_runtime:
             print(
@@ -565,6 +627,7 @@ def run_import(args) -> None:
                 print(f"  hermes -p {pname} gateway install")
 
         print("Done. Your Hermes configuration has been restored.")
+        return errors
 
 
 # ---------------------------------------------------------------------------
@@ -915,28 +978,13 @@ def run_quick_backup(args) -> None:
 def _write_full_zip_backup(out_path: Path, hermes_root: Path) -> Optional[Path]:
     """Write a full zip snapshot of ``hermes_root`` to ``out_path``.
 
-    Uses the same exclusion rules and SQLite safe-copy as :func:`run_backup`.
+    Uses the same exclusion rules and SQLite safe-copy as :func:`run_backup`,
+    and also leaves out what Hermes can get again by itself.
     Returns the output path on success, None on failure (nothing to back up,
     or write error — caller should surface the outcome but not raise).
     """
-    files_to_add: list[tuple[Path, Path]] = []
     try:
-        for dirpath, dirnames, filenames in os.walk(hermes_root, followlinks=False):
-            dp = Path(dirpath)
-            # Prune excluded directories in-place so os.walk doesn't descend
-            dirnames[:] = [d for d in dirnames if d not in _EXCLUDED_DIRS]
-
-            for fname in filenames:
-                fpath = dp / fname
-                try:
-                    rel = fpath.relative_to(hermes_root)
-                except ValueError:
-                    continue
-
-                if _should_skip_backup_file(fpath, rel, out_path):
-                    continue
-
-                files_to_add.append((fpath, rel))
+        files_to_add, _skipped = _collect_files(hermes_root, out_path, rebuilt=False)
     except OSError as exc:
         logger.warning("Full-zip backup: walk failed: %s", exc)
         return None
@@ -948,22 +996,7 @@ def _write_full_zip_backup(out_path: Path, hermes_root: Path) -> Optional[Path]:
         with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
             for abs_path, rel_path in files_to_add:
                 try:
-                    if abs_path.suffix == ".db":
-                        # Stage the snapshot alongside the output zip so that the
-                        # temp file lives on the same filesystem.  The system
-                        # default (/tmp) may be a small tmpfs that cannot hold
-                        # large databases, causing silent backup incompleteness.
-                        with tempfile.NamedTemporaryFile(
-                            suffix=".db", delete=False, dir=str(out_path.parent)
-                        ) as tmp:
-                            tmp_db = Path(tmp.name)
-                        try:
-                            if _safe_copy_db(abs_path, tmp_db):
-                                zf.write(tmp_db, arcname=str(rel_path))
-                        finally:
-                            tmp_db.unlink(missing_ok=True)
-                    else:
-                        zf.write(abs_path, arcname=str(rel_path))
+                    _add_file(zf, abs_path, str(rel_path), out_path.parent)
                 except (PermissionError, OSError, ValueError) as exc:
                     logger.debug("Skipping %s in zip backup: %s", rel_path, exc)
                     continue

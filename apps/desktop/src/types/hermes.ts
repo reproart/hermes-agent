@@ -539,6 +539,40 @@ export interface AnalyticsModelEntry {
   sessions: number
 }
 
+export type BackupKind = 'before-restore' | 'hermes-auto' | 'pre-migration' | 'pre-update'
+
+export interface BackupCopy {
+  created_at: number
+  kind: BackupKind
+  /** Files that could not be read or were too big; null when not known. */
+  left_out?: null | number
+  notes?: null | number
+  path: string
+  size: number
+}
+
+export interface BackupOverview {
+  copies: BackupCopy[]
+  default_folder: string
+  /** Empty = the default one. */
+  folder: string
+  last_error: { at: number; code: string; text: string } | null
+  last_success_at: null | number
+  note_folders: string[]
+  /** Copies keep failing and the last good one is old. */
+  overdue: boolean
+  running: boolean
+  weekly: boolean
+}
+
+export interface NotesRestoreResult {
+  /** Older versions that differ from the notes of today, or whose folder is not here, went to `aside_folder`. */
+  aside: number
+  aside_folder: null | string
+  restored: number
+  unchanged: number
+}
+
 /** Where model calls came from: an automation by its name, the agent's cards, or a chat by its place. */
 export interface AnalyticsSourceEntry {
   cost: number

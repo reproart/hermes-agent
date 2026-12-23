@@ -317,7 +317,7 @@ def build_turn_context(
                     messages, system_message, approx_tokens=_preflight_tokens,
                     task_id=effective_task_id,
                 )
-                if len(messages) >= _orig_len:
+                if len(messages) >= _orig_len and not getattr(_compressor, "last_shortened", 0):
                     break  # Cannot compress further
                 conversation_history = None
                 agent._empty_content_retries = 0

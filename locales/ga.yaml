@@ -403,3 +403,6 @@ calendar:
 
 expert:
   confirm: "An gceist seo a sheoladh chuig an saineolaí ({expert})?"
+
+document_map:
+  title: "Léarscáil – {document}"

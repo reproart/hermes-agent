@@ -468,6 +468,28 @@ def _strip_historical_media(messages: List[Dict[str, Any]]) -> List[Dict[str, An
     return result if changed else messages
 
 
+def _threshold(context_length: int, percent: float) -> int:
+    """When to compact: at ``percent`` of the window, not below 64K, and never so late that nothing fits any more."""
+    return min(max(int(context_length * percent), MINIMUM_CONTEXT_LENGTH), int(context_length * 0.85))
+
+
+def _estimate_text_tokens(text: str) -> int:
+    """Four characters make a token in English, about two in Cyrillic and other scripts."""
+    plain = len(text.encode("ascii", errors="ignore"))
+    return plain // 4 + (len(text) - plain) // 2
+
+
+def tokens_not_yet_sent(messages: List[Dict[str, Any]]) -> int:
+    """Roughly what the tool results after the model's last message add to the next request."""
+    total = 0
+    for message in reversed(messages):
+        if message.get("role") != "tool":
+            break
+        content = message.get("content")
+        total += _estimate_text_tokens(content) if isinstance(content, str) else _content_length_for_budget(content) // _CHARS_PER_TOKEN
+    return total
+
+
 def _summarize_tool_result(tool_name: str, tool_args: str, tool_content: str) -> str:
     """Create an informative 1-line summary of a tool call + result.
 
@@ -656,10 +678,7 @@ class ContextCompressor(ContextEngine):
         self.provider = provider
         self.api_mode = api_mode
         self.context_length = context_length
-        self.threshold_tokens = max(
-            int(context_length * self.threshold_percent),
-            MINIMUM_CONTEXT_LENGTH,
-        )
+        self.threshold_tokens = _threshold(context_length, self.threshold_percent)
         # Recalculate token budgets for the new context length so the
         # compressor stays calibrated after a model switch (e.g. 200K → 32K).
         target_tokens = int(self.threshold_tokens * self.summary_target_ratio)
@@ -709,11 +728,10 @@ class ContextCompressor(ContextEngine):
         # the percentage would suggest a lower value.  This prevents premature
         # compression on large-context models at 50% while keeping the % sane
         # for models right at the minimum.
-        self.threshold_tokens = max(
-            int(self.context_length * threshold_percent),
-            MINIMUM_CONTEXT_LENGTH,
-        )
+        self.threshold_tokens = _threshold(self.context_length, threshold_percent)
         self.compression_count = 0
+        #: Tool results that the last compaction shortened in what it kept (_make_room).
+        self.last_shortened = 0
 
         # Derive token budgets: ratio is relative to the threshold, not total context
         target_tokens = int(self.threshold_tokens * self.summary_target_ratio)
@@ -2012,6 +2030,47 @@ This compaction should PRIORITISE preserving all information related to the focu
         # Safety: never go back into the head region.
         return max(last_user_idx, head_end + 1)
 
+    def _make_room(self, messages: List[Dict[str, Any]], head_end: int, tail_start: int) -> List[Dict[str, Any]]:
+        """Shorten old tool results among the messages that stay, when those alone would nearly fill the window again.
+
+        Head and tail are protected by number of messages, whatever their size. While a long document is read, the last
+        few of them hold a hundred thousand tokens, and a compaction that keeps them frees nothing: the next request
+        triggers another one, or does not fit. So the oldest large results give way to one line each. What the model said
+        itself stays, and so do the results it has not seen yet.
+        """
+        self.last_shortened = 0
+        kept = [*range(head_end), *range(tail_start, len(messages))]
+
+        def size(message: Dict[str, Any]) -> int:
+            content = message.get("content")
+            tokens = _estimate_text_tokens(content) if isinstance(content, str) else _content_length_for_budget(content or "") // _CHARS_PER_TOKEN
+            return tokens + sum(
+                _estimate_text_tokens(str((call.get("function") or {}).get("arguments") or ""))
+                for call in message.get("tool_calls") or [] if isinstance(call, dict)
+            )
+
+        too_much = sum(size(messages[i]) for i in kept) - self.threshold_tokens // 2
+        if too_much <= 0:
+            return messages
+        calls = {
+            call.get("id"): call.get("function") or {}
+            for message in messages for call in message.get("tool_calls") or [] if isinstance(call, dict)
+        }
+        seen_until = max((i for i, m in enumerate(messages) if m.get("role") == "assistant"), default=0)
+        result = list(messages)
+        for i in kept:
+            content = result[i].get("content")
+            if too_much <= 0 or i > seen_until:
+                break
+            if result[i].get("role") != "tool" or not isinstance(content, str) or len(content) < 2000:
+                continue
+            call = calls.get(result[i].get("tool_call_id"), {})
+            line = _summarize_tool_result(call.get("name", "unknown"), call.get("arguments", ""), content)
+            result[i] = {**result[i], "content": f"{line} [Removed to make room. Call the tool again if you need it.]"}
+            too_much -= size(messages[i]) - size(result[i])
+            self.last_shortened += 1
+        return result
+
     def _find_tail_cut_by_tokens(
         self, messages: List[Dict[str, Any]], head_end: int,
         token_budget: int | None = None,
@@ -2185,6 +2244,7 @@ This compaction should PRIORITISE preserving all information related to the focu
         if force and self._summary_failure_cooldown_until > 0.0:
             self._summary_failure_cooldown_until = 0.0
         n_messages = len(messages)
+        self.last_shortened = 0
         # Only need head + 3 tail messages minimum (token budget decides the real tail size)
         _min_for_compress = self._protect_head_size(messages) + 3 + 1
         if n_messages <= _min_for_compress:
@@ -2211,6 +2271,14 @@ This compaction should PRIORITISE preserving all information related to the focu
 
         # Use token-budget tail protection instead of fixed message count
         compress_end = self._find_tail_cut_by_tokens(messages, compress_start)
+
+        messages = self._make_room(messages, compress_start, compress_end)
+
+        if compress_start >= compress_end and self.last_shortened:
+            # Nothing between head and tail to summarize, but old results made room.
+            self._ineffective_compression_count = 0
+            self.compression_count += 1
+            return messages
 
         if compress_start >= compress_end:
             # No compressable window — the entire transcript fits within

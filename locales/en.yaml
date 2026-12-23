@@ -411,3 +411,6 @@ calendar:
 
 expert:
   confirm: "Send this question to the expert ({expert})?"
+
+document_map:
+  title: "Map – {document}"

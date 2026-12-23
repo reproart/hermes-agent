@@ -399,3 +399,6 @@ calendar:
 
 expert:
   confirm: "Stuur hierdie vraag aan die kenner ({expert})?"
+
+document_map:
+  title: "Kaart – {document}"

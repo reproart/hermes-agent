@@ -399,3 +399,6 @@ calendar:
 
 expert:
   confirm: "Bu soru uzmana ({expert}) gönderilsin mi?"
+
+document_map:
+  title: "Harita – {document}"

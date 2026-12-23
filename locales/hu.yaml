@@ -399,3 +399,6 @@ calendar:
 
 expert:
   confirm: "Elküldi ezt a kérdést a szakértőnek ({expert})?"
+
+document_map:
+  title: "Térkép – {document}"

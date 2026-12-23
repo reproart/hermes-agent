@@ -2264,3 +2264,45 @@ class TestPreflightSentinelGuard:
         compressor.last_prompt_tokens = 50_000
         result = self._seed(compressor.last_prompt_tokens, 10_000)
         assert result == 50_000
+
+
+class TestRoomAfterCompaction:
+    """What is kept by number of messages must not fill the window again by itself."""
+
+    def _compressor(self, window=128_000):
+        with patch("agent.context_compressor.get_model_context_length", return_value=window):
+            return ContextCompressor(model="test", quiet_mode=True)
+
+    def _reading(self, parts, size):
+        messages = [{"role": "system", "content": "s"}, {"role": "user", "content": "read"}]
+        for n in range(parts):
+            call = {"id": f"c{n}", "type": "function", "function": {"name": "read_file", "arguments": '{"path": "a.txt"}'}}
+            messages += [
+                {"role": "assistant", "content": f"note {n}", "tool_calls": [call]},
+                {"role": "tool", "tool_call_id": f"c{n}", "content": "x" * size},
+            ]
+        return messages
+
+    def test_old_results_give_way_and_words_stay(self):
+        c = self._compressor()
+        messages = self._reading(parts=4, size=60_000)
+        kept = c._make_room(messages, 2, 2)
+        sizes = [len(m["content"]) for m in kept if m["role"] == "tool"]
+        assert c.last_shortened and sizes[-1] == 60_000 and sizes[0] < 500
+        assert sum(sizes) / 4 <= c.threshold_tokens / 2
+        assert [m["content"] for m in kept if m["role"] == "assistant"] == [f"note {n}" for n in range(4)]
+        assert len(messages[3]["content"]) == 60_000  # the originals are left alone
+
+    def test_nothing_is_lost_when_it_fits(self):
+        c = self._compressor()
+        messages = self._reading(parts=4, size=20_000)
+        assert c._make_room(messages, 2, 2) is messages and not c.last_shortened
+
+    def test_a_result_the_model_has_not_seen_is_never_shortened(self):
+        c = self._compressor()
+        messages = self._reading(parts=1, size=400_000)
+        assert c._make_room(messages, 2, 2)[-1] == messages[-1]
+
+    @pytest.mark.parametrize("window", [64_000, 100_000, 200_000, 1_000_000])
+    def test_compaction_starts_before_the_window_is_full(self, window):
+        assert self._compressor(window).threshold_tokens < window * 0.9

@@ -3081,7 +3081,8 @@ def run_conversation(
                     # messages to the new session, not skipping them.
                     conversation_history = None
 
-                    if len(messages) < original_len or new_ctx and new_ctx < old_ctx:
+                    _shortened = getattr(compressor, "last_shortened", 0)
+                    if len(messages) < original_len or _shortened or new_ctx and new_ctx < old_ctx:
                         if len(messages) < original_len:
                             agent._buffer_status(f"🗜️ Compressed {original_len} → {len(messages)} messages, retrying...")
                         time.sleep(2)  # Brief pause between compression retries
@@ -4038,6 +4039,16 @@ def run_conversation(
                     # inflate completion_tokens with reasoning,
                     # causing premature compression.  (#12026)
                     _real_tokens = _compressor.last_prompt_tokens
+                    # The results just added are not in that number. The
+                    # headroom is ample for most, but not for a large part
+                    # of a document in a small window: then compact now,
+                    # not after the provider has refused the request.
+                    from agent.context_compressor import tokens_not_yet_sent
+
+                    _window = getattr(_compressor, "context_length", 0)
+                    _next_tokens = _real_tokens + tokens_not_yet_sent(messages)
+                    if isinstance(_window, int) and 0 < _window * 0.9 < _next_tokens:
+                        _real_tokens = max(_next_tokens, _compressor.threshold_tokens)
                 elif _compressor.last_prompt_tokens == -1:
                     # Compression just ran and no API-reported prompt count
                     # has arrived yet. Avoid treating a schema-heavy rough

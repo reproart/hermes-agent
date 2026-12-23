@@ -1,0 +1,5 @@
+name: document_maps
+version: 1.0.0
+description: "Long documents: the agent says aloud what matters as it reads, and leaves a map of the document as a note in the user's library, so that next time it goes straight to the right place."
+author: Hermes Agent
+kind: backend

@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import posixpath
 import zipfile
+from functools import lru_cache
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -43,6 +44,16 @@ def is_extractable_document(path: str) -> bool:
 
 
 def extract_document_text(path: str) -> str:
+    """The text of a document. The last ones are kept: a long one is read in parts, and each part needs it whole."""
+    try:
+        stat = Path(path).stat()
+    except OSError as exc:
+        raise ExtractionError(str(exc)) from exc
+    return _extract(path, stat.st_mtime_ns, stat.st_size)
+
+
+@lru_cache(maxsize=3)
+def _extract(path: str, _changed: int, _size: int) -> str:
     ext = _extension(path)
     if ext == ".ipynb":
         return _extract_notebook(path)

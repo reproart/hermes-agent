@@ -399,3 +399,6 @@ calendar:
 
 expert:
   confirm: "Отправить этот вопрос эксперту ({expert})?"
+
+document_map:
+  title: "Карта – {document}"

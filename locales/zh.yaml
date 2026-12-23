@@ -399,3 +399,6 @@ calendar:
 
 expert:
   confirm: "将此问题发送给专家（{expert}）？"
+
+document_map:
+  title: "地图 – {document}"

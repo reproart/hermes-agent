@@ -399,3 +399,6 @@ calendar:
 
 expert:
   confirm: "이 질문을 전문가({expert})에게 보낼까요?"
+
+document_map:
+  title: "지도 – {document}"

@@ -399,3 +399,6 @@ calendar:
 
 expert:
   confirm: "Enviar esta pergunta ao especialista ({expert})?"
+
+document_map:
+  title: "Mapa – {document}"

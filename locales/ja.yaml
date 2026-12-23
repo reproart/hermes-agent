@@ -399,3 +399,6 @@ calendar:
 
 expert:
   confirm: "この質問を専門家（{expert}）に送信しますか？"
+
+document_map:
+  title: "マップ – {document}"

@@ -110,8 +110,9 @@ def _settle(where: Any, args: Dict[str, Any], session_id: Any) -> Dict[str, Any]
             _reviewed.add(entry)
             return {
                 "second_look": doubts,
-                "note": "Nothing is saved yet. This is what I say about it without knowing the chat. It may be wrong too: I "
-                        "correct what is right in it and call settle again with final=true.",
+                "note": "Nothing is saved yet. This is what I say about it without knowing the chat, and it may be wrong too. "
+                        "I apply the corrections that have evidence, not one that has none or that I can show to be wrong. What "
+                        "stays unverified I call so. Then I call settle again with final=true and the whole text.",
             }
     title = earlier.partition("\n")[0].lstrip("# ").strip()
     written = store.write(

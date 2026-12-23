@@ -312,7 +312,8 @@ export const en: Translations = {
       language: 'The manual is in Russian. Buttons are named as you see them.',
       nothing: 'Nothing found. Try another word, or its beginning.',
       search: 'Search the manual…',
-      sections: 'Sections'
+      sections: 'Sections',
+      setup: 'Run the first setup again'
     },
     diary: {
       name: 'Hermes diary',
@@ -1891,6 +1892,66 @@ export const en: Translations = {
     reloadRetry: 'Reload and retry'
   },
 
+  setup: {
+    agent: 'The agent can use these on your Mac if you let it. macOS will ask for permission at the first use.',
+    agentMore: 'More of them, and skills, are in Skills & Tools. For Telegram they are switched on separately.',
+    background: 'It goes on while you continue.',
+    backup: 'Once a week, while the app is open, Hermes puts chats, cards, memory, settings and notes into one archive.',
+    changeable: 'All of it can be changed in Settings.',
+    failed: 'That did not work',
+    finish: 'Start',
+    model: 'The agent needs a model: an account or a key of a provider. DeepSeek, OpenRouter, OpenAI, Anthropic, a local server and others will do.',
+    modelChange: 'Choose another…',
+    modelConnect: 'Connect a model…',
+    modelIs: (provider, model) => `Connected: ${provider} · ${model}`,
+    modelLater: 'You can do it later, but there are no answers without a model.',
+    more: {
+      automations: 'Ready-made automations: a morning summary and others',
+      expert: 'Expert: a second opinion from another model',
+      help: 'Help: what Hermes can do, and best practices',
+      messaging: 'Telegram and other messengers',
+      notes: 'Your notes'
+    },
+    next: 'Where to go from here',
+    nextStep: 'Next',
+    notes: 'Notes are the memory you share with the agent: both of you write there, and it shows who wrote what. Choose a folder, for example the one of iA Writer.',
+    privacy: 'Keys stay on this computer and go only to the provider you choose.',
+    progress: (step, total) => `Step ${step} of ${total}`,
+    restore: 'Restore from a backup…',
+    resume: 'Continue',
+    resumeHint: 'The first setup was not finished.',
+    search: 'Search by meaning finds the right place in notes and documents even when the words are different. Without it the agent does not search there. It works on this computer.',
+    searchReady: 'Search by meaning is installed.',
+    set: {
+      backup: folder => `Backups: ${folder}`,
+      model: name => `Model: ${name}`,
+      notes: folder => `Notes: ${folder}`,
+      search: 'Search by meaning',
+      searchComing: 'Search by meaning is being downloaded',
+      tool: name => `For the agent: ${name}`
+    },
+    skipAll: 'Skip setup',
+    start: 'Start',
+    steps: {
+      agent: 'What the agent may use',
+      backup: 'Backup',
+      done: 'Done',
+      model: 'Your model',
+      notes: 'Notes and search',
+      test: 'Does it work?'
+    },
+    test: 'The model will be asked for a short greeting. This checks the key, the model and the network, so that a mistake shows here and not in your first chat.',
+    testFailed: 'The model did not answer.',
+    testOk: 'The model answered.',
+    testRun: 'Ask the model',
+    title: 'Welcome to Hermes',
+    tools: {
+      apple_calendar: { hint: 'Sees your events and adds new ones, each after your yes.', title: 'Calendar' },
+      apple_mail: { hint: 'Reads the inbox and prepares drafts. Only you send.', title: 'Mail' }
+    },
+    wasSet: 'What is set up',
+    welcome: 'A few steps: a model, notes, what the agent may use, a backup. Every step can be skipped, and you can come back to this from Help.'
+  },
   onboarding: {
     headerTitle: "Let's get you setup with Hermes Agent",
     headerDesc: 'Connect a model provider to start chatting. Most options take one click.',

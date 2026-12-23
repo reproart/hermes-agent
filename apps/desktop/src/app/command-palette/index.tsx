@@ -39,6 +39,7 @@ import {
   Search,
   Settings,
   Settings2,
+  Sparkles,
   Sun,
   Terminal,
   Users,
@@ -49,6 +50,7 @@ import { cn } from '@/lib/utils'
 import { $commandPaletteOpen, closeCommandPalette, setCommandPaletteOpen } from '@/store/command-palette'
 import { setSearchQuery } from '@/store/global-search'
 import { $bindings } from '@/store/keybinds'
+import { startSetup } from '@/store/setup'
 import { runGatewayRestart } from '@/store/system-actions'
 import { luminance } from '@/themes/color'
 import { type ThemeMode, useTheme } from '@/themes/context'
@@ -317,6 +319,13 @@ export function CommandPalette() {
             id: 'nav-settings',
             label: cc.nav.settings.title,
             run: go(SETTINGS_ROUTE)
+          },
+          {
+            icon: Sparkles,
+            id: 'nav-setup',
+            keywords: ['setup', 'wizard', 'first', 'настройка', 'визард'],
+            label: t.settings.help.setup,
+            run: startSetup
           },
           {
             icon: HelpCircle,

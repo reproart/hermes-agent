@@ -308,7 +308,8 @@ export const zh: Translations = {
       language: '手册为俄语，按钮名称按你的界面语言显示。',
       nothing: '未找到。请尝试其他词语。',
       search: '搜索手册…',
-      sections: '章节'
+      sections: '章节',
+      setup: '重新运行首次设置'
     },
     diary: {
       name: 'Hermes 日记',
@@ -2058,6 +2059,66 @@ export const zh: Translations = {
     reloadRetry: '重新加载并重试'
   },
 
+  setup: {
+    agent: '经你允许，智能体可在你的 Mac 上使用这些功能。首次使用时 macOS 会再次询问。',
+    agentMore: '其他工具和技能在“技能与工具”中开启。Telegram 需单独开启。',
+    background: '你可以继续，下载会在后台进行。',
+    backup: '应用打开期间，Hermes 每周把聊天、卡片、记忆、设置和笔记打包成一个存档。',
+    changeable: '以上都可以在设置中更改。',
+    failed: '操作未成功',
+    finish: '开始',
+    model: '智能体需要一个模型：提供商账户或密钥。DeepSeek、OpenRouter、OpenAI、Anthropic、本地服务器等均可。',
+    modelChange: '选择其他…',
+    modelConnect: '连接模型…',
+    modelIs: (provider, model) => `已连接：${provider} · ${model}`,
+    modelLater: '可以稍后再做，但没有模型就没有回答。',
+    more: {
+      automations: '现成的自动化：早间摘要等',
+      expert: '专家：另一模型的第二意见',
+      help: '帮助：Hermes 的功能与最佳实践',
+      messaging: 'Telegram 及其他通讯工具',
+      notes: '你的笔记'
+    },
+    next: '接下来',
+    nextStep: '下一步',
+    notes: '笔记是你与智能体共享的记忆：双方都可书写，并显示作者。请选择一个文件夹，例如 iA Writer 的文件夹。',
+    privacy: '密钥保存在本机，只发送给你选择的提供商。',
+    progress: (step, total) => `第 ${step} 步，共 ${total} 步`,
+    restore: '从备份恢复…',
+    resume: '继续',
+    resumeHint: '首次设置尚未完成。',
+    search: '按含义搜索，即使用词不同也能在笔记和文档中找到所需内容。没有它，智能体不会在那里搜索。在本机运行。',
+    searchReady: '按含义搜索已安装。',
+    set: {
+      backup: folder => `备份：${folder}`,
+      model: name => `模型：${name}`,
+      notes: folder => `笔记：${folder}`,
+      search: '按含义搜索',
+      searchComing: '按含义搜索正在下载',
+      tool: name => `智能体可用：${name}`
+    },
+    skipAll: '跳过设置',
+    start: '开始',
+    steps: {
+      agent: '智能体可使用的工具',
+      backup: '备份',
+      done: '完成',
+      model: '你的模型',
+      notes: '笔记与搜索',
+      test: '能用吗？'
+    },
+    test: '将请模型简短问好，以检查密钥、模型和网络，让问题在这里出现，而不是在第一次聊天中。',
+    testFailed: '模型没有回答。',
+    testOk: '模型已回答。',
+    testRun: '询问模型',
+    title: '欢迎使用 Hermes',
+    tools: {
+      apple_calendar: { hint: '查看日程并添加新日程，每次都需你确认。', title: '日历' },
+      apple_mail: { hint: '阅读收件箱并准备草稿。只有你能发送。', title: '邮件' }
+    },
+    wasSet: '已设置',
+    welcome: '几个步骤：模型、笔记、智能体工具、备份。每一步都可跳过，也可从“帮助”再次打开。'
+  },
   onboarding: {
     headerTitle: '开始设置 Hermes Agent',
     headerDesc: '连接模型提供方即可开始对话。大多数选项只需一次点击。',

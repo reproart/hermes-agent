@@ -148,6 +148,9 @@ function writeCachedSkipped(value: boolean) {
   }
 }
 
+/** Whether this window has been past the first question about a provider in an earlier start. */
+export const wasSetUpBefore = () => readCachedConfigured() === true || readCachedSkipped()
+
 const INITIAL: DesktopOnboardingState = {
   configured: readCachedConfigured(),
   flow: { status: 'idle' },

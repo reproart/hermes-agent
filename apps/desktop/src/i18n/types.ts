@@ -253,6 +253,7 @@ export interface Translations {
       nothing: string
       search: string
       sections: string
+      setup: string
     }
     diary: {
       name: string
@@ -1445,6 +1446,50 @@ export interface Translations {
     reloadRetry: string
   }
 
+  setup: {
+    agent: string
+    agentMore: string
+    background: string
+    backup: string
+    changeable: string
+    failed: string
+    finish: string
+    model: string
+    modelChange: string
+    modelConnect: string
+    modelIs: (provider: string, model: string) => string
+    modelLater: string
+    more: Record<'automations' | 'expert' | 'help' | 'messaging' | 'notes', string>
+    next: string
+    nextStep: string
+    notes: string
+    privacy: string
+    progress: (step: number, total: number) => string
+    restore: string
+    resume: string
+    resumeHint: string
+    search: string
+    searchReady: string
+    set: {
+      backup: (folder: string) => string
+      model: (name: string) => string
+      notes: (folder: string) => string
+      search: string
+      searchComing: string
+      tool: (name: string) => string
+    }
+    skipAll: string
+    start: string
+    steps: Record<'agent' | 'backup' | 'done' | 'model' | 'notes' | 'test', string>
+    test: string
+    testFailed: string
+    testOk: string
+    testRun: string
+    title: string
+    tools: Record<'apple_calendar' | 'apple_mail', { hint: string; title: string }>
+    wasSet: string
+    welcome: string
+  }
   onboarding: {
     headerTitle: string
     headerDesc: string

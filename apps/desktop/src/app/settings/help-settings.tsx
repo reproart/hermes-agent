@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { useI18n } from '@/i18n'
 import { parseManual, searchManual, withLabelsOf } from '@/lib/manual'
 import { cn } from '@/lib/utils'
+import { startSetup } from '@/store/setup'
 
 import manual from '../../../../../docs/manual.ru.md?raw'
 import { NoteBlocksPreview } from '../notes/note-blocks-preview'
@@ -49,6 +50,11 @@ export function HelpSettings() {
             </Button>
           ))}
         </nav>
+        <div>
+          <Button onClick={startSetup} size="sm" type="button" variant="textStrong">
+            {copy.setup}
+          </Button>
+        </div>
         {copy.language && <p className="text-xs text-muted-foreground">{copy.language}</p>}
         {searching && !shown.length && <p className="text-sm text-muted-foreground">{copy.nothing}</p>}
         {shown.map(section => (

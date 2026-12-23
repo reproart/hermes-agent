@@ -46,6 +46,7 @@ import {
   startProviderOAuth,
   submitOnboardingCode
 } from '@/store/onboarding'
+import { $setupStep } from '@/store/setup'
 import type { ModelOptionProvider, OAuthProvider } from '@/types/hermes'
 
 interface DesktopOnboardingOverlayProps {
@@ -195,6 +196,7 @@ export function DesktopOnboardingOverlay({ enabled, onCompleted, requestGateway 
   const { t } = useI18n()
   const onboarding = useStore($desktopOnboarding)
   const boot = useStore($desktopBoot)
+  const setupStep = useStore($setupStep)
   const ctxRef = useRef<OnboardingContext>({ requestGateway, onCompleted })
   ctxRef.current = { requestGateway, onCompleted }
 
@@ -278,6 +280,11 @@ export function DesktopOnboardingOverlay({ enabled, onCompleted, requestGateway 
   // way on every subsequent launch — they re-enter via Settings → Providers
   // (manual mode), which sets manual=true and bypasses this gate.
   if (onboarding.firstRunSkipped && !onboarding.manual) {
+    return null
+  }
+
+  // The first setup asks for a provider at its own step, and opens this screen then.
+  if (setupStep && !onboarding.manual) {
     return null
   }
 

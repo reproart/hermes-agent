@@ -970,6 +970,16 @@ export function setGlobalModel(
   })
 }
 
+/** A greeting from the main model: does it really answer? */
+export const checkModel = (language: string) =>
+  window.hermesDesktop.api<{ answer: string; model: string; provider: string }>({
+    ...profileScoped(),
+    body: { language },
+    method: 'POST',
+    path: '/api/model/check',
+    timeoutMs: 90_000
+  })
+
 export function getAuxiliaryModels(): Promise<AuxiliaryModelsResponse> {
   return window.hermesDesktop.api<AuxiliaryModelsResponse>({
     ...profileScoped(),

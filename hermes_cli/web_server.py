@@ -4630,6 +4630,26 @@ class NoteAiBody(BaseModel):
     profile: Optional[str] = None
 
 
+class ModelCheckBody(BaseModel):
+    language: str = "English"
+
+
+@app.post("/api/model/check")
+def check_model(body: ModelCheckBody, profile: Optional[str] = None):
+    """Ask the main model for a greeting: does the chosen model really answer?"""
+    from agent.redact import redact_sensitive_text
+    from hermes_cli import model_check
+
+    try:
+        with _profile_scope(profile):
+            return model_check.say_hello(body.language)
+    except model_check.NoModel as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        _log.warning("The model did not answer the check: %s", exc)
+        raise HTTPException(status_code=502, detail=redact_sensitive_text(str(exc), force=True)[:500]) from exc
+
+
 @app.post("/api/notes/ai")
 def run_note_ai(body: NoteAiBody, profile: Optional[str] = None):
     """Run a note-editing command (spelling, style, structure, auto-format or a custom

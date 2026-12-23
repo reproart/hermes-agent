@@ -35,7 +35,8 @@ SEMANTIC_SEARCH_SCHEMA = {
         "nothing obliges you to. Look for a note to continue before starting a new one. Add your text next to the "
         "user's and leave theirs as it is unless they ask you to edit it. Your text and edits are marked with your "
         "name in the file automatically: do not sign them yourself. Earlier notes of yours are your opinion then, not "
-        "the user's and not a fact."
+        "the user's and not a fact. #open in a note means that something in it is still unexplained or undecided: put it "
+        "there when that is so, take it away once it is settled, and do not build on such a note as if it were settled."
     ),
     "parameters": {
         "type": "object",
@@ -43,6 +44,10 @@ SEMANTIC_SEARCH_SCHEMA = {
             "query": {"type": "string", "description": "What to look for, as a question or phrase."},
             "note": {"type": "string", "description": "A note (path, file name or title): return its connections."},
             "path": {"type": "string", "description": "Folder to search, \"library\" or \"documents\" (default: automatic)."},
+            "tags": {
+                "type": "array", "items": {"type": "string"},
+                "description": "Only notes with these #tags, and without those written -#tag, e.g. [\"#open\"] or [\"-#open\"].",
+            },
             "limit": {"type": "integer", "description": "Max results (default 6, max 20)."},
         },
         "required": [],
@@ -149,7 +154,7 @@ def target_folders(path: Optional[str]) -> list[Path]:
     return [cwd]
 
 
-def search_folder(folder: Path, query: str, limit: int = hybrid.DEFAULT_TOP_K) -> dict:
+def search_folder(folder: Path, query: str, limit: int = hybrid.DEFAULT_TOP_K, tags: object = None) -> dict:
     """Sync the index of *folder* and search it. Raises FileNotFoundError / NotADirectoryError."""
     if not folder.exists():
         raise FileNotFoundError(f"Folder not found: {folder}")
@@ -157,7 +162,7 @@ def search_folder(folder: Path, query: str, limit: int = hybrid.DEFAULT_TOP_K) -
         raise NotADirectoryError(f"Not a folder: {folder}")
     model = get_model()
     index = Index.load(folder.resolve()).sync(model)
-    results = index.search(model, query, limit)
+    results = index.search(model, query, limit, tags=tags)
     out = {"query": query, "results": results, "index": index.stats()}
     if index.scan_info.truncated:
         out["warning"] = (
@@ -172,18 +177,18 @@ def search_folder(folder: Path, query: str, limit: int = hybrid.DEFAULT_TOP_K) -
     return out
 
 
-def search_folders(folders: list[Path], query: str, limit: int = hybrid.DEFAULT_TOP_K) -> dict:
+def search_folders(folders: list[Path], query: str, limit: int = hybrid.DEFAULT_TOP_K, tags: object = None) -> dict:
     """Search several folders and merge the hits (best cosine first). A folder that cannot be
     searched (iCloud not mounted, deleted) is reported in ``skipped`` instead of failing the call."""
     if len(folders) == 1:
-        return search_folder(folders[0], query, limit)
+        return search_folder(folders[0], query, limit, tags)
     merged: list[dict] = []
     stats: list[dict] = []
     skipped: list[str] = []
     warnings: list[str] = []
     for folder in folders:
         try:
-            one = search_folder(folder, query, limit)
+            one = search_folder(folder, query, limit, tags)
         except (FileNotFoundError, NotADirectoryError):
             skipped.append(str(folder))
             continue
@@ -238,6 +243,23 @@ def related_notes(note: str, folders: list[Path], model: Optional[PotionModel] =
     raise FileNotFoundError(f"Note not found: {note}. Use `query` to find it first.")
 
 
+def notes_with_tags(folders: list[Path], tags: object) -> dict:
+    """Notes chosen by their tags alone, the latest first."""
+    from plugins.note_authorship.tags import parse_filter, passes, tags_of
+
+    from .index import _read_text, scan
+
+    have, lack = parse_filter(tags)
+    found = []
+    for folder in folders:
+        for rel, (changed, _size) in scan(folder).files.items() if folder.is_dir() else ():
+            own = tags_of(_read_text(folder / rel))
+            if passes(own, have, lack):
+                found.append((changed, {"path": str(folder / rel), "tags": sorted(own)}))
+    found.sort(key=lambda item: -item[0])
+    return {"total": len(found), "notes": [note for _changed, note in found[:50]]}
+
+
 def _search_documents(query: str, limit: int) -> dict:
     from . import documents
 
@@ -261,8 +283,8 @@ def _search_documents(query: str, limit: int) -> dict:
 def handle_semantic_search(args: dict, **_kw) -> str:
     query = str((args or {}).get("query") or "").strip()
     note = str((args or {}).get("note") or "").strip()
-    if not query and not note:
-        return tool_error("query or note is required")
+    if not query and not note and not (args or {}).get("tags"):
+        return tool_error("query, note or tags is required")
     try:
         limit = int((args or {}).get("limit") or hybrid.DEFAULT_TOP_K)
     except (TypeError, ValueError):
@@ -271,9 +293,11 @@ def handle_semantic_search(args: dict, **_kw) -> str:
         if note:
             path = (args or {}).get("path")
             return tool_result(related_notes(note, _graph_folders(note, path), get_model()))
+        if not query:
+            return tool_result(notes_with_tags(target_folders((args or {}).get("path")), (args or {})["tags"]))
         if str((args or {}).get("path") or "").strip().lower() == DOCUMENTS:
             return tool_result(_search_documents(query, limit))
-        out = search_folders(target_folders((args or {}).get("path")), query, limit)
+        out = search_folders(target_folders((args or {}).get("path")), query, limit, (args or {}).get("tags"))
         # `score` only orders the hits (it is 1.0 for the first one whatever the query); a model
         # reading it as relevance misreports weak matches as strong. `relevance` is the real signal.
         for hit in out.get("results", []):

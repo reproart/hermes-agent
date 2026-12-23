@@ -310,6 +310,8 @@ export const zh: Translations = {
         '模型为自己而写：哪些事情与预期不同，以及它现在的想法。写什么、是否要写，都由它决定，你只能建议。有对话的日子，晚上它会有一段安静的时间来写，计入每日限额。文件是公开的，但模型被告知你不打算阅读：知道有读者，它会写得不一样。所有方向共用一本日记，在新对话中生效。',
       count: count => `${count} 篇。`,
       consulted: count => (count === 0 ? '它还没有在对话中翻看过。' : `它在对话中翻看过 ${count} 次。`),
+      expectations: (waiting, cameTrue, refuted) => `预期：待定 ${waiting}，应验 ${cameTrue}，未应验 ${refuted}。`,
+      open: count => `尚无解释：${count}。`,
       move: '其他文件夹…',
       missing: '文件夹不在原处，因此日记不可用。如果它在另一块磁盘上，请连接磁盘。',
       failed: '无法更改日记'

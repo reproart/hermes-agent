@@ -317,6 +317,9 @@ export const en: Translations = {
         count === 0
           ? 'It has not looked into it in chats yet.'
           : `It looked into it in chats ${count === 1 ? 'once' : `${count} times`}.`,
+      expectations: (waiting, cameTrue, refuted) =>
+        `Expectations: ${waiting} waiting, ${cameTrue} came true, ${refuted} did not.`,
+      open: count => `Unexplained: ${count}.`,
       move: 'Another folder…',
       missing: 'The folder is not there, so the diary is unavailable. If it is on another disk, connect it.',
       failed: 'Could not change the diary'

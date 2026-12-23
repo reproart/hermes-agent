@@ -3,24 +3,31 @@ import type { HermesNoteFile } from '@/global'
 /**
  * Filtering of the notes list. The search box is split into words: a word that
  * starts with `#` filters by tag (prefix match, so `#em` finds `#embs`), every
- * other word must appear in the note's folder/name. Chip-selected tags are
+ * other word must appear in the note's folder/name. `-#tag` leaves out notes
+ * with exactly that tag. Chip-selected tags are
  * added on top and ALL of them must be present.
  */
 
 export interface NotesQuery {
   tags: string[]
   words: string[]
+  /** Tags a note must not have (`-#open`). */
+  without: string[]
 }
 
 export function parseNotesQuery(input: string): NotesQuery {
-  const query: NotesQuery = { tags: [], words: [] }
+  const query: NotesQuery = { tags: [], without: [], words: [] }
 
   for (const token of input.trim().toLowerCase().split(/\s+/)) {
     if (!token) {
       continue
     }
 
-    if (token.startsWith('#')) {
+    if (token.startsWith('-#')) {
+      if (token.length > 2) {
+        query.without.push(token.slice(2))
+      }
+    } else if (token.startsWith('#')) {
       if (token.length > 1) {
         query.tags.push(token.slice(1))
       }
@@ -37,9 +44,9 @@ export function filterNotes(
   input: string,
   chipTags: readonly string[] = []
 ): HermesNoteFile[] {
-  const { tags, words } = parseNotesQuery(input)
+  const { tags, without, words } = parseNotesQuery(input)
 
-  if (!tags.length && !words.length && !chipTags.length) {
+  if (!tags.length && !without.length && !words.length && !chipTags.length) {
     return notes
   }
 
@@ -50,6 +57,7 @@ export function filterNotes(
     return (
       words.every(word => haystack.includes(word)) &&
       tags.every(tag => own.some(candidate => candidate.startsWith(tag))) &&
+      !without.some(tag => own.includes(tag)) &&
       chipTags.every(tag => own.includes(tag))
     )
   })
@@ -65,7 +73,5 @@ export function tagCounts(notes: HermesNoteFile[]): Array<{ count: number; tag: 
     }
   }
 
-  return [...counts]
-    .map(([tag, count]) => ({ count, tag }))
-    .sort((a, b) => a.tag.localeCompare(b.tag))
+  return [...counts].map(([tag, count]) => ({ count, tag })).sort((a, b) => a.tag.localeCompare(b.tag))
 }

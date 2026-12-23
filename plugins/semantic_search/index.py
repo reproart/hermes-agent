@@ -20,13 +20,15 @@ from typing import Callable, Optional
 
 import numpy as np
 
+from plugins.note_authorship.tags import parse_filter, passes, tags_of
+
 from . import hybrid
 from .chunker import chunk_document
 from .model import MODEL_ID, PotionModel
 
 logger = logging.getLogger(__name__)
 
-INDEX_VERSION = 2  # 2: chunks say who wrote them
+INDEX_VERSION = 3  # 2: chunks say who wrote them, 3: files know their #tags
 NOTE_SUFFIXES = frozenset({".md", ".markdown", ".mdx", ".txt", ".text"})
 MAX_DEPTH = 6
 MAX_FILES = 5000
@@ -200,7 +202,7 @@ class Index:
                 np.stack([model.encode(piece.embed_text) for piece in pieces]).astype(np.float32)
                 if pieces else np.zeros((0, model.dim), dtype=np.float32)
             )
-            new_files[rel] = {"mtime_ns": mtime, "size": size, "start": len(kept_chunks), "count": len(pieces)}
+            new_files[rel] = {"mtime_ns": mtime, "size": size, "start": len(kept_chunks), "count": len(pieces), "tags": sorted(tags_of(text))}
             kept_chunks.extend(
                 {"file": rel, "section": p.section, "section_index": p.section_index, "text": p.text, "by": writers.of(p.text)}
                 for p in pieces
@@ -245,14 +247,19 @@ class Index:
         query: str,
         limit: int = hybrid.DEFAULT_TOP_K,
         threshold: float = hybrid.DEFAULT_COSINE_THRESHOLD,
+        tags: object = None,
     ) -> list[dict]:
+        """``tags``: only notes with these (``#open``) and without those (``-#open``)."""
         if not self.chunks or not query.strip():
             return []
         limit = max(1, min(limit, 20))
-        candidates = hybrid.fuse(
-            self._lexical(), query,
-            hybrid.vector_hits(self.vectors, model.encode(query), limit * hybrid.CANDIDATE_FACTOR),
-        )
+        have, lack = parse_filter(tags)
+        # With a filter every chunk is a candidate: the best ones may all be in notes that are left out.
+        wanted = len(self.chunks) if have or lack else limit * hybrid.CANDIDATE_FACTOR
+        candidates = hybrid.fuse(self._lexical(), query, hybrid.vector_hits(self.vectors, model.encode(query), wanted))
+        if have or lack:
+            allowed = {rel for rel, info in self.files.items() if passes(info["tags"], have, lack)}
+            candidates = [c for c in candidates if self.chunks[c.doc]["file"] in allowed]
         results: list[dict] = []
         seen: set[tuple[str, int]] = set()
         for hit in hybrid.gate(candidates, threshold, limit * 2):

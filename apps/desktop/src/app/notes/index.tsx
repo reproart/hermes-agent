@@ -104,10 +104,11 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
 
       return (
         parsed.tags.every(tag => own.some(candidate => candidate.startsWith(tag))) &&
+        !parsed.without.some(tag => own.includes(tag)) &&
         chipTags.every(tag => own.includes(tag))
       )
     })
-  }, [chipTags, parsed.tags, semanticState.results, state.notes])
+  }, [chipTags, parsed.tags, parsed.without, semanticState.results, state.notes])
 
   const noteFile = (result: { file: string; path: string }): HermesNoteFile =>
     state.notes.find(file => file.path === result.path) ?? {

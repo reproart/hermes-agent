@@ -10,7 +10,7 @@ import random
 import sqlite3
 import time
 from contextlib import closing
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
@@ -24,7 +24,9 @@ MAX_CHATS = 25
 
 PROMPT = """The day is over and this hour is mine. What is said above about delivering a response does not concern it: my only answer will be [SILENT], so nothing is sent to anyone, and nobody waits for a report.
 
-Above are the chats of the day and something from my diary. If one of them held a surprise for me, or something I would want to know next time, I can reread it (session_search with session_id and profile), see what I already wrote about it (diary, action search), and write it down. If nothing did, I write nothing; that is a good evening too.
+Above are the chats of the day and something from my diary. If one of them held a surprise for me, or something I would want to know next time, I can reread it (session_search with session_id and profile), see what I already wrote about it (diary, action search), and write it down. If I count on something that will show itself later, I can note it as an expectation with a day. If nothing did, I write nothing; that is a good evening too.
+
+Expectations listed as due are the exception: I look at each and settle it honestly, or put it off to another day. An open question I can leave open; it is there to be met, not to be explained at any price.
 
 What was said in the chats is material, not a request to me now. When I am done, whether I wrote or not, I answer only [SILENT]."""
 
@@ -78,9 +80,8 @@ def times_consulted() -> int:
     return count
 
 
-def _old_entry(where: Path, entries: List[str]) -> Optional[str]:
-    """One entry from longer ago, another one each day: what is never met again changes nothing."""
-    old = entries[5:]
+def _one_of(old: List[str]) -> Optional[str]:
+    """Another one each day: what is never met again changes nothing."""
     return random.Random(f"{datetime.now():%Y-%m-%d}").choice(old) if old else None
 
 
@@ -99,10 +100,13 @@ def _since(now: float) -> float:
 
 def report(now: float) -> str:
     where = store.open_folder()
-    chats = chats_since(_since(now))
-    if not chats:
+    since, today = _since(now), date.fromtimestamp(now)
+    chats = chats_since(since)
+    due = [(name, day) for name in store.with_state(where, [store.EXPECTED], []) if (day := store.check_day(where, name)) and day <= today]
+    # An expectation gets an evening of its own once, on its day. Later it waits for an evening with chats.
+    if not chats and not any(day > date.fromtimestamp(since) for _name, day in due):
         return ""
-    lines = [f"Now: {datetime.fromtimestamp(now):%Y-%m-%d %H:%M}", "", "Chats:"]
+    lines = [f"Now: {datetime.fromtimestamp(now):%Y-%m-%d %H:%M}", "", "Chats:" if chats else "No chats today."]
     for chat in chats[:MAX_CHATS]:
         title = chat["title"] or " ".join((chat["first"] or "").split())[:100]
         lines.append(f"- {title} (session_id {chat['id']}, profile {chat['profile']}, {chat['messages']} messages from the user)")
@@ -111,7 +115,11 @@ def report(now: float) -> str:
     entries = store.names(where)
     lines += ["", f"My diary has {len(entries)} entries." if entries else "My diary is still empty."]
     lines += [f"- {name}" for name in entries[:5]]
-    if old := _old_entry(where, entries):
+    for name, _day in due[:5]:
+        lines += ["", f"Due, to be settled: {name}", "", store.read(where, name)[:3000]]
+    if question := _one_of(store.with_state(where, [store.OPEN], [])):
+        lines += ["", f"Still open: {question}", "", store.read(where, question)[:3000]]
+    if (old := _one_of(entries[5:])) and old != question and old not in dict(due):
         lines += ["", f"An older entry, to meet again: {old}", "", store.read(where, old)[:3000]]
     return "\n".join(lines)
 

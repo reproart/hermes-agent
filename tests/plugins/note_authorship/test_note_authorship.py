@@ -146,6 +146,20 @@ def test_search_says_whose_words_it_found(notes, installed_tiny_model, tiny_mode
     assert not any("SHA-256" in hit["text"] for hit in found.values())
 
 
+def test_notes_by_tag(notes, installed_tiny_model, tiny_model):
+    from plugins.semantic_search.index import Index
+    from plugins.semantic_search.tool import handle_semantic_search
+
+    (notes / "План.md").unlink()
+    (notes / "a.md").write_text("beet soup recipe, soup, soup #open\n", encoding="utf-8")
+    (notes / "b.md").write_text("beet soup recipe, soup, soup `#open` #12\n", encoding="utf-8")
+    index = Index.load(notes).sync(tiny_model)
+    found = lambda tags: sorted(hit["file"] for hit in index.search(tiny_model, "soup", 5, tags=tags))  # noqa: E731
+    assert (found(["#open"]), found(["-#open"]), found(None)) == (["a.md"], ["b.md"], ["a.md", "b.md"])
+    listed = json.loads(handle_semantic_search({"path": "library", "tags": ["#open"]}))
+    assert [Path(n["path"]).name for n in listed["notes"]] == ["a.md"]
+
+
 def test_node_reads_what_python_writes():
     """The desktop app has its own copy of the format."""
     module = Path(__file__).parents[3] / "apps/desktop/electron/note-authorship.cjs"

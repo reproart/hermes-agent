@@ -252,6 +252,8 @@ export interface Translations {
       intro: string
       count: (count: number) => string
       consulted: (count: number) => string
+      expectations: (waiting: number, cameTrue: number, refuted: number) => string
+      open: (count: number) => string
       move: string
       missing: string
       failed: string

@@ -1498,6 +1498,17 @@ DEFAULT_CONFIG = {
             "timeout": 600,
             "extra_body": {},
         },
+        # Diary — the second look at what the model concludes in its diary
+        # (plugins/diary). "auto" = main chat model without the chat's context;
+        # a model of another family shares fewer blind spots.
+        "diary": {
+            "provider": "auto",
+            "model": "",
+            "base_url": "",
+            "api_key": "",
+            "timeout": 120,
+            "extra_body": {},
+        },
         # Monitor — urgency/importance classifier used by the important-mail
         # monitor catalog automation (cron/scripts/classify_items.py). Scores
         # candidate items 0-10 against the user's criteria so only above-

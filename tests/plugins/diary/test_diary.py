@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import time
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -95,6 +96,110 @@ def test_it_is_not_among_the_users_notes(diary):
     assert len(scan(diary).files) == 1
 
 
+# -- expectations and open questions ------------------------------------------------
+
+
+@pytest.fixture
+def looks(monkeypatch):
+    from plugins.diary import review
+
+    seen = []
+    monkeypatch.setattr(review, "second_look", lambda *args: seen.append(args) or "DOUBT: he only said so.")
+    monkeypatch.setattr(tool, "_reviewed", set())
+    return seen
+
+
+def in_days(days):
+    return (date.today() + timedelta(days=days)).isoformat()
+
+
+def expect(days=1):
+    return call(action="expect", title="Шторы", text="Выберет лён.", check=in_days(days))["written"]
+
+
+def test_an_expectation_is_settled_after_a_second_look(diary, looks):
+    entry = expect()
+    assert store.state(diary, entry) == {"expected"} and f"Check: {in_days(1)}" in store.read(diary, entry)
+    before = store.read(diary, entry)
+
+    settle = {"action": "settle", "entry": entry, "outcome": "refuted", "text": "Выбрал хлопок.", "source": "он сказал", "open": True}
+    first = call(**settle, final=True)  # nobody has looked yet
+    assert "DOUBT" in first["second_look"] and store.state(diary, entry) == {"expected"} and len(store.names(diary)) == 1
+    assert looks == [(before, "refuted, and the author does not know why", "Выбрал хлопок.", "он сказал")]
+
+    done = call(**settle, final=True)
+    assert store.state(diary, entry) == {"refuted", "open"} and len(looks) == 1
+    assert "How I know: он сказал" in store.read(diary, done["written"]) and f"[[{entry}]]" in store.read(diary, done["written"])
+    # Not a word of the old entry has changed.
+    assert store.read(diary, entry).split("#hermes-diary")[0] == before.split("#hermes-diary")[0]
+
+    explained = {"action": "settle", "entry": entry, "outcome": "explained", "text": "Дело в цене.", "source": "чек"}
+    call(**explained)
+    call(**explained, final=True)
+    assert store.state(diary, entry) == {"refuted"}
+    assert "error" in call(**explained)
+
+
+def test_without_anybody_to_look_it_is_saved_at_once(diary, monkeypatch):
+    from agent import auxiliary_client
+
+    def fail(**_kwargs):
+        raise RuntimeError("offline")
+
+    monkeypatch.setattr(auxiliary_client, "call_llm", fail)
+    entry = expect()
+    assert "written" in call(action="settle", entry=entry, outcome="came_true", text="Так и вышло.", source="видел")
+    assert store.state(diary, entry) == {"came-true"}
+
+
+def test_an_expectation_can_wait_longer(diary, looks):
+    entry = expect()
+    assert call(action="settle", entry=entry, outcome="not_yet", check=in_days(9)) == {"waits_until": in_days(9)}
+    assert store.check_day(diary, entry).isoformat() == in_days(9) and store.state(diary, entry) == {"expected"} and not looks
+
+
+@pytest.mark.parametrize("args", [{"check": "2020-01-01"}, {"check": "soon"}, {}])
+def test_an_expectation_comes_before_the_outcome(diary, args):
+    assert "error" in call(action="expect", title="x", text="y", **args) and not store.names(diary)
+
+
+def test_only_the_unexplained_or_everything_else(diary, looks):
+    call(action="write", title="Загадка про лён", text="Почему?", open=True)
+    call(action="write", title="Ясно про лён", text="Понятно. Слово #open в тексте ничего не значит.")
+    find = lambda **args: [hit["entry"][16:] for hit in call(action="search", query="лён", **args)["found"]]  # noqa: E731
+    assert find(tags=["#open"]) == ["Загадка про лён"] and find(tags=["-#open"]) == ["Ясно про лён"] and len(find()) == 2
+    assert call(action="recent", tags=["#open"])["total"] == 1
+
+
+def test_other_peoples_text_is_named_also_when_it_was_only_reread(root, diary):
+    def used(chat_id, name, arguments, profile=None):
+        db = chat(root, chat_id, "x", profile=profile)
+        db.append_message(chat_id, "assistant", "", tool_calls=[
+            {"id": "1", "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
+        ])
+        db.close()
+
+    used("day", "web_search", {"query": "q"}, profile="work")
+    used("evening", "session_search", {"session_id": "day", "profile": "work"})
+    used("clean", "read_file", {"path": "x"})
+    assert "With text by others: web_search\n" in store.read(diary, call("evening", action="write", title="a", text="b")["written"])
+    assert "With text" not in store.read(diary, call("clean", action="write", title="c", text="d")["written"])
+
+
+def test_the_evening_brings_back_what_is_due_and_what_is_open(root, diary):
+    entry, later = expect(1), expect(5)
+    question = call(action="write", title="Загадка", text="Почему?", open=True)["written"]
+    now = time.time()
+    assert evening.report(now) == ""
+    tomorrow = evening.report(now + 86400)
+    assert f"Due, to be settled: {entry}" in tomorrow and f"Still open: {question}" in tomorrow and "No chats today" in tomorrow
+    assert f"settled: {later}" not in tomorrow
+    # Once on its day; then it waits for an evening with chats.
+    (root / "cron").mkdir(exist_ok=True)
+    (root / "cron" / "diary.json").write_text(json.dumps({"last": now + 86400}), encoding="utf-8")
+    assert evening.report(now + 2 * 86400) == ""
+
+
 # -- the evening --------------------------------------------------------------------
 
 
@@ -168,6 +273,7 @@ def test_switching_on_and_off(root):
     call(action="write", title="x", text="y")
     state = put(enabled=False)
     assert (state["enabled"], state["entries"]) == (False, 1)
+    assert state["states"] == {"expected": 0, "came-true": 0, "refuted": 0, "open": 0}
     assert _call_cron_for_profile("default", "list_jobs", True) == []
     assert (root / "config.yaml").read_text(encoding="utf-8").startswith("# mine")
     assert put(enabled=True)["folder"] == str(notes / "Дневник Hermes")

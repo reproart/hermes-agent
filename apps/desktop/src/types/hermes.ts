@@ -165,6 +165,7 @@ export interface DiaryState {
   entries: number
   folder: null | string
   missing: boolean
+  states: Record<'came-true' | 'expected' | 'open' | 'refuted', number>
 }
 
 export interface DocumentsStatus {

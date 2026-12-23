@@ -7,6 +7,7 @@ const getMemoryEntries = vi.fn()
 const changeMemoryEntry = vi.fn()
 const getDiary = vi.fn()
 const setDiary = vi.fn()
+const states = { 'came-true': 0, expected: 0, open: 0, refuted: 0 }
 const resolveMemoryPending = vi.fn()
 
 vi.mock('@/hermes', () => ({
@@ -40,7 +41,7 @@ const state = (patch: Partial<MemoryState> = {}): MemoryState => ({
 
 beforeEach(() => {
   getMemoryEntries.mockResolvedValue(state())
-  getDiary.mockResolvedValue({ consulted: 0, enabled: false, entries: 0, folder: null, missing: false })
+  getDiary.mockResolvedValue({ consulted: 0, enabled: false, entries: 0, folder: null, missing: false, states })
   vi.spyOn(window, 'confirm').mockReturnValue(true)
 })
 
@@ -60,13 +61,21 @@ async function open() {
 
 describe('MemorySettings', () => {
   it('turns on the diary and says how much there is, not what', async () => {
-    setDiary.mockResolvedValue({ consulted: 1, enabled: true, entries: 3, folder: '/n/Hermes diary', missing: false })
+    setDiary.mockResolvedValue({
+      consulted: 1,
+      enabled: true,
+      entries: 3,
+      folder: '/n/Hermes diary',
+      missing: false,
+      states: { ...states, expected: 2, refuted: 1 }
+    })
     await open()
     fireEvent.click(await screen.findByRole('switch'))
 
     await screen.findByText('/n/Hermes diary')
     expect(setDiary).toHaveBeenCalledWith({ enabled: true, name: 'Hermes diary' })
     expect(screen.getByText(/3 entries/).textContent).toMatch(/once/)
+    expect(screen.getByText(/2 waiting, 0 came true, 1 did not/)).toBeTruthy()
   })
 
   it('lists both memories entry by entry with their usage', async () => {

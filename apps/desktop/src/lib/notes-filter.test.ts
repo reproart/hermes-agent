@@ -22,11 +22,16 @@ const notes = [
 
 describe('parseNotesQuery', () => {
   it('splits #tags from words and ignores a lone #', () => {
-    expect(parseNotesQuery('  Plan #AI # ')).toEqual({ tags: ['ai'], words: ['plan'] })
+    expect(parseNotesQuery('  Plan #AI # ')).toEqual({ tags: ['ai'], without: [], words: ['plan'] })
   })
 })
 
 describe('filterNotes', () => {
+  it('leaves out notes with a -#tag', () => {
+    expect(filterNotes(notes, '-#ai').map(file => file.name)).toEqual(['recipes.md', 'old.md'])
+    expect(filterNotes(notes, '#ai -#embs -#').map(file => file.name)).toEqual(['plan.md'])
+  })
+
   it('returns everything for an empty query', () => {
     expect(filterNotes(notes, '  ')).toBe(notes)
   })

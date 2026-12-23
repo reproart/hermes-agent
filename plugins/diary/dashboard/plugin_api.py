@@ -28,7 +28,9 @@ class Diary(BaseModel):
 def get_diary() -> Dict[str, Any]:
     current, where = store.settings(), store.folder()
     there = where is not None and where.is_dir()
+    states = [state for name in store.names(where) if (state := store.state(where, name))] if there else []
     return {
+        "states": {tag: sum(tag in state for state in states) for tag in (store.EXPECTED, store.CAME_TRUE, store.REFUTED, store.OPEN)},
         "consulted": evening.times_consulted(),
         "enabled": current["enabled"],
         "entries": len(store.names(where)) if there else 0,

@@ -759,7 +759,7 @@ Jobs run in a fresh session with no chat context, so prompts must be self-contai
             },
             "schedule": {
                 "type": "string",
-                "description": "REQUIRED for action=create. '30m', 'every 2h', a cron expression ('0 9 * * *'), or an ISO timestamp for a one-shot ('2026-06-01T09:00:00')."
+                "description": "REQUIRED for action=create. '30m', 'every 2h', a cron expression ('0 9 * * *'), an ISO timestamp for a one-shot ('2026-06-01T09:00:00'), or an event to react to: 'on file ~/Downloads/*.pdf' (a new file), 'on feed <topic>' (a new item in the user's RSS feeds), 'on card due 1d at 09:00' (deadlines on the user's board)."
             },
             "name": {
                 "type": "string",

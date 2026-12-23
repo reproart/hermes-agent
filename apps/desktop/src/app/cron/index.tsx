@@ -13,13 +13,11 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { SearchField } from '@/components/ui/search-field'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
 import {
   createCronJob,
   type CronJob,
+  type CronJobCreatePayload,
   deleteCronJob,
   getCronJobRuns,
   getCronJobs,
@@ -30,6 +28,7 @@ import {
   updateCronJob
 } from '@/hermes'
 import { type Translations, useI18n } from '@/i18n'
+import { eventErrorText, isEventJob } from '@/lib/cron-events'
 import { AlertTriangle, Clock } from '@/lib/icons'
 import { formatLocale } from '@/lib/locale-format'
 import { cn } from '@/lib/utils'
@@ -42,21 +41,17 @@ import { OverlayView } from '../overlays/overlay-view'
 import type { SetStatusbarItemGroup } from '../shell/statusbar-controls'
 
 import { BlueprintGallery } from './blueprint-gallery'
+import { CronEditorDialog, type EditorState } from './job-editor'
 import { jobState, jobTitle, STATE_DOT } from './job-state'
-
-const DEFAULT_DELIVER = 'local'
-
-const DELIVERY_VALUES: readonly string[] = ['local', 'telegram', 'discord', 'slack', 'email']
-
-const SCHEDULE_OPTIONS: ReadonlyArray<ScheduleOption> = [
-  { expr: '0 9 * * *', value: 'daily' },
-  { expr: '0 9 * * 1-5', value: 'weekdays' },
-  { expr: '0 9 * * 1', value: 'weekly' },
-  { expr: '0 9 1 * *', value: 'monthly' },
-  { expr: '0 * * * *', value: 'hourly' },
-  { expr: '*/15 * * * *', value: 'every-15-minutes' },
-  { value: 'custom' }
-]
+import {
+  DEFAULT_DELIVER,
+  jobDeliver,
+  jobName,
+  jobPrompt,
+  jobScheduleDisplay,
+  jobScheduleExpr,
+  jobScheduleText
+} from './schedule'
 
 const STATE_TONE: Record<string, 'good' | 'muted' | 'warn' | 'bad'> = {
   enabled: 'good',
@@ -75,152 +70,7 @@ const PILL_TONE: Record<'good' | 'muted' | 'warn' | 'bad', string> = {
   bad: 'bg-destructive/10 text-destructive'
 }
 
-const asText = (value: unknown): string => (typeof value === 'string' ? value : '')
-
 const truncate = (value: string, max = 80): string => (value.length > max ? `${value.slice(0, max)}…` : value)
-
-function jobName(job: CronJob): string {
-  return asText(job.name).trim()
-}
-
-function jobPrompt(job: CronJob): string {
-  return asText(job.prompt)
-}
-
-function jobScheduleDisplay(job: CronJob): string {
-  return asText(job.schedule_display) || asText(job.schedule?.display) || asText(job.schedule?.expr) || '—'
-}
-
-function jobScheduleExpr(job: CronJob): string {
-  return asText(job.schedule?.expr) || asText(job.schedule_display) || ''
-}
-
-function jobDeliver(job: CronJob): string {
-  return asText(job.deliver) || DEFAULT_DELIVER
-}
-
-function cronParts(expr: string): null | string[] {
-  const parts = expr.trim().replace(/\s+/g, ' ').split(' ')
-
-  return parts.length === 5 ? parts : null
-}
-
-function dayName(value: string, c: Translations['cron']): string {
-  return c.days[value] ?? c.dayFallback(value)
-}
-
-function formatCronTime(minute: string, hour: string): string {
-  const numericHour = Number(hour)
-  const numericMinute = Number(minute)
-
-  if (!Number.isInteger(numericHour) || !Number.isInteger(numericMinute)) {
-    return `${hour}:${minute}`
-  }
-
-  return new Date(2000, 0, 1, numericHour, numericMinute).toLocaleTimeString(formatLocale(), {
-    hour: 'numeric',
-    minute: '2-digit'
-  })
-}
-
-function isIntegerToken(value: string): boolean {
-  return /^\d+$/.test(value)
-}
-
-function scheduleOptionForExpr(expr: string): ScheduleOption {
-  const normalized = expr.trim().replace(/\s+/g, ' ')
-  const exactMatch = SCHEDULE_OPTIONS.find(option => option.expr === normalized)
-
-  if (exactMatch) {
-    return exactMatch
-  }
-
-  const parts = cronParts(normalized)
-
-  if (!parts) {
-    return SCHEDULE_OPTIONS[SCHEDULE_OPTIONS.length - 1]
-  }
-
-  const [minute, hour, dayOfMonth, month, dayOfWeek] = parts
-
-  if (dayOfMonth === '*' && month === '*' && dayOfWeek === '*' && isIntegerToken(minute) && isIntegerToken(hour)) {
-    return SCHEDULE_OPTIONS.find(option => option.value === 'daily') ?? SCHEDULE_OPTIONS[0]
-  }
-
-  if (dayOfMonth === '*' && month === '*' && dayOfWeek === '1-5' && isIntegerToken(minute) && isIntegerToken(hour)) {
-    return SCHEDULE_OPTIONS.find(option => option.value === 'weekdays') ?? SCHEDULE_OPTIONS[0]
-  }
-
-  if (
-    dayOfMonth === '*' &&
-    month === '*' &&
-    isIntegerToken(dayOfWeek) &&
-    isIntegerToken(minute) &&
-    isIntegerToken(hour)
-  ) {
-    return SCHEDULE_OPTIONS.find(option => option.value === 'weekly') ?? SCHEDULE_OPTIONS[0]
-  }
-
-  if (
-    month === '*' &&
-    dayOfWeek === '*' &&
-    isIntegerToken(dayOfMonth) &&
-    isIntegerToken(minute) &&
-    isIntegerToken(hour)
-  ) {
-    return SCHEDULE_OPTIONS.find(option => option.value === 'monthly') ?? SCHEDULE_OPTIONS[0]
-  }
-
-  if (hour === '*' && dayOfMonth === '*' && month === '*' && dayOfWeek === '*' && isIntegerToken(minute)) {
-    return SCHEDULE_OPTIONS.find(option => option.value === 'hourly') ?? SCHEDULE_OPTIONS[0]
-  }
-
-  if (normalized === '*/15 * * * *') {
-    return SCHEDULE_OPTIONS.find(option => option.value === 'every-15-minutes') ?? SCHEDULE_OPTIONS[0]
-  }
-
-  return SCHEDULE_OPTIONS[SCHEDULE_OPTIONS.length - 1]
-}
-
-function scheduleSummary(option: ScheduleOption, expr: string, c: Translations['cron']): string {
-  const parts = cronParts(expr)
-
-  if (!parts) {
-    return c.scheduleHints[option.value] ?? ''
-  }
-
-  const [minute, hour, dayOfMonth, , dayOfWeek] = parts
-
-  if (option.value === 'daily') {
-    return c.everyDayAt(formatCronTime(minute, hour))
-  }
-
-  if (option.value === 'weekdays') {
-    return c.weekdaysAt(formatCronTime(minute, hour))
-  }
-
-  if (option.value === 'weekly') {
-    return c.everyDayOfWeekAt(dayName(dayOfWeek, c), formatCronTime(minute, hour))
-  }
-
-  if (option.value === 'monthly') {
-    return c.monthlyOnDayAt(dayOfMonth, formatCronTime(minute, hour))
-  }
-
-  if (option.value === 'hourly') {
-    return minute === '0' ? c.topOfHour : c.everyHourAt(minute.padStart(2, '0'))
-  }
-
-  return c.scheduleHints[option.value] ?? ''
-}
-
-// "Every day at 8:00" where the schedule is one of the common shapes, the raw expression otherwise.
-function jobScheduleText(job: CronJob, c: Translations['cron']): string {
-  const expr = jobScheduleExpr(job)
-  const option = scheduleOptionForExpr(expr)
-
-  return (option.value !== 'custom' && scheduleSummary(option, expr, c)) || jobScheduleDisplay(job)
-}
 
 function formatTime(iso?: null | string): string {
   if (!iso) {
@@ -372,7 +222,13 @@ export function CronView({ onClose, onOpenSession, setStatusbarItemGroup: _setSt
       updateCronJobs(rows => rows.map(row => (row.id === job.id ? updated : row)))
       notify({ kind: 'success', title: c.triggered, message: truncate(jobTitle(job), 60) })
     } catch (err) {
-      notifyError(err, c.failedTrigger)
+      const reason = eventErrorText(err, c.events)
+
+      if (reason) {
+        notify({ kind: 'warning', title: c.failedTrigger, message: reason })
+      } else {
+        notifyError(err, c.failedTrigger)
+      }
     } finally {
       setBusyJobId(null)
     }
@@ -397,24 +253,14 @@ export function CronView({ onClose, onOpenSession, setStatusbarItemGroup: _setSt
     }
   }
 
-  async function handleEditorSave(values: EditorValues) {
+  async function handleEditorSave(values: CronJobCreatePayload) {
     if (editor.mode === 'create') {
-      const created = await createCronJob({
-        prompt: values.prompt,
-        schedule: values.schedule,
-        name: values.name || undefined,
-        deliver: values.deliver || DEFAULT_DELIVER
-      })
+      const created = await createCronJob({ ...values, name: values.name || undefined })
 
       updateCronJobs(rows => [...rows, created])
       notify({ kind: 'success', title: c.created, message: truncate(jobTitle(created), 60) })
     } else if (editor.mode === 'edit') {
-      const updated = await updateCronJob(editor.job.id, {
-        prompt: values.prompt,
-        schedule: values.schedule,
-        name: values.name,
-        deliver: values.deliver
-      })
+      const updated = await updateCronJob(editor.job.id, values)
 
       updateCronJobs(rows => rows.map(row => (row.id === updated.id ? updated : row)))
       notify({ kind: 'success', title: c.updated, message: truncate(jobTitle(updated), 60) })
@@ -546,7 +392,7 @@ function CronJobListRow({
         />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{jobTitle(job)}</span>
       </span>
-      <span className="truncate pl-3.5 text-[0.66rem] text-muted-foreground">{jobScheduleText(job, c)}</span>
+      <span className="w-full truncate pl-3.5 text-[0.66rem] text-muted-foreground">{jobScheduleText(job, c)}</span>
     </button>
   )
 }
@@ -597,9 +443,11 @@ function CronJobDetail({
                   <span>
                     {c.last} {formatTime(job.last_run_at)}
                   </span>
-                  <span>
-                    {c.next} {formatTime(job.next_run_at)}
-                  </span>
+                  {!isEventJob(job) && (
+                    <span>
+                      {c.next} {formatTime(job.next_run_at)}
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1">
@@ -627,6 +475,17 @@ function CronJobDetail({
             </div>
 
             {prompt && <p className="line-clamp-3 text-xs text-muted-foreground">{prompt}</p>}
+            {job.last_event && (
+              <p className="line-clamp-3 text-xs whitespace-pre-line text-muted-foreground wrap-anywhere">
+                {c.events.last}: {job.last_event}
+              </p>
+            )}
+            {job.event_error && (
+              <p className="inline-flex items-start gap-1 text-[0.7rem] text-destructive" role="alert">
+                <AlertTriangle className="mt-px size-3 shrink-0" />
+                <span>{eventErrorText(job.event_error, c.events)}</span>
+              </p>
+            )}
             {job.last_status === 'skipped' && (
               <p className="inline-flex items-start gap-1 text-[0.7rem] text-amber-600 dark:text-amber-300">
                 <AlertTriangle className="mt-px size-3 shrink-0" />
@@ -746,231 +605,4 @@ function StatePill({ children, tone }: { children: string; tone: keyof typeof PI
       {children}
     </span>
   )
-}
-
-function CronEditorDialog({
-  editor,
-  onClose,
-  onSave
-}: {
-  editor: EditorState
-  onClose: () => void
-  onSave: (values: EditorValues) => Promise<void>
-}) {
-  const { t } = useI18n()
-  const c = t.cron
-  const open = editor.mode !== 'closed'
-  const isEdit = editor.mode === 'edit'
-  const initial = isEdit ? editor.job : null
-
-  const [name, setName] = useState('')
-  const [prompt, setPrompt] = useState('')
-  const [schedule, setSchedule] = useState('')
-  const [schedulePreset, setSchedulePreset] = useState('daily')
-  const [deliver, setDeliver] = useState(DEFAULT_DELIVER)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<null | string>(null)
-
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-
-    setName(initial ? jobName(initial) : '')
-    setPrompt(initial ? jobPrompt(initial) : '')
-    setSchedule(initial ? jobScheduleExpr(initial) : (SCHEDULE_OPTIONS[0].expr ?? ''))
-    setSchedulePreset(initial ? scheduleOptionForExpr(jobScheduleExpr(initial)).value : 'daily')
-    setDeliver(initial ? jobDeliver(initial) : DEFAULT_DELIVER)
-    setError(null)
-    setSaving(false)
-  }, [initial, open])
-
-  const selectedScheduleOption =
-    SCHEDULE_OPTIONS.find(candidate => candidate.value === schedulePreset) ?? SCHEDULE_OPTIONS[0]
-
-  function handleSchedulePresetChange(nextPreset: string) {
-    setSchedulePreset(nextPreset)
-    setError(null)
-
-    const option = SCHEDULE_OPTIONS.find(candidate => candidate.value === nextPreset)
-
-    if (option?.expr) {
-      setSchedule(option.expr)
-    } else if (scheduleOptionForExpr(schedule).value !== 'custom') {
-      setSchedule('')
-    }
-  }
-
-  const scheduleHint = scheduleSummary(selectedScheduleOption, schedule, c)
-
-  async function handleSubmit(event: React.FormEvent) {
-    event.preventDefault()
-    const trimmedPrompt = prompt.trim()
-    const trimmedSchedule = schedule.trim()
-
-    if (!trimmedPrompt || !trimmedSchedule) {
-      setError(c.promptScheduleRequired)
-
-      return
-    }
-
-    setSaving(true)
-    setError(null)
-
-    try {
-      await onSave({
-        deliver,
-        name: name.trim(),
-        prompt: trimmedPrompt,
-        schedule: trimmedSchedule
-      })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : c.failedSave)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  return (
-    <Dialog onOpenChange={value => !value && !saving && onClose()} open={open}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? c.editTitle : c.createTitle}</DialogTitle>
-          <DialogDescription>{isEdit ? c.editDesc : c.createDesc}</DialogDescription>
-        </DialogHeader>
-
-        <form className="grid gap-4" onSubmit={handleSubmit}>
-          <Field htmlFor="cron-name" label={c.nameLabel} optional optionalLabel={c.optional}>
-            <Input
-              autoFocus
-              id="cron-name"
-              onChange={event => setName(event.target.value)}
-              placeholder={c.namePlaceholder}
-              value={name}
-            />
-          </Field>
-
-          <Field htmlFor="cron-prompt" label={c.promptLabel}>
-            <Textarea
-              className="min-h-24 font-mono"
-              id="cron-prompt"
-              onChange={event => setPrompt(event.target.value)}
-              placeholder={c.promptPlaceholder}
-              value={prompt}
-            />
-          </Field>
-
-          <div className="grid items-start gap-4 sm:grid-cols-2">
-            <Field htmlFor="cron-frequency" label={c.frequencyLabel}>
-              <Select onValueChange={handleSchedulePresetChange} value={schedulePreset}>
-                <SelectTrigger className="h-9 rounded-md" id="cron-frequency">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SCHEDULE_OPTIONS.map(option => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {c.scheduleLabels[option.value]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-
-            <Field htmlFor="cron-deliver" label={c.deliverLabel}>
-              <Select onValueChange={setDeliver} value={deliver}>
-                <SelectTrigger className="h-9 rounded-md" id="cron-deliver">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {DELIVERY_VALUES.map(value => (
-                    <SelectItem key={value} value={value}>
-                      {c.deliveryLabels[value]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-          </div>
-
-          {schedulePreset === 'custom' ? (
-            <Field htmlFor="cron-schedule" label={c.customScheduleLabel}>
-              <Input
-                className="font-mono"
-                id="cron-schedule"
-                onChange={event => setSchedule(event.target.value)}
-                placeholder={c.customPlaceholder}
-                value={schedule}
-              />
-              <FieldHint>{c.customHint}</FieldHint>
-            </Field>
-          ) : (
-            <div className="rounded-md bg-(--ui-bg-quinary) px-3 py-2">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-medium text-foreground">{scheduleHint}</span>
-                <span className="font-mono text-muted-foreground">{schedule}</span>
-              </div>
-            </div>
-          )}
-
-          {error && (
-            <div className="flex items-start gap-2 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <DialogFooter>
-            <Button disabled={saving} onClick={onClose} type="button" variant="outline">
-              {t.common.cancel}
-            </Button>
-            <Button disabled={saving} type="submit">
-              {saving ? t.common.saving : isEdit ? c.saveChanges : c.createAction}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function Field({
-  children,
-  htmlFor,
-  label,
-  optional,
-  optionalLabel
-}: {
-  children: React.ReactNode
-  htmlFor: string
-  label: string
-  optional?: boolean
-  optionalLabel?: string
-}) {
-  return (
-    <div className="grid gap-1.5">
-      <label className="flex items-baseline gap-2 text-xs font-medium text-foreground" htmlFor={htmlFor}>
-        {label}
-        {optional && <span className="text-[0.65rem] font-normal text-muted-foreground">{optionalLabel}</span>}
-      </label>
-      {children}
-    </div>
-  )
-}
-
-function FieldHint({ children }: { children: React.ReactNode }) {
-  return <p className="text-[0.66rem] leading-4 text-muted-foreground">{children}</p>
-}
-
-type EditorState = { mode: 'closed' } | { mode: 'create' } | { job: CronJob; mode: 'edit' }
-
-interface EditorValues {
-  deliver: string
-  name: string
-  prompt: string
-  schedule: string
-}
-
-interface ScheduleOption {
-  expr?: string
-  value: string
 }

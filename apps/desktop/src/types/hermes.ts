@@ -640,6 +640,13 @@ export interface CronJob {
   last_run_at?: null | string
   /** The run had nothing to report. */
   last_silent?: boolean
+  all_tools?: boolean
+  /** Why the event cannot be watched right now. */
+  event_error?: { code: string; text: string } | null
+  /** What the last run was about; for a plain notification its text. */
+  last_event?: null | string
+  no_agent?: boolean
+  notice?: null | string
   /** Held back by the daily limit for background runs; ``last_status`` is then "skipped". */
   last_skipped_at?: null | string
   last_status?: null | string
@@ -679,24 +686,47 @@ export interface CronBlueprintPayload {
 }
 
 export interface CronJobCreatePayload {
+  all_tools?: boolean
   deliver?: string
   name?: string
+  no_agent?: boolean
+  /** For an event: only tell the user, without a model; "" is a default text. */
+  notice?: null | string
   prompt: string
   schedule: string
+  script?: null | string
+}
+
+/** The scripts folder and the files in it that a job may run. */
+export interface CronScripts {
+  folder: string
+  scripts: string[]
 }
 
 export interface CronJobSchedule {
   display?: string
   expr?: string
   kind?: string
+  /** What an event waits for (kind "event"), see cron/events.py. */
+  on?: 'card' | 'feed' | 'file'
+  at?: string
+  days?: number
+  deep?: boolean
+  folder?: string
+  pattern?: string
+  topic?: string
 }
 
 export interface CronJobUpdates {
   deliver?: string
   enabled?: boolean
   name?: string
+  all_tools?: boolean
+  no_agent?: boolean
+  notice?: null | string
   prompt?: string
   schedule?: string
+  script?: null | string
 }
 
 export interface ProfileCreatePayload {

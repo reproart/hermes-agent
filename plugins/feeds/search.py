@@ -73,6 +73,38 @@ def _snippet(item: Dict[str, Any]) -> str:
     return text if len(text) <= SNIPPET_CHARS else text[: SNIPPET_CHARS - 1].rstrip() + "…"
 
 
+def match_items(
+    store: FeedStore, items: List[Dict[str, Any]], query: str, *, model: Any = None, threshold: float = DEFAULT_THRESHOLD
+) -> List[Dict[str, Any]]:
+    """Which of ``items`` are about one of the query's topics, in order: ``item``, ``meaning`` and ``words`` (0..1)."""
+    topics = split_topics(query)
+    if not topics or not items:
+        return []
+    if model is None:
+        from .interests import _model
+
+        model = _model()
+
+    cos: Optional[List[float]] = None
+    if model is not None:
+        import numpy as np
+
+        from .vectors import vectors_for
+
+        topic_vectors = np.stack([model.encode(t) for t in topics])
+        cos = [max(0.0, float(v)) for v in (vectors_for(store, items, model) @ topic_vectors.T).max(axis=1)]
+
+    matches = []
+    for index, item in enumerate(items):
+        tokens = _tokens(_item_haystack(item))
+        buckets = _index(tokens)
+        words = max(word_score(t, tokens, buckets) for t in topics)
+        meaning = cos[index] if cos is not None else 0.0
+        if meaning >= threshold or words >= WORD_THRESHOLD:
+            matches.append({"item": item, "meaning": meaning, "words": words})
+    return matches
+
+
 def search_items(
     store: FeedStore,
     query: str,
@@ -99,27 +131,16 @@ def search_items(
 
         model = _model()
 
-    cos: Optional[List[float]] = None
+    scored = [
+        (m["meaning"] + 0.3 * m["words"], m["meaning"], m["words"], m["item"])
+        for m in match_items(store, items, query, model=model, threshold=threshold)
+    ]
+    scored.sort(key=lambda row: (-row[0], -row[3]["published"]))
     unindexed = 0
     if model is not None:
-        import numpy as np
+        from .vectors import model_tag
 
-        from .vectors import model_tag, vectors_for
-
-        topic_vectors = np.stack([model.encode(t) for t in topics])
-        matrix = vectors_for(store, items, model)
-        cos = [max(0.0, float(v)) for v in (matrix @ topic_vectors.T).max(axis=1)]
         unindexed = store.count_without_vectors(model_tag(model))
-
-    scored = []
-    for index, item in enumerate(items):
-        tokens = _tokens(_item_haystack(item))
-        buckets = _index(tokens)
-        words = max((word_score(t, tokens, buckets) for t in topics), default=0.0)
-        meaning = cos[index] if cos is not None else 0.0
-        if meaning >= threshold or words >= WORD_THRESHOLD:
-            scored.append((meaning + 0.3 * words, meaning, words, item))
-    scored.sort(key=lambda row: (-row[0], -row[3]["published"]))
 
     results = []
     for score, meaning, words, item in scored[: max(1, min(int(limit), 30))]:
@@ -137,4 +158,4 @@ def search_items(
                 "snippet": _snippet(item),
             }
         )
-    return {"results": results, "searched": len(items), "semantic": cos is not None, "unindexed": unindexed, "total_matches": len(scored)}
+    return {"results": results, "searched": len(items), "semantic": model is not None, "unindexed": unindexed, "total_matches": len(scored)}

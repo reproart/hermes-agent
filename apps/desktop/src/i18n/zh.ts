@@ -1519,6 +1519,63 @@ export const zh: Translations = {
   },
 
   cron: {
+    events: {
+      byTime: '按时间',
+      byEvent: '发生某事时',
+      short: '按事件',
+      last: '最近的事件',
+      sources: { file: '文件夹中有新文件', feed: '订阅源有新条目', card: '卡片到期' },
+      fileText: (folder, kinds) => `“${folder}”中的新文件${kinds ? `：${kinds}` : ''}`,
+      feedText: topic => (topic ? `订阅源新内容：${topic}` : '订阅源有新条目'),
+      cardText: (days, at) => (days ? `卡片到期前 ${days} 天，${at}` : `卡片到期当天，${at}`),
+      folder: '文件夹',
+      chooseFolder: '选择…',
+      folderRequired: '请选择文件夹。',
+      kinds: '文件类型',
+      kindsPlaceholder: 'pdf, docx（留空：任意）',
+      deep: '包括子文件夹',
+      topic: '主题',
+      topicPlaceholder: '电动汽车, 电池（留空：全部）',
+      topicHint: '多个主题用逗号分隔。每半小时检查一次新条目。',
+      days: '提前天数',
+      daysHint: '0 = 到期当天。',
+      at: '时间',
+      actions: { agent: '智能体', notice: '通知', script: '脚本' },
+      actionHints: {
+        agent: '模型会得知发生了什么，并按提示词行事。一分钟内到来的内容合并为一次运行。',
+        notice: '只通知你，不使用模型，因此不花钱。',
+        script: '由你的脚本决定，不使用模型。脚本输出什么就发送什么；没有输出则不发送。'
+      },
+      promptRequired: '请写明智能体要做什么。',
+      promptPlaceholders: {
+        file: '用三句话说明这份文件的内容，我需要做什么，以及截止时间。',
+        feed: '如果这对我确实重要，用两句话告诉我并附上链接，否则回复 [SILENT]。',
+        card: '提醒我这张卡片，并建议从哪里开始。'
+      },
+      allTools: '给智能体所有工具',
+      allToolsHints: {
+        file: '否则它只能处理文件和图片。文件可能来自陌生人：仅对可信的文件夹开启。',
+        feed: '否则它只有网络和订阅源。订阅源由他人撰写：请谨慎开启。',
+        card: '否则它只有卡片和网络。'
+      },
+      notice: '文本',
+      noticePlaceholders: { file: '新文件：{name}', feed: '{title} — {source}', card: '{title}：{due} 到期' },
+      noticeHints: {
+        file: '可以使用 {name}、{path}、{folder}。',
+        feed: '可以使用 {title}、{source}、{url}、{summary}。',
+        card: '可以使用 {title}、{direction}、{due}。'
+      },
+      script: '脚本',
+      chooseScript: '选择文件',
+      scriptRequired: '请选择脚本。',
+      scriptHint: folder => `来自 ${folder} 的文件。脚本从标准输入获得 JSON 格式的事件。`,
+      errors: {
+        busy_folder: '该文件夹变化过多，请选择小一些的文件夹。',
+        folder: '无法打开文件夹。请检查它是否存在，以及 Hermes 是否有权读取。',
+        no_feeds: '还没有订阅源。请在“订阅源”页面添加。',
+        nothing: '目前还没有可以试用的内容。'
+      }
+    },
     blueprints: {
       failedLoad: '无法加载列表。',
       intro: '选择一个并设置时间。应用或网关运行时，Hermes 会自动执行。',
@@ -1621,12 +1678,12 @@ export const zh: Translations = {
     editTitle: '编辑定时任务',
     createTitle: '新建定时任务',
     editDesc: '更新排程、提示词或投递目标。更改将在下次运行时生效。',
-    createDesc: '排程一个提示词以自动运行。使用 cron 语法或类似"每 15 分钟"的自然语言。',
+    createDesc: 'Hermes 会自行完成：在设定的时间，或在出现新文件、订阅条目或到期时。',
     nameLabel: '名称',
     namePlaceholder: '晨间简报',
     promptLabel: '提示词',
     promptPlaceholder: '总结我未读的 Slack 话题，并把前 5 条邮件发给我…',
-    frequencyLabel: '频率',
+    frequencyLabel: '何时',
     deliverLabel: '投递至',
     customScheduleLabel: '自定义排程',
     customPlaceholder: '0 9 * * * 或 weekdays at 9am',

@@ -7958,6 +7958,11 @@ class CronJobCreate(BaseModel):
     name: str = ""
     deliver: str = "local"
     skills: Optional[List[str]] = None
+    # For an event schedule ("on file ...", "on feed ...", "on card due").
+    notice: Optional[str] = None
+    all_tools: bool = False
+    script: Optional[str] = None
+    no_agent: bool = False
 
 
 class CronJobUpdate(BaseModel):
@@ -8020,7 +8025,9 @@ def _call_cron_for_profile(profile: Optional[str], func_name: str, *args, **kwar
         cron_jobs.JOBS_FILE = cron_jobs.CRON_DIR / "jobs.json"
         cron_jobs.OUTPUT_DIR = cron_jobs.CRON_DIR / "output"
         try:
-            result = getattr(cron_jobs, func_name)(*args, **kwargs)
+            # Events look at the feeds and cards of the profile the job belongs to.
+            with _config_profile_scope(profile_name):
+                result = getattr(cron_jobs, func_name)(*args, **kwargs)
         finally:
             cron_jobs.CRON_DIR = old_cron_dir
             cron_jobs.JOBS_FILE = old_jobs_file
@@ -8119,6 +8126,12 @@ async def list_cron_job_runs(job_id: str, profile: Optional[str] = None, limit: 
         db.close()
 
 
+def _cron_value_error(exc: ValueError, status: int) -> HTTPException:
+    """Events name what is wrong by a code too, so that the app can say it in the user's language."""
+    code = getattr(exc, "code", None)
+    return HTTPException(status_code=status, detail={"code": code, "message": str(exc)} if code else str(exc))
+
+
 @app.post("/api/cron/jobs")
 async def create_cron_job(body: CronJobCreate, profile: str = "default"):
     try:
@@ -8130,10 +8143,27 @@ async def create_cron_job(body: CronJobCreate, profile: str = "default"):
             name=body.name,
             deliver=body.deliver,
             skills=body.skills,
+            notice=body.notice,
+            all_tools=body.all_tools,
+            script=body.script,
+            no_agent=body.no_agent,
         )
+    except ValueError as e:
+        raise _cron_value_error(e, 400) from e
     except Exception as e:
         _log.exception("POST /api/cron/jobs failed")
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.get("/api/cron/scripts")
+async def list_cron_scripts(profile: Optional[str] = None):
+    """Files in the scripts folder that a job may run."""
+    folder = _cron_profile_home(profile)[1] / "scripts"
+    try:
+        names = sorted(p.name for p in folder.iterdir() if p.is_file() and p.suffix.lower() in {".py", ".sh", ".bash"})
+    except OSError:
+        names = []
+    return {"folder": str(folder), "scripts": names}
 
 
 @app.get("/api/cron/delivery-targets")
@@ -8172,7 +8202,7 @@ async def update_cron_job(job_id: str, body: CronJobUpdate, profile: Optional[st
     try:
         job = _call_cron_for_profile(selected, "update_job", job_id, body.updates)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise _cron_value_error(exc, 400) from exc
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
     return job
@@ -8194,7 +8224,10 @@ async def resume_cron_job(job_id: str, profile: Optional[str] = None):
     selected = profile or _find_cron_job_profile(job_id)
     if not selected:
         raise HTTPException(status_code=404, detail="Job not found")
-    job = _call_cron_for_profile(selected, "resume_job", job_id)
+    try:
+        job = _call_cron_for_profile(selected, "resume_job", job_id)
+    except ValueError as exc:
+        raise _cron_value_error(exc, 400) from exc
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
     return job
@@ -8205,7 +8238,10 @@ async def trigger_cron_job(job_id: str, profile: Optional[str] = None):
     selected = profile or _find_cron_job_profile(job_id)
     if not selected:
         raise HTTPException(status_code=404, detail="Job not found")
-    job = _call_cron_for_profile(selected, "trigger_job", job_id)
+    try:
+        job = _call_cron_for_profile(selected, "trigger_job", job_id)
+    except ValueError as exc:
+        raise _cron_value_error(exc, 409) from exc
     if not job:
         raise HTTPException(status_code=404, detail="Job not found")
     return job

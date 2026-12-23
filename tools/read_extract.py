@@ -1,6 +1,7 @@
 """Stdlib document-to-text extraction for ``read_file``.
 
-Supports Jupyter notebooks, DOCX, and XLSX without adding hard dependencies.
+Supports Jupyter notebooks, DOCX, and XLSX without adding hard dependencies, and
+PDF through pypdf, installed at the first PDF.
 Malformed documents raise :class:`ExtractionError`; callers can then fall back to
 normal text/binary handling.
 """
@@ -15,10 +16,12 @@ from xml.etree import ElementTree as ET
 
 __all__ = ["EXTRACTABLE_EXTENSIONS", "ExtractionError", "extract_document_text", "is_extractable_document"]
 
-EXTRACTABLE_EXTENSIONS = frozenset({".ipynb", ".docx", ".xlsx"})
+EXTRACTABLE_EXTENSIONS = frozenset({".ipynb", ".docx", ".pdf", ".xlsx"})
 MAX_XLSX_BYTES = 50 * 1024 * 1024
 _MAX_XLSX_ROWS_PER_SHEET = 5000
 _MAX_XLSX_COLS = 256
+_MAX_PDF_BYTES = 100 * 1024 * 1024
+_MAX_PDF_PAGES = 1000
 
 _NS_W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 _NS_S = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -47,6 +50,8 @@ def extract_document_text(path: str) -> str:
         return _extract_docx(path)
     if ext == ".xlsx":
         return _extract_xlsx(path)
+    if ext == ".pdf":
+        return _extract_pdf(path)
     raise ExtractionError(f"Unsupported document type: {path!r}")
 
 
@@ -128,6 +133,34 @@ def _extract_docx(path: str) -> str:
     if not any(line.strip() for line in lines):
         raise ExtractionError("DOCX contains no extractable text")
     return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def _extract_pdf(path: str) -> str:
+    from tools.lazy_deps import FeatureUnavailable, ensure
+
+    try:
+        ensure("document.pdf", prompt=False)
+        import pypdf
+    except (FeatureUnavailable, ImportError) as exc:
+        raise ExtractionError(f"Reading PDF files needs the pypdf package: {exc}") from exc
+    if Path(path).stat().st_size > _MAX_PDF_BYTES:
+        raise ExtractionError("PDF is too large to extract")
+    try:
+        reader = pypdf.PdfReader(path)
+        if reader.is_encrypted and not reader.decrypt(""):
+            raise ExtractionError("PDF is protected with a password")
+        total = len(reader.pages)
+        pages = [(page.extract_text() or "").strip() for page in reader.pages[:_MAX_PDF_PAGES]]
+    except ExtractionError:
+        raise
+    except Exception as exc:  # noqa: BLE001 — pypdf raises many kinds of errors on damaged files
+        raise ExtractionError(f"Malformed PDF: {exc}") from exc
+    if not any(pages):
+        return f"[{total} page(s) without text: probably a scan. Only its pictures could be read.]"
+    parts = [f"--- Page {number} of {total} ---\n{text}" for number, text in enumerate(pages, 1)]
+    if total > len(pages):
+        parts.append(f"[Only the first {len(pages)} pages are shown.]")
+    return "\n\n".join(parts)
 
 
 def _extract_xlsx(path: str) -> str:

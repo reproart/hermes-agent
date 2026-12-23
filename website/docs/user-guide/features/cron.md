@@ -478,6 +478,25 @@ every 1d     → Every day
 2026-03-15T09:00:00    → One-time at March 15, 2026 9:00 AM
 ```
 
+### Events
+
+A job can also wait for something to happen instead of a time:
+
+```text
+on file ~/Downloads/*.{pdf,docx}   → A new file in a folder (~/Downloads/**/* also looks into subfolders)
+on feed electric cars, batteries   → A new item in your RSS feeds on a topic ("on feed" for any)
+on card due                        → A card's deadline, at 09:00 on the day
+on card due 1d at 18:00            → ... or some days before, at a time you choose
+```
+
+```bash
+hermes cron create "on file ~/Downloads/*.pdf" "Say in three sentences what this document is about."
+```
+
+The scheduler looks every minute, for feeds every half an hour. A file counts once it has stopped changing. Everything that happened since the last look makes one run, and at most 30 runs an hour start per job; further events wait. What happens while Hermes is closed is noticed at the next start; what happens while the job is paused is not.
+
+The agent gets only the tools the event needs (files and images; web and feeds; cards and web), because files and feeds are written by others. In the desktop app you can give it all tools, or choose a plain notification or a script instead of the agent. A no-agent script receives the events as JSON on standard input. "Run now" repeats the last event, or tries the latest thing that would have counted.
+
 ## Repeat behavior
 
 | Schedule type | Default repeat | Behavior |

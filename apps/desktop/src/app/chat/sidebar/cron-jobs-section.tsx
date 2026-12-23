@@ -7,6 +7,7 @@ import { SidebarGroup, SidebarGroupContent } from '@/components/ui/sidebar'
 import { Tip } from '@/components/ui/tooltip'
 import { getCronJobRuns, type SessionInfo } from '@/hermes'
 import { useI18n } from '@/i18n'
+import { isEventJob } from '@/lib/cron-events'
 import { formatLocale, localeRelativeFormat } from '@/lib/locale-format'
 import { cn } from '@/lib/utils'
 import { $selectedStoredSessionId } from '@/store/session'
@@ -217,7 +218,7 @@ function CronJobSidebarRow({
   const next = nextRunMs(job)
   const label = jobTitle(job)
 
-  const meta = INACTIVE_STATES.has(state) ? (c.states[state] ?? state) : next !== null ? relativeTime(next, nowMs) : '—'
+  const meta = INACTIVE_STATES.has(state) ? (c.states[state] ?? state) : next !== null ? relativeTime(next, nowMs) : isEventJob(job) ? c.events.short : '—'
 
   return (
     <div>

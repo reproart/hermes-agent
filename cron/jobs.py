@@ -38,6 +38,8 @@ logger = logging.getLogger(__name__)
 from hermes_time import now as _hermes_now
 from utils import atomic_replace
 
+from cron import events
+
 try:
     from croniter import croniter
     HAS_CRONITER = True
@@ -292,7 +294,7 @@ def parse_schedule(schedule: str) -> Dict[str, Any]:
     Parse schedule string into structured format.
     
     Returns dict with:
-        - kind: "once" | "interval" | "cron"
+        - kind: "once" | "interval" | "cron" | "event"
         - For "once": "run_at" (ISO timestamp)
         - For "interval": "minutes" (int)
         - For "cron": "expr" (cron expression)
@@ -304,11 +306,15 @@ def parse_schedule(schedule: str) -> Dict[str, Any]:
         "every 2h"         → recurring every 2 hours
         "0 9 * * *"        → cron expression
         "2026-02-03T14:00" → once at timestamp
+        "on file ~/Downloads/*.pdf" → when something happens (see cron/events.py)
     """
     schedule = schedule.strip()
     original = schedule
     schedule_lower = schedule.lower()
-    
+
+    if event := events.parse(schedule):
+        return event
+
     # "every X" pattern → recurring interval
     if schedule_lower.startswith("every "):
         duration_str = schedule[6:].strip()
@@ -372,7 +378,8 @@ def parse_schedule(schedule: str) -> Dict[str, Any]:
         f"  - Duration: '30m', '2h', '1d' (one-shot)\n"
         f"  - Interval: 'every 30m', 'every 2h' (recurring)\n"
         f"  - Cron: '0 9 * * *' (cron expression)\n"
-        f"  - Timestamp: '2026-02-03T14:00:00' (one-shot at time)"
+        f"  - Timestamp: '2026-02-03T14:00:00' (one-shot at time)\n"
+        f"  - Event: 'on file ~/Downloads/*.pdf', 'on feed <topic>', 'on card due 1d at 09:00'"
     )
 
 
@@ -627,6 +634,8 @@ def create_job(
     enabled_toolsets: Optional[List[str]] = None,
     workdir: Optional[str] = None,
     no_agent: bool = False,
+    notice: Optional[str] = None,
+    all_tools: bool = False,
 ) -> Dict[str, Any]:
     """
     Create a new cron job.
@@ -671,6 +680,10 @@ def create_job(
                 and deliver its stdout directly. Empty stdout = silent (no
                 delivery). Requires ``script`` to be set. Ideal for classic
                 watchdogs and periodic alerts that don't need LLM reasoning.
+        notice: For an event schedule: only tell the user, without a model. The text
+                may hold ``{name}``-like fields of the event; "" is a default text.
+        all_tools: For an event schedule: give the agent every tool scheduled jobs
+                have, not only those the kind of event needs (``events.TOOLSETS``).
 
     Returns:
         The created job dict
@@ -715,6 +728,9 @@ def create_job(
             "there is nothing for the job to run."
         )
 
+    if notice is not None and parsed_schedule["kind"] != events.KIND:
+        raise ValueError("A plain notification needs an event to tell about, e.g. 'on card due'.")
+
     # Normalize context_from: accept str or list of str, store as list or None
     if isinstance(context_from, str):
         context_from = [context_from.strip()] if context_from.strip() else None
@@ -724,7 +740,7 @@ def create_job(
         context_from = None
 
     prompt_text = _coerce_job_text(prompt)
-    label_source = (prompt_text or (normalized_skills[0] if normalized_skills else None) or (normalized_script if normalized_no_agent else None)) or "cron job"
+    label_source = (prompt_text or (normalized_skills[0] if normalized_skills else None) or (normalized_script if normalized_no_agent else None) or (parsed_schedule["display"] if notice is not None else None)) or "cron job"
     job = {
         "id": job_id,
         "name": name or label_source[:50].strip(),
@@ -759,6 +775,9 @@ def create_job(
         "enabled_toolsets": normalized_toolsets,
         "workdir": normalized_workdir,
     }
+    if parsed_schedule["kind"] == events.KIND:
+        job.update(all_tools=bool(all_tools), notice=notice)
+        events.start(job)
 
     with _jobs_lock():
         jobs = load_jobs()
@@ -871,6 +890,12 @@ def update_job(job_id: str, updates: Dict[str, Any]) -> Optional[Dict[str, Any]]
                 )
                 if updated.get("state") != "paused":
                     updated["next_run_at"] = compute_next_run(updated_schedule)
+                if events.is_event_job(updated) and updated_schedule != job.get("schedule"):
+                    events.start(updated)
+                    updated["event_error"] = None
+                elif not events.is_event_job(updated):
+                    updated["notice"] = None
+                    events.forget(job_id)
 
             if updated.get("enabled", True) and updated.get("state") != "paused" and not updated.get("next_run_at"):
                 updated["next_run_at"] = compute_next_run(updated["schedule"])
@@ -904,6 +929,8 @@ def resume_job(job_id: str) -> Optional[Dict[str, Any]]:
         return None
 
     next_run_at = compute_next_run(job["schedule"])
+    if events.is_event_job(job):
+        events.start(job)
     return update_job(
         job["id"],
         {
@@ -921,6 +948,8 @@ def trigger_job(job_id: str) -> Optional[Dict[str, Any]]:
     job = resolve_job_ref(job_id)
     if not job:
         return None
+    if events.is_event_job(job) and not events.again(job):
+        raise events.EventError("There is nothing to try this on yet: no such file, feed item or card.", "nothing")
     return update_job(
         job["id"],
         {
@@ -951,6 +980,7 @@ def remove_job(job_id: str) -> bool:
             # half-applying the removal.
             job_output_dir = _job_output_dir(canonical_id)
             save_jobs(jobs)
+            events.forget(canonical_id)
             # Clean up output directory to prevent orphaned dirs accumulating
             if job_output_dir.exists():
                 shutil.rmtree(job_output_dir)
@@ -1024,6 +1054,10 @@ def mark_job_run(job_id: str, success: bool, error: Optional[str] = None,
                             job.get("name", job["id"]),
                             kind,
                         )
+                    elif kind == events.KIND:
+                        # Waits for the next event; there is no time to show.
+                        if job.get("state") != "paused":
+                            job["state"] = "scheduled"
                     else:
                         job["enabled"] = False
                         job["state"] = "completed"
@@ -1034,6 +1068,16 @@ def mark_job_run(job_id: str, success: bool, error: Optional[str] = None,
                 return
 
         logger.warning("mark_job_run: job_id %s not found, skipping save", job_id)
+
+
+def note_event(job_id: str, **changes: Any) -> None:
+    """Keep on the job what the user should see of its events: ``last_event`` and ``event_error``."""
+    with _jobs_lock():
+        jobs = load_jobs()
+        for job in jobs:
+            if job["id"] == job_id and any(job.get(key) != value for key, value in changes.items()):
+                job.update(changes)
+                save_jobs(jobs)
 
 
 def mark_job_skipped(job_id: str, resumes_at: datetime) -> None:

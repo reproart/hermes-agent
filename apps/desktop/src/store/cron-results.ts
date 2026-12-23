@@ -66,8 +66,10 @@ export const plainPreview = (markdown: string): string => {
 
 async function announce(job: CronJob, open: (sessionId: string) => void) {
   const failed = job.last_status === 'error'
-  const [run] = await getCronJobRuns(job.id, 1).catch(() => [])
-  let message = failed ? (job.last_error ?? '') : ''
+  // A plain notification has no chat to open: its text is all there is.
+  const plain = typeof job.notice === 'string'
+  const [run] = plain ? [] : await getCronJobRuns(job.id, 1).catch(() => [])
+  let message = failed ? (job.last_error ?? '') : plain ? (job.last_event ?? '') : ''
 
   if (!failed && run) {
     const { messages } = await getSessionMessages(run.id, run.profile).catch(() => ({ messages: [] }))
@@ -76,10 +78,13 @@ async function announce(job: CronJob, open: (sessionId: string) => void) {
     message = plainPreview(String(answer?.content ?? ''))
   }
 
-  const title = translateNow(
-    failed ? 'notifications.native.cronFailedTitle' : 'notifications.native.cronDoneTitle',
-    job.name || job.id
-  )
+  const name = job.name || job.id
+
+  const title = failed
+    ? translateNow('notifications.native.cronFailedTitle', name)
+    : plain
+      ? name
+      : translateNow('notifications.native.cronDoneTitle', name)
 
   if (isBackgrounded()) {
     dispatchNativeNotification({ body: message, kind: 'cronDone', sessionId: run?.id, title })

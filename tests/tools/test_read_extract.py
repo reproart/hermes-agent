@@ -67,7 +67,7 @@ class TestIsExtractable(unittest.TestCase):
 
     def test_unrecognized_extensions(self):
         self.assertFalse(is_extractable_document("a.py"))
-        self.assertFalse(is_extractable_document("a.pdf"))
+        self.assertTrue(is_extractable_document("a.pdf"))
         self.assertFalse(is_extractable_document("a.txt"))
 
 
@@ -289,6 +289,45 @@ class TestReadFileToolIntegration(unittest.TestCase):
         res = json.loads(read_file_tool(p))
         self.assertTrue(res.get("extracted_document"))
         self.assertIn("Report body", res["content"])
+
+    def test_pdf_read_extracts_every_page(self):
+        p = os.path.join(self.tmp, "bill.pdf")
+        _write_pdf(p, "Total 120", "Pay by Friday")
+        res = json.loads(read_file_tool(p))
+        self.assertTrue(res.get("extracted_document"))
+        self.assertIn("Total 120", res["content"])
+        self.assertIn("Page 2 of 2", res["content"])
+        self.assertIn("Pay by Friday", res["content"])
+
+    def test_scanned_pdf_says_it_has_no_text(self):
+        p = os.path.join(self.tmp, "scan.pdf")
+        _write_pdf(p, "")
+        self.assertIn("probably a scan", json.loads(read_file_tool(p))["content"])
+
+    def test_damaged_pdf_says_why(self):
+        p = os.path.join(self.tmp, "bad.pdf")
+        with open(p, "wb") as fh:
+            fh.write(b"not a pdf")
+        self.assertIn("Malformed PDF", json.loads(read_file_tool(p))["error"])
+
+
+def _write_pdf(path, *pages):
+    """A PDF with one line of text per page."""
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    writer = PdfWriter()
+    font = DictionaryObject({
+        NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
+        NameObject("/BaseFont"): NameObject("/Helvetica"),
+    })
+    for text in pages:
+        page = writer.add_blank_page(width=300, height=300)
+        content = DecodedStreamObject()
+        content.set_data(f"BT /F1 12 Tf 20 200 Td ({text}) Tj ET".encode() if text else b"")
+        page[NameObject("/Contents")] = writer._add_object(content)
+        page[NameObject("/Resources")] = DictionaryObject({NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})})
+    writer.write(path)
 
 
 if __name__ == "__main__":

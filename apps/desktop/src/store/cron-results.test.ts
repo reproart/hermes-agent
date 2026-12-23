@@ -43,6 +43,21 @@ it('tells once a day that the daily limit holds jobs back', () => {
   expect($notifications.get()).toHaveLength(1)
 })
 
+it('shows a plain notification itself, without looking for a chat', async () => {
+  const api = vi.fn()
+
+  window.hermesDesktop = { api } as never
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true)
+  $cronJobs.set(before)
+  const stop = watchCronResults(vi.fn())
+  $cronJobs.set([job({ last_event: 'New file: a.pdf', notice: '' })])
+  await vi.waitFor(() => expect($notifications.get()).toHaveLength(1))
+  stop()
+
+  expect($notifications.get()[0]).toMatchObject({ message: 'New file: a.pdf', title: 'Brief' })
+  expect(api).not.toHaveBeenCalled()
+})
+
 it('previews an answer as plain text', () => {
   expect(plainPreview('## Today\n\n- **Pay** the [bill](https://a.b)\n1. Call')).toBe('Today Pay the bill Call')
 })

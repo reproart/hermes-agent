@@ -16,6 +16,7 @@ import type {
   CronJob,
   CronJobCreatePayload,
   CronJobUpdates,
+  CronScripts,
   CustomProvider,
   ElevenLabsVoicesResponse,
   EnvVarInfo,
@@ -76,6 +77,7 @@ export type {
   CronJobCreatePayload,
   CronJobSchedule,
   CronJobUpdates,
+  CronScripts,
   CustomProvider,
   ElevenLabsVoice,
   ElevenLabsVoicesResponse,
@@ -758,6 +760,8 @@ export function createCronJob(body: CronJobCreatePayload): Promise<CronJob> {
     body
   })
 }
+
+export const getCronScripts = () => window.hermesDesktop.api<CronScripts>({ path: '/api/cron/scripts' })
 
 export async function getCronBlueprints(): Promise<CronBlueprint[]> {
   const { blueprints } = await window.hermesDesktop.api<{ blueprints: CronBlueprint[] }>({

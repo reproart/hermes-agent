@@ -1039,6 +1039,42 @@ export interface Translations {
   }
 
   cron: {
+    events: {
+      byTime: string
+      byEvent: string
+      short: string
+      last: string
+      sources: Record<'card' | 'feed' | 'file', string>
+      fileText: (folder: string, kinds: string) => string
+      feedText: (topic: string) => string
+      cardText: (days: number, at: string) => string
+      folder: string
+      chooseFolder: string
+      folderRequired: string
+      kinds: string
+      kindsPlaceholder: string
+      deep: string
+      topic: string
+      topicPlaceholder: string
+      topicHint: string
+      days: string
+      daysHint: string
+      at: string
+      actions: Record<'agent' | 'notice' | 'script', string>
+      actionHints: Record<'agent' | 'notice' | 'script', string>
+      promptRequired: string
+      promptPlaceholders: Record<'card' | 'feed' | 'file', string>
+      allTools: string
+      allToolsHints: Record<'card' | 'feed' | 'file', string>
+      notice: string
+      noticePlaceholders: Record<'card' | 'feed' | 'file', string>
+      noticeHints: Record<'card' | 'feed' | 'file', string>
+      script: string
+      chooseScript: string
+      scriptRequired: string
+      scriptHint: (folder: string) => string
+      errors: Record<string, string>
+    }
     blueprints: {
       failedLoad: string
       intro: string

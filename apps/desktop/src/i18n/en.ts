@@ -1345,6 +1345,64 @@ export const en: Translations = {
   },
 
   cron: {
+    events: {
+      byTime: 'By time',
+      byEvent: 'When something happens',
+      short: 'on event',
+      last: 'Last event',
+      sources: { file: 'New file in a folder', feed: 'New item in the feeds', card: 'Card is due' },
+      fileText: (folder, kinds) => `New file in ${folder}${kinds ? `: ${kinds}` : ''}`,
+      feedText: topic => (topic ? `New in the feeds: ${topic}` : 'New item in the feeds'),
+      cardText: (days, at) =>
+        days ? `${days} ${days === 1 ? 'day' : 'days'} before a card is due, at ${at}` : `On the day a card is due, at ${at}`,
+      folder: 'Folder',
+      chooseFolder: 'Choose…',
+      folderRequired: 'Choose a folder.',
+      kinds: 'File types',
+      kindsPlaceholder: 'pdf, docx (empty: any)',
+      deep: 'Also in subfolders',
+      topic: 'About',
+      topicPlaceholder: 'electric cars, batteries (empty: everything)',
+      topicHint: 'Several topics are separated by commas. New items are looked for every half an hour.',
+      days: 'Days before',
+      daysHint: '0 = on the day itself.',
+      at: 'At',
+      actions: { agent: 'Agent', notice: 'Notification', script: 'Script' },
+      actionHints: {
+        agent: 'The model gets what happened and does what the prompt says. Everything that comes within a minute is one run.',
+        notice: 'Only tells you. No model, so it costs nothing.',
+        script: 'Your own script decides, without a model. What it prints is sent to you; nothing printed, nothing sent.'
+      },
+      promptRequired: 'Say what the agent should do.',
+      promptPlaceholders: {
+        file: 'Say in three sentences what this document is about, and what I have to do and by when.',
+        feed: 'If this really matters to me, tell me in two sentences and give the link. Otherwise say [SILENT].',
+        card: 'Remind me of the card and suggest what to start with.'
+      },
+      allTools: 'Give the agent all tools',
+      allToolsHints: {
+        file: 'Otherwise it only works with files and pictures. Files may come from strangers: turn this on for folders you trust.',
+        feed: 'Otherwise it only has the web and the feeds. Strangers write the feeds: think before turning this on.',
+        card: 'Otherwise it only has the cards and the web.'
+      },
+      notice: 'Text',
+      noticePlaceholders: { file: 'New file: {name}', feed: '{title} — {source}', card: '{title}: due {due}' },
+      noticeHints: {
+        file: 'You can use {name}, {path}, {folder}.',
+        feed: 'You can use {title}, {source}, {url}, {summary}.',
+        card: 'You can use {title}, {direction}, {due}.'
+      },
+      script: 'Script',
+      chooseScript: 'Choose a file',
+      scriptRequired: 'Choose a script.',
+      scriptHint: folder => `Files from ${folder}. The script gets the events as JSON on its standard input.`,
+      errors: {
+        busy_folder: 'Too much changes in this folder. Choose a smaller one.',
+        folder: 'The folder cannot be opened. Check that it is there and that Hermes may read it.',
+        no_feeds: 'There are no feeds yet. Add one on the Feeds page.',
+        nothing: 'There is nothing to try this on yet.'
+      }
+    },
     blueprints: {
       failedLoad: 'Could not load the list.',
       intro: 'Pick one and set the time. Hermes runs it by itself while the app or the gateway is running.',
@@ -1447,12 +1505,12 @@ export const en: Translations = {
     editTitle: 'Edit cron job',
     createTitle: 'New cron job',
     editDesc: 'Update the schedule, prompt, or delivery target. Changes apply on next run.',
-    createDesc: 'Schedule a prompt to run automatically. Use cron syntax or a natural phrase like "every 15 minutes".',
+    createDesc: 'Hermes does it by itself: at a set time, or when a file, a feed item or a deadline comes.',
     nameLabel: 'Name',
     namePlaceholder: 'Morning briefing',
     promptLabel: 'Prompt',
     promptPlaceholder: 'Summarize my unread Slack threads and email me the top 5...',
-    frequencyLabel: 'Frequency',
+    frequencyLabel: 'When',
     deliverLabel: 'Deliver to',
     customScheduleLabel: 'Custom schedule',
     customPlaceholder: '0 9 * * * or weekdays at 9am',

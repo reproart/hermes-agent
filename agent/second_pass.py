@@ -25,10 +25,13 @@ TOOL_NAME = "second_pass"
 
 #: The reviewer reads and never changes anything. Tools that can do both (calendar, mail, terminal) are left out.
 READ_ONLY_TOOLS = frozenset({
-    "feeds", "read_file", "search_files", "semantic_search", "session_search", "skill_view", "skills_list",
+    "ask_expert", "feeds", "read_file", "search_files", "semantic_search", "session_search", "skill_view", "skills_list",
     "vision_analyze", "web_extract", "web_search",
 })
 MAX_STEPS = 25
+_EXPERT = """
+
+There is an expert, a model of another make (ask_expert). Ask it about an important claim you could not check against a source; what you and the author share as a mistake, it may see. It does not have the sources either: report its opinion as an opinion, not as "confirmed"."""
 _RECENT_MESSAGES, _RECENT_CHARS = 6, 1_500
 _REQUEST_CHARS, _DRAFT_CHARS, _REPORT_CHARS = 60_000, 60_000, 14_000
 
@@ -103,7 +106,6 @@ def _review(agent: Any, messages: List[Dict[str, Any]], draft: str) -> Dict[str,
         child._delegate_saved_tool_names = tool_names
     finally:
         model_tools._last_resolved_tool_names = tool_names
-    child.ephemeral_system_prompt = REVIEWER
     # Both what the child is offered and what the loop lets it call. Without the flag its turn would begin by
     # rebuilding the full set when MCP servers are connected.
     child._skip_mcp_refresh = True
@@ -111,6 +113,7 @@ def _review(agent: Any, messages: List[Dict[str, Any]], draft: str) -> Dict[str,
     child._turn_completion_explainer_enabled = lambda: False
     child.tools = [tool for tool in child.tools or [] if tool["function"]["name"] in READ_ONLY_TOOLS]
     child.valid_tool_names = {tool["function"]["name"] for tool in child.tools}
+    child.ephemeral_system_prompt = REVIEWER + (_EXPERT if "ask_expert" in child.valid_tool_names else "")
     result = _run_single_child(task_index=0, goal=build_task(messages, draft), child=child, parent_agent=agent)
     report = str(result.get("summary") or "").strip()
     if result.get("status") != "completed" or report in ("", "(empty)"):

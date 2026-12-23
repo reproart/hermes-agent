@@ -23,6 +23,7 @@ import { startManualLocalEndpoint, startManualProviderOAuth } from '@/store/onbo
 import type { HermesConfigRecord } from '@/types/hermes'
 
 import { CONTROL_TEXT } from './constants'
+import { ExpertSection } from './expert-section'
 import { getNested, setNested } from './helpers'
 import { ListRow, LoadingState, Pill, SectionHeading } from './primitives'
 
@@ -537,6 +538,8 @@ export function ModelSettings({ onMainModelChanged }: ModelSettingsProps) {
           </div>
         )}
       </section>
+
+      <ExpertSection main={mainModel} providers={providers} />
 
       <section>
         <div className="mb-2.5 flex items-center justify-between">

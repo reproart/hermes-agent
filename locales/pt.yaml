@@ -396,3 +396,6 @@ calendar:
   until: "até {date}"
   alert: "Alerta: {minutes} min antes"
   weekdays: "seg ter qua qui sex sáb dom"
+
+expert:
+  confirm: "Enviar esta pergunta ao especialista ({expert})?"

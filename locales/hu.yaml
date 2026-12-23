@@ -396,3 +396,6 @@ calendar:
   until: "eddig: {date}"
   alert: "Emlékeztető: {minutes} perccel előtte"
   weekdays: "H K Sze Cs P Szo V"
+
+expert:
+  confirm: "Elküldi ezt a kérdést a szakértőnek ({expert})?"

@@ -396,3 +396,6 @@ calendar:
   until: "tot {date}"
   alert: "Herinnering: {minutes} min vooraf"
   weekdays: "Ma Di Wo Do Vr Sa So"
+
+expert:
+  confirm: "Stuur hierdie vraag aan die kenner ({expert})?"

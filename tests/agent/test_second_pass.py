@@ -163,6 +163,30 @@ def test_the_reviewer_cannot_write_even_when_mcp_servers_are_connected(model, ag
     assert all(tools_of(r) <= second_pass.READ_ONLY_TOOLS for r in model.requests if is_reviewer(r))
 
 
+def test_the_reviewer_may_ask_the_expert_when_there_is_one(model, agent):
+    from hermes_cli.plugins import discover_plugins
+    from hermes_constants import get_hermes_home
+
+    model.script = lambda request: FINAL if request["messages"][-1]["role"] == "tool" else REPORT if is_reviewer(request) else DRAFT
+    agent.enabled_toolsets = ["file", "expert"]
+    discover_plugins()
+    told = []
+    for chosen in (True, False):
+        import model_tools
+        from tools import registry
+
+        expert = {"provider": "x", "model": "y"} if chosen else {}
+        (get_hermes_home() / "config.yaml").write_text(json.dumps({"expert": expert}), encoding="utf-8")
+        registry.invalidate_check_fn_cache()
+        model_tools._clear_tool_defs_cache()
+        model.requests.clear()
+        agent.second_pass_requested = True
+        agent.run_conversation("Когда?")
+        (check,) = filter(is_reviewer, model.requests)
+        told.append(("ask_expert" in tools_of(check), "There is an expert" in check["messages"][0]["content"]))
+    assert told == [(True, True), (False, False)]
+
+
 @pytest.mark.parametrize("name, signed", [("google/gemini-3-pro", True), ("deepseek-chat", False)])
 def test_providers_accept_the_exchange(agent, monkeypatch, name, signed):
     from agent.anthropic_adapter import convert_messages_to_anthropic

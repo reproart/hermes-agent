@@ -396,3 +396,6 @@ calendar:
   until: "{date}까지"
   alert: "알림: {minutes}분 전"
   weekdays: "월 화 수 목 금 토 일"
+
+expert:
+  confirm: "이 질문을 전문가({expert})에게 보낼까요?"

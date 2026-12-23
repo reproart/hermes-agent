@@ -36,8 +36,9 @@ import type { ToolPart } from './tool-fallback-model'
 // approval at a time, so the single pending row of those tools IS the row that
 // raised it. The command/description text comes from `$approvalRequest` (the
 // event payload), which is the only place that data reliably exists.
-// `calendar` asks before it adds an event (tools/approval.py::confirm_with_user).
-export const APPROVAL_TOOLS = new Set(['calendar', 'execute_code', 'terminal'])
+// `calendar` asks before it adds an event, `ask_expert` before it sends a question
+// (tools/approval.py::confirm_with_user). A tool missing here waits without a word.
+export const APPROVAL_TOOLS = new Set(['ask_expert', 'calendar', 'execute_code', 'terminal'])
 
 // Canonical gateway choices (ui-tui/src/components/prompts.tsx).
 type ApprovalChoice = 'once' | 'session' | 'always' | 'deny'

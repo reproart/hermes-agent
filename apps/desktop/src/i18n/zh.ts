@@ -943,6 +943,17 @@ export const zh: Translations = {
       auxiliaryTitle: '辅助模型',
       resetAllToMain: '全部重置为主模型',
       auxiliaryDesc: '辅助任务默认使用主模型。你可以为任意任务指定专用模型。',
+      expert: {
+        askFirst: '发送前先让我看每个问题',
+        asked: count => `过去 24 小时已询问：${count}`,
+        failed: '无法保存专家设置',
+        intro:
+          '更强的模型。当智能体不确定、出错代价高或你要求时会向它请教。它只看到问题及附带内容，看不到聊天。最好选用另一家族的模型，盲点不同。对新会话生效。',
+        perDay: '每天问题数（0 表示不限）',
+        remove: '移除专家',
+        sameAsMain: '这是你的主模型：它很难发现自己的错误。',
+        title: '专家'
+      },
       staleAuxiliary: (count, names, provider) => `${count} 个辅助任务（${names}）仍在 ${provider} 上运行，而不是主模型。`,
       otherProviders: '其他提供方',
       setToMain: '设为主模型',
@@ -1744,7 +1755,7 @@ export const zh: Translations = {
 
   sidebar: {
     nav: {
-      'new-session': '新建会话',
+      'new-session': '主页',
       skills: '技能与工具',
       messaging: '消息平台',
       artifacts: '产物',
@@ -2406,7 +2417,7 @@ export const zh: Translations = {
       skip: '跳过',
       send: '发送'
     },
-    toolTitles: { second_pass: { done: '已核查回答', pending: '正在核查回答' } },
+    toolTitles: { ask_expert: { done: '已请教专家', pending: '正在请教专家' }, second_pass: { done: '已核查回答', pending: '正在核查回答' } },
     toolCounts: {},
     toolText: {
       running: action => `正在运行 ${action}`,

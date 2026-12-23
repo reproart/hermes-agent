@@ -607,6 +607,16 @@ export interface Translations {
       auxiliaryTitle: string
       resetAllToMain: string
       auxiliaryDesc: string
+      expert: {
+        askFirst: string
+        asked: (count: number) => string
+        failed: string
+        intro: string
+        perDay: string
+        remove: string
+        sameAsMain: string
+        title: string
+      }
       staleAuxiliary: (count: number, names: string, provider: string) => string
       otherProviders: string
       setToMain: string

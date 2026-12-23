@@ -282,12 +282,13 @@ function toolId(payload: GatewayEventPayload | undefined): string {
   return payload?.tool_id || payload?.tool_call_id || payload?.id || ''
 }
 
+const LIVE_TOOL_ID = 'live-tool:'
 let liveToolCounter = 0
 
 function nextLiveToolId(name: string): string {
   liveToolCounter += 1
 
-  return `live-tool:${name}:${liveToolCounter}`
+  return `${LIVE_TOOL_ID}${name}:${liveToolCounter}`
 }
 
 function firstStringField(record: Record<string, unknown>, keys: readonly string[]): string {
@@ -363,7 +364,14 @@ function findToolPartIndex(
     // through to pending same-name/context matching so the completion updates
     // the synthetic live row instead of appending a duplicate completed row.
     if (phase === 'running' && !matchValues.length) {
-      return -1
+      // Nothing to compare: it can only be the row made while the model was still writing this call.
+      return parts.findIndex(
+        part =>
+          part.type === 'tool-call' &&
+          part.toolName === name &&
+          part.result === undefined &&
+          part.toolCallId?.startsWith(LIVE_TOOL_ID)
+      )
     }
   }
 

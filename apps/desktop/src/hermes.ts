@@ -23,6 +23,7 @@ import type {
   DocumentsStatus,
   ElevenLabsVoicesResponse,
   EnvVarInfo,
+  ExpertSettings,
   HermesConfig,
   HermesConfigRecord,
   LocalApiState,
@@ -889,6 +890,13 @@ export const restoreBackupNotes = (archive: string) =>
     path: '/api/backup/restore-notes',
     timeoutMs: 600_000
   })
+
+// The expert belongs to a profile, as its models do.
+export const getExpert = () =>
+  window.hermesDesktop.api<ExpertSettings>({ ...profileScoped(), path: '/api/plugins/expert' })
+
+export const setExpert = (body: Omit<ExpertSettings, 'asked'>) =>
+  window.hermesDesktop.api<ExpertSettings>({ ...profileScoped(), body, method: 'PUT', path: '/api/plugins/expert' })
 
 // One diary for all profiles, kept by the app's own server.
 export const getDiary = () => window.hermesDesktop.api<DiaryState>({ path: '/api/plugins/diary' })

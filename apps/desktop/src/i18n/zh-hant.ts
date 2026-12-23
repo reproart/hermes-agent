@@ -1318,7 +1318,7 @@ export const zhHant = defineLocale({
 
   sidebar: {
     nav: {
-      'new-session': '新工作階段',
+      'new-session': '主頁',
       skills: '技能與工具',
       messaging: '訊息平台',
       artifacts: '成品'

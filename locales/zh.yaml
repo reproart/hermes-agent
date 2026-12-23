@@ -396,3 +396,6 @@ calendar:
   until: "直到 {date}"
   alert: "提醒：提前 {minutes} 分钟"
   weekdays: "周一 周二 周三 周四 周五 周六 周日"
+
+expert:
+  confirm: "将此问题发送给专家（{expert}）？"

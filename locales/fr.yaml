@@ -396,3 +396,6 @@ calendar:
   until: "jusqu’au {date}"
   alert: "Rappel : {minutes} min avant"
   weekdays: "lun mar mer jeu ven sam dim"
+
+expert:
+  confirm: "Envoyer cette question à l’expert ({expert}) ?"

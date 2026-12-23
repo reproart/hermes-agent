@@ -71,6 +71,13 @@ describe('PendingToolApproval', () => {
     expect(screen.getByRole('button', { name: /Reject/ })).toBeTruthy()
   })
 
+  it('asks before a question goes to the expert', () => {
+    $activeSessionId.set('sess-1')
+    setApprovalRequest({ command: 'Is it so?', confirm: true, description: 'Send this question?', sessionId: 'sess-1' })
+    render(<PendingToolApproval part={part('ask_expert')} />)
+    expect(screen.getByText('Is it so?')).toBeTruthy()
+  })
+
   it('shows an event for the calendar in full, with only yes and no', async () => {
     const request = mockGateway()
 

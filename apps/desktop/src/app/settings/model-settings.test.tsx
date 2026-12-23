@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Radix Select calls scrollIntoView on its items when the content opens; jsdom
@@ -19,11 +19,15 @@ const setEnvVar = vi.fn()
 const getHermesConfigRecord = vi.fn()
 const saveHermesConfig = vi.fn()
 const startManualProviderOAuth = vi.fn()
+const getExpert = vi.fn()
+const setExpert = vi.fn()
 
 vi.mock('@/hermes', () => ({
   getGlobalModelInfo: () => getGlobalModelInfo(),
   getGlobalModelOptions: () => getGlobalModelOptions(),
   getAuxiliaryModels: () => getAuxiliaryModels(),
+  getExpert: () => getExpert(),
+  setExpert: (body: unknown) => setExpert(body),
   setModelAssignment: (body: unknown) => setModelAssignment(body),
   getRecommendedDefaultModel: (slug: string) => getRecommendedDefaultModel(slug),
   setEnvVar: (key: string, value: string) => setEnvVar(key, value),
@@ -57,6 +61,8 @@ beforeEach(() => {
   setModelAssignment.mockResolvedValue({ provider: 'nous', model: 'hermes-4', gateway_tools: [] })
   getRecommendedDefaultModel.mockResolvedValue({ provider: 'deepseek', model: 'deepseek-chat', free_tier: null })
   setEnvVar.mockResolvedValue({ ok: true })
+  getExpert.mockResolvedValue({ ask_first: false, asked: 2, calls_per_day: 20, model: '', provider: '' })
+  setExpert.mockImplementation(async (body: object) => ({ asked: 2, ...body }))
   getHermesConfigRecord.mockResolvedValue({ agent: { reasoning_effort: 'medium', service_tier: 'normal' } })
   saveHermesConfig.mockResolvedValue({ ok: true })
 })
@@ -73,6 +79,41 @@ async function renderModelSettings() {
 }
 
 describe('ModelSettings', () => {
+  it('chooses an expert, sets its limits and removes it', async () => {
+    await renderModelSettings()
+    const section = within(await screen.findByTestId('expert'))
+    expect(section.queryByText('Remove expert')).toBeNull()
+
+    const pick = async (label: string, option: string) => {
+      fireEvent.click(section.getByLabelText(label))
+      fireEvent.click(await screen.findByRole('option', { name: option }))
+    }
+
+    // Only providers that have models; the main model itself is pointed out.
+    fireEvent.click(section.getByLabelText('Provider'))
+    expect(await screen.findAllByRole('option')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('option', { name: 'Nous' }))
+    await pick('Model', 'hermes-4')
+    expect(section.getByText(/your main model/)).toBeTruthy()
+    await pick('Model', 'hermes-4-mini')
+    expect(section.queryByText(/your main model/)).toBeNull()
+    fireEvent.click(section.getByText('Apply'))
+    const chosen = { ask_first: false, calls_per_day: 20, model: 'hermes-4-mini', provider: 'nous' }
+    await waitFor(() => expect(setExpert).toHaveBeenLastCalledWith(chosen))
+
+    const perDay = await section.findByRole('spinbutton')
+    fireEvent.change(perDay, { target: { value: '5' } })
+    fireEvent.blur(perDay)
+    await waitFor(() => expect(setExpert).toHaveBeenLastCalledWith({ ...chosen, calls_per_day: 5 }))
+    await waitFor(() => expect(section.getByRole('switch').hasAttribute('disabled')).toBe(false))
+    fireEvent.click(section.getByRole('switch'))
+    await waitFor(() => expect(setExpert).toHaveBeenLastCalledWith({ ...chosen, ask_first: true, calls_per_day: 5 }))
+    await waitFor(() => expect(section.getByText('Remove expert').closest('button')?.disabled).toBe(false))
+    fireEvent.click(section.getByText('Remove expert'))
+    await waitFor(() => expect(section.queryByText('Remove expert')).toBeNull())
+    expect(setExpert.mock.lastCall?.[0]).toMatchObject({ model: '', provider: '' })
+  })
+
   it('loads the current main model and lists the full provider universe', async () => {
     await renderModelSettings()
 

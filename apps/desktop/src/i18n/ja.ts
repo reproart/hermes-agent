@@ -1366,7 +1366,7 @@ export const ja = defineLocale({
 
   sidebar: {
     nav: {
-      'new-session': '新しいセッション',
+      'new-session': 'ホーム',
       skills: 'スキルとツール',
       messaging: 'メッセージング',
       artifacts: 'アーティファクト'

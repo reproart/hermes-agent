@@ -74,6 +74,7 @@ export interface MessageRunningStateSlice {
 }
 
 const TOOL_META: Record<string, ToolMeta> = {
+  ask_expert: { done: 'Asked the expert', pending: 'Asking the expert', icon: 'mortar-board', tone: 'agent' },
   browser_click: { done: 'Clicked page element', pending: 'Clicking page element', icon: 'globe', tone: 'browser' },
   browser_fill: { done: 'Filled form field', pending: 'Filling form field', icon: 'globe', tone: 'browser' },
   browser_navigate: { done: 'Opened page', pending: 'Opening page', icon: 'globe', tone: 'browser' },
@@ -1171,6 +1172,14 @@ function toolDetailText(
 
   if (part.toolName === 'second_pass') {
     return firstStringField(resultRecord, ['report'])
+  }
+
+  if (part.toolName === 'ask_expert') {
+    const question = firstStringField(argsRecord, ['question'])
+    const answer = firstStringField(resultRecord, ['answer'])
+    const expert = firstStringField(resultRecord, ['expert'])
+
+    return [question && `> ${question.replace(/\n/g, '\n> ')}`, expert && `*${expert}*`, answer].filter(Boolean).join('\n\n')
   }
 
   if (part.toolName === 'write_file' || part.toolName === 'edit_file') {

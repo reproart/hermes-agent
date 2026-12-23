@@ -390,6 +390,16 @@ describe('preserveLocalAssistantErrors', () => {
 })
 
 describe('upsertToolPart', () => {
+  it('keeps one row for a call announced before it had an id', () => {
+    // `tool.generating` has only a name; `tool.start` may have nothing to compare it with.
+    let parts = upsertToolPart([], { name: 'calendar' }, 'running')
+    parts = upsertToolPart(parts, { context: '', name: 'calendar', tool_id: 'a' }, 'running')
+    expect(parts.map(part => (part.type === 'tool-call' ? part.toolCallId : part.type))).toEqual(['a'])
+    // Another call with an id of its own is another row.
+    parts = upsertToolPart(parts, { context: '', name: 'calendar', tool_id: 'b' }, 'running')
+    expect(parts).toHaveLength(2)
+  })
+
   it('preserves inline diffs from tool completion events', () => {
     const parts = upsertToolPart(
       [],

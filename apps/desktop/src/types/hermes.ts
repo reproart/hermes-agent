@@ -158,6 +158,16 @@ export interface SemanticStatus {
   progress: null | { done: number; file: string; total: number }
 }
 
+/** Whom the agent asks for a second opinion (plugins/expert); no model means nobody */
+export interface ExpertSettings {
+  ask_first: boolean
+  /** Questions in the last 24 hours */
+  asked: number
+  calls_per_day: number
+  model: string
+  provider: string
+}
+
 export interface DiaryState {
   /** How often the model looked into its diary in chats. */
   consulted: number

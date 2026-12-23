@@ -408,3 +408,6 @@ calendar:
   until: "until {date}"
   alert: "Alert: {minutes} min before"
   weekdays: "Mon Tue Wed Thu Fri Sat Sun"
+
+expert:
+  confirm: "Send this question to the expert ({expert})?"

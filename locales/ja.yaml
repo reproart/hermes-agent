@@ -396,3 +396,6 @@ calendar:
   until: "{date} まで"
   alert: "通知：{minutes} 分前"
   weekdays: "月 火 水 木 金 土 日"
+
+expert:
+  confirm: "この質問を専門家（{expert}）に送信しますか？"

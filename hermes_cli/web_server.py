@@ -582,6 +582,7 @@ _SCHEMA_OVERRIDES: Dict[str, Dict[str, Any]] = {
 _CATEGORY_MERGE: Dict[str, str] = {
     "apple_calendar": "agent",
     "diary": "agent",
+    "expert": "agent",
     "apple_mail": "agent",
     "privacy": "security",
     "context": "agent",

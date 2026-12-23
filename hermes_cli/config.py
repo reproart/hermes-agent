@@ -2053,6 +2053,17 @@ DEFAULT_CONFIG = {
         "folder": "",
     },
 
+    # A stronger model the agent can ask for a second opinion (plugins/expert; the
+    # desktop app: Settings -> Model). No provider or no model: no expert, and no
+    # tool. calls_per_day: 0 means no limit. ask_first: show the user every
+    # question before it is sent.
+    "expert": {
+        "provider": "",
+        "model": "",
+        "calls_per_day": 20,
+        "ask_first": False,
+    },
+
     # Mail app on macOS (plugins/apple_mail; turn the toolset on in `hermes tools`).
     # accounts: names as in Mail; an empty list means all of them.
     "apple_mail": {

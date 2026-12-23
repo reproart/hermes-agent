@@ -396,3 +396,6 @@ calendar:
   until: "до {date}"
   alert: "Нагадування: за {minutes} хв"
   weekdays: "пн вт ср чт пт сб нд"
+
+expert:
+  confirm: "Надіслати це запитання експертові ({expert})?"

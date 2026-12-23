@@ -443,7 +443,7 @@ function ToolEntry({ part }: ToolEntryProps) {
                     className={cn(
                       TOOL_SECTION_SURFACE_CLASS,
                       'wrap-anywhere',
-                      part.toolName === 'second_pass' && 'max-h-80'
+                      (part.toolName === 'second_pass' || part.toolName === 'ask_expert') && 'max-h-80'
                     )}
                     text={view.detail}
                   />

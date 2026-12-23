@@ -759,6 +759,17 @@ export const en: Translations = {
       auxiliaryTitle: 'Auxiliary models',
       resetAllToMain: 'Reset all to main',
       auxiliaryDesc: 'Helper tasks run on the main model by default. Assign a dedicated model to any task to override.',
+      expert: {
+        askFirst: 'Show me each question before it is sent',
+        asked: count => `asked in the last 24 hours: ${count}`,
+        failed: 'Could not save the expert',
+        intro:
+          'A stronger model the agent asks when it is unsure, when a mistake would be costly, or when you tell it to. It sees only the question and what the agent puts in it, not the chat. A model of another family sees more: it does not make the same mistakes. Applies to new chats.',
+        perDay: 'Questions a day (0: no limit)',
+        remove: 'Remove expert',
+        sameAsMain: 'This is your main model: it will hardly notice its own mistakes.',
+        title: 'Expert'
+      },
       staleAuxiliary: (count, names, provider) =>
         `${count} auxiliary task${count === 1 ? '' : 's'} (${names}) still run on ${provider}, not your main model.`,
       otherProviders: 'other providers',
@@ -1575,7 +1586,7 @@ export const en: Translations = {
 
   sidebar: {
     nav: {
-      'new-session': 'New session',
+      'new-session': 'Home',
       skills: 'Skills & Tools',
       messaging: 'Messaging',
       artifacts: 'Artifacts',

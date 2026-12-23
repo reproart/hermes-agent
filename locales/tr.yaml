@@ -396,3 +396,6 @@ calendar:
   until: "{date} tarihine kadar"
   alert: "Uyarı: {minutes} dk önce"
   weekdays: "Pzt Sal Çar Per Cum Cmt Paz"
+
+expert:
+  confirm: "Bu soru uzmana ({expert}) gönderilsin mi?"

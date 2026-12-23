@@ -1,0 +1,10 @@
+{
+  "name": "expert",
+  "label": "Expert",
+  "description": "Chooses the expert model for the desktop app (API only, no dashboard tab)",
+  "icon": "GraduationCap",
+  "version": "1.0.0",
+  "tab": { "path": "/expert", "position": "end", "hidden": true },
+  "entry": "dist/index.js",
+  "api": "plugin_api.py"
+}

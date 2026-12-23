@@ -400,3 +400,6 @@ calendar:
   until: "go dtí {date}"
   alert: "Foláireamh: {minutes} nóim roimhe"
   weekdays: "Luan Máirt Céad Déar Aoine Sath Domh"
+
+expert:
+  confirm: "An gceist seo a sheoladh chuig an saineolaí ({expert})?"

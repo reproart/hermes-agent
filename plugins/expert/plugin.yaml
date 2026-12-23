@@ -1,0 +1,7 @@
+name: expert
+version: 1.0.0
+description: "ask_expert: a second opinion from a stronger model, best of another family. Offered once one is chosen in Settings -> Model."
+author: Hermes Agent
+kind: backend
+provides_tools:
+  - ask_expert

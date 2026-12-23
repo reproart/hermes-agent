@@ -81,7 +81,7 @@ describe('QuickCapture', () => {
 
     fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'default' } })
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
-    await waitFor(() => expect(create).toHaveBeenCalledWith('/notes', 'ideya', 'идея'))
+    await waitFor(() => expect(create).toHaveBeenCalledWith('/notes', 'ideya', 'идея', null))
   })
 
   it('hands a question to the main window with its direction', async () => {

@@ -297,11 +297,18 @@ export const zh: Translations = {
       keysSettings: '设置',
       mcp: 'MCP',
       archivedChats: '已归档对话',
+      help: '帮助',
       about: '关于',
       backup: '备份',
       localApi: '本地 API',
       memory: '记忆',
       notifications: '通知'
+    },
+    help: {
+      language: '手册为俄语，按钮名称按你的界面语言显示。',
+      nothing: '未找到。请尝试其他词语。',
+      search: '搜索手册…',
+      sections: '章节'
     },
     diary: {
       name: 'Hermes 日记',

@@ -1,0 +1,5 @@
+name: guide
+version: 1.0.0
+description: "guide:hermes, the agent's own manual: which of its tools fits which task, best practices, and what only the user can switch on."
+author: Hermes Agent
+kind: backend

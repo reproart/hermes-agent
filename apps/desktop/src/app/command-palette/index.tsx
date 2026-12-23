@@ -22,6 +22,7 @@ import {
   Download,
   FileText,
   Globe,
+  HelpCircle,
   type IconComponent,
   Info,
   KeyRound,
@@ -316,6 +317,13 @@ export function CommandPalette() {
             id: 'nav-settings',
             label: cc.nav.settings.title,
             run: go(SETTINGS_ROUTE)
+          },
+          {
+            icon: HelpCircle,
+            id: 'nav-help',
+            keywords: ['help', 'manual', 'guide', 'справка', 'руководство'],
+            label: t.settings.nav.help,
+            run: go(settingsTab('help'))
           },
           {
             action: 'nav.skills',

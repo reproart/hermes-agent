@@ -133,9 +133,11 @@ DEFAULT_AGENT_IDENTITY = (
 
 HERMES_AGENT_HELP_GUIDANCE = (
     "You run on Hermes Agent (by Nous Research). For anything about configuring, "
-    "setting up, using, extending, or troubleshooting Hermes itself — or about "
-    "your own features and tools — first load skill_view(name='hermes-agent'): it "
+    "setting up, extending, or troubleshooting Hermes itself first load "
+    "skill_view(name='hermes-agent'): it "
     "has the actual `hermes ...` commands, so don't guess or invent workarounds. "
+    "For your own features — which of your tools fits a task, best practices, and "
+    "what only the user can switch on and where — load skill_view(name='guide:hermes'). "
     "The docs at https://hermes-agent.nousresearch.com/docs are the source of "
     "truth when they differ."
 )
@@ -144,9 +146,11 @@ HERMES_AGENT_HELP_GUIDANCE = (
 # only return an error.
 HERMES_AGENT_HELP_GUIDANCE_NO_SKILL = (
     "You run on Hermes Agent (by Nous Research). For anything about configuring, "
-    "setting up, using, extending, or troubleshooting Hermes itself, don't guess "
+    "setting up, extending, or troubleshooting Hermes itself, don't guess "
     "commands: check `hermes --help` or the docs at "
-    "https://hermes-agent.nousresearch.com/docs."
+    "https://hermes-agent.nousresearch.com/docs. "
+    "For your own features — which of your tools fits a task, best practices, and "
+    "what only the user can switch on and where — load skill_view(name='guide:hermes')."
 )
 
 MEMORY_GUIDANCE = (

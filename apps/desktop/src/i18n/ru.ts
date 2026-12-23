@@ -303,11 +303,18 @@ export const ru: Translations = {
       keysSettings: 'Параметры',
       mcp: 'MCP',
       archivedChats: 'Архив чатов',
+      help: 'Справка',
       about: 'О программе',
       backup: 'Резервная копия',
       localApi: 'Локальный API',
       memory: 'Память',
       notifications: 'Уведомления'
+    },
+    help: {
+      language: '',
+      nothing: 'Ничего не нашлось. Попробуйте другое слово или его начало.',
+      search: 'Искать в справке…',
+      sections: 'Разделы'
     },
     diary: {
       name: 'Дневник Hermes',

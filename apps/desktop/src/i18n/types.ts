@@ -240,11 +240,19 @@ export interface Translations {
       keysSettings: string
       mcp: string
       archivedChats: string
+      help: string
       about: string
       backup: string
       localApi: string
       memory: string
       notifications: string
+    }
+    help: {
+      /** Shown when the manual is in another language than the interface; else empty */
+      language: string
+      nothing: string
+      search: string
+      sections: string
     }
     diary: {
       name: string

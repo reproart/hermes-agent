@@ -5,7 +5,7 @@ import { Tip } from '@/components/ui/tooltip'
 import { getHermesConfigDefaults, getHermesConfigRecord, saveHermesConfig } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
-import { Archive, Bell, Brain, Globe, Info, KeyRound, Save, Settings2, Sparkles, Terminal, Wrench, Zap } from '@/lib/icons'
+import { Archive, Bell, Brain, Globe, HelpCircle, Info, KeyRound, Save, Settings2, Sparkles, Terminal, Wrench, Zap } from '@/lib/icons'
 import { notifyError } from '@/store/notifications'
 
 import { useRouteEnumParam } from '../hooks/use-route-enum-param'
@@ -19,6 +19,7 @@ import { BackupSettings } from './backup-settings'
 import { ConfigSettings } from './config-settings'
 import { SECTIONS } from './constants'
 import { GatewaySettings } from './gateway-settings'
+import { HelpSettings } from './help-settings'
 import { KEYS_VIEWS, KeysSettings, type KeysView } from './keys-settings'
 import { LocalApiSettings } from './local-api-settings'
 import { McpSettings } from './mcp-settings'
@@ -39,6 +40,7 @@ const SETTINGS_VIEWS: readonly SettingsViewId[] = [
   'memory',
   'notifications',
   'sessions',
+  'help',
   'about'
 ]
 
@@ -202,6 +204,12 @@ export function SettingsView({ gateway, onClose, onConfigSaved, onMainModelChang
           />
           <div className="my-2 h-px bg-border/30" />
           <OverlayNavItem
+            active={activeView === 'help'}
+            icon={HelpCircle}
+            label={t.settings.nav.help}
+            onClick={() => setActiveView('help')}
+          />
+          <OverlayNavItem
             active={activeView === 'about'}
             icon={Info}
             label={t.settings.nav.about}
@@ -242,6 +250,8 @@ export function SettingsView({ gateway, onClose, onConfigSaved, onMainModelChang
             <AppearanceSettings />
           ) : activeView === 'about' ? (
             <AboutSettings />
+          ) : activeView === 'help' ? (
+            <HelpSettings />
           ) : activeView === 'gateway' ? (
             <GatewaySettings />
           ) : activeView.startsWith('config:') ? (

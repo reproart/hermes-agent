@@ -301,11 +301,18 @@ export const en: Translations = {
       keysSettings: 'Settings',
       mcp: 'MCP',
       archivedChats: 'Archived Chats',
+      help: 'Help',
       about: 'About',
       backup: 'Backup',
       localApi: 'Local API',
       memory: 'Memory',
       notifications: 'Notifications'
+    },
+    help: {
+      language: 'The manual is in Russian. Buttons are named as you see them.',
+      nothing: 'Nothing found. Try another word, or its beginning.',
+      search: 'Search the manual…',
+      sections: 'Sections'
     },
     diary: {
       name: 'Hermes diary',

@@ -8,6 +8,7 @@ export type SettingsView =
   | 'about'
   | 'backup'
   | 'gateway'
+  | 'help'
   | 'keys'
   | 'mcp'
   | 'local-api'

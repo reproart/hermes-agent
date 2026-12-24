@@ -350,6 +350,7 @@ def make_tool_result_message(name: str, content: Any, tool_call_id: str) -> dict
 # overhead of the wrapper outweighs any indirect-injection risk.
 _UNTRUSTED_TOOL_NAMES = frozenset({
     "calendar",
+    "feeds",
     "mail",
     "web_extract",
     "web_search",

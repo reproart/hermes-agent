@@ -21,6 +21,7 @@ import threading
 import time
 from typing import Any, Optional
 
+from agent import source_rule
 from agent.display import (
     KawaiiSpinner,
     build_tool_preview as _build_tool_preview,
@@ -757,6 +758,7 @@ def execute_tool_calls_concurrent(agent, assistant_message, messages: list, effe
     if num_tools > 0:
         turn_tool_msgs = messages[-num_tools:]
         enforce_turn_budget(turn_tool_msgs, env=get_active_env(effective_task_id))
+        source_rule.add(agent, messages, num_tools)
 
     # ── /steer injection ──────────────────────────────────────────────
     # Append any pending user steer text to the last tool result so the
@@ -1426,6 +1428,7 @@ def execute_tool_calls_sequential(agent, assistant_message, messages: list, effe
     num_tools_seq = len(assistant_message.tool_calls)
     if num_tools_seq > 0:
         enforce_turn_budget(messages[-num_tools_seq:], env=get_active_env(effective_task_id))
+        source_rule.add(agent, messages, num_tools_seq)
 
     # ── /steer injection ──────────────────────────────────────────────
     # See _execute_tool_calls_parallel for the rationale. Same hook,

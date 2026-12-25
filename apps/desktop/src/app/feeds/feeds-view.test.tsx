@@ -118,7 +118,7 @@ describe('FeedsView', () => {
 
     fireEvent.click(await screen.findByText('Item 1'))
     await screen.findByText('Full text of the item')
-    fireEvent.click(screen.getByText('Read'))
+    fireEvent.click(screen.getByRole('button', { name: 'Read' }))
 
     expect((await screen.findByRole('dialog', { name: 'Item 1' })).textContent).toContain('Full text of the item')
     fireEvent.keyDown(document.body, { key: 'ArrowRight' })
@@ -154,8 +154,8 @@ describe('FeedsView', () => {
 
     fireEvent.click(await screen.findByText('Item 1'))
     await screen.findByText('Full text of the item')
-    fireEvent.click(screen.getByText('Save to notes'))
-    fireEvent.click(screen.getByText('Open link'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save to notes' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open link' }))
 
     await waitFor(() => expect(saveAnswerToNotes).toHaveBeenCalled())
 
@@ -261,7 +261,7 @@ describe('FeedsView', () => {
     await renderView()
     fireEvent.click(await screen.findByText('Item 1'))
     await screen.findByText('Full text of the item')
-    fireEvent.click(screen.getByText('Ask the agent'))
+    fireEvent.click(screen.getByRole('button', { name: 'Ask the agent' }))
 
     expect(askAboutFeedItem).toHaveBeenCalledTimes(1)
 

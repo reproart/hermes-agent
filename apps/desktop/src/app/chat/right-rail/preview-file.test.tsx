@@ -30,6 +30,6 @@ it('opens a Markdown file in the reader, without its YAML header', async () => {
     />
   )
 
-  fireEvent.click(await screen.findByText('Open in the reader'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Open in the reader' }))
   expect($readerPage.get()).toEqual({ text: '# Plan\n\nText', title: 'plan.md' })
 })

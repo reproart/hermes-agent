@@ -14,6 +14,7 @@ import { requestComposerFocus, requestComposerInsertRefs } from '@/app/chat/comp
 import { droppedFileInlineRef } from '@/app/chat/composer/inline-refs'
 import { HERMES_PATHS_MIME } from '@/app/chat/hooks/use-composer-actions'
 import { isAddSelectionShortcut } from '@/app/right-sidebar/terminal/selection'
+import { IconAction } from '@/components/icon-action'
 import { PageLoader } from '@/components/page-loader'
 import { translateNow, useI18n } from '@/i18n'
 import { readDesktopFileDataUrl, readDesktopFileText } from '@/lib/desktop-fs'
@@ -301,24 +302,17 @@ function MarkdownPreview({ text }: { text: string }) {
   )
 }
 
-const PREVIEW_ACTION_CLASS =
-  'text-[0.625rem] font-bold text-muted-foreground underline decoration-current/20 underline-offset-4 transition-colors hover:text-foreground'
-
 function PreviewToggle({ asSource, onRead, onToggle }: { asSource: boolean; onRead: () => void; onToggle: () => void }) {
   const { t } = useI18n()
 
   return (
-    <div className="sticky top-0 z-10 flex justify-end gap-3 border-b border-border/40 bg-transparent px-3 py-1 backdrop-blur">
-      <button className={PREVIEW_ACTION_CLASS} onClick={onRead} type="button">
-        {t.reader.openIn}
-      </button>
-      <button
-        className={PREVIEW_ACTION_CLASS}
+    <div className="sticky top-0 z-10 flex justify-end gap-1 border-b border-border/40 bg-transparent px-3 py-1 backdrop-blur">
+      <IconAction icon="book" label={t.reader.openIn} onClick={onRead} />
+      <IconAction
+        icon={asSource ? 'open-preview' : 'code'}
+        label={asSource ? t.preview.renderedPreview : t.preview.source}
         onClick={onToggle}
-        type="button"
-      >
-        {asSource ? t.preview.renderedPreview : t.preview.source}
-      </button>
+      />
     </div>
   )
 }

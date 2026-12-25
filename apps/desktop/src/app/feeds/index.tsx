@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 
 import { askAboutFeedItem } from '@/components/chat/ask-about-feed-item'
 import { CompactMarkdown } from '@/components/chat/compact-markdown'
+import { IconAction } from '@/components/icon-action'
 import { Reader } from '@/components/reader'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
@@ -232,7 +233,7 @@ export function FeedsView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
       }
       searchValue={query}
       tabs={
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <h1 className="text-sm font-semibold tracking-wide whitespace-nowrap text-(--ui-text-secondary) uppercase">
             {copy.title} · {profile}
           </h1>
@@ -282,13 +283,11 @@ export function FeedsView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
                 ))}
               </select>
               {scopeUnread > 0 && (
-                <Button
+                <IconAction
+                  icon="check-all"
+                  label={copy.markAllRead}
                   onClick={() => void markAllRead(profile).catch(err => notifyError(err, copy.loadFailed))}
-                  size="xs"
-                  variant="text"
-                >
-                  {copy.markAllRead}
-                </Button>
+                />
               )}
             </>
           )}
@@ -679,39 +678,28 @@ function ItemPreview({ item, onClose, onNext, onPrev, profile }: ItemPreviewProp
 
   return (
     <aside className="flex min-h-0 min-w-0 flex-col border-l border-(--ui-stroke-tertiary)">
-      <header className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-2">
+      <header className="flex shrink-0 flex-wrap items-center gap-1 px-4 py-2">
+        <IconAction icon="book" label={readerCopy.read} onClick={() => setReading(true)} />
         {item.url && (
-          <Button onClick={() => void window.hermesDesktop.openExternal(item.url)} size="xs" variant="secondary">
-            {copy.openLink}
-          </Button>
+          <IconAction
+            icon="link-external"
+            label={copy.openLink}
+            onClick={() => void window.hermesDesktop.openExternal(item.url)}
+          />
         )}
-        <Button
+        <IconAction
+          icon="comment-discussion"
+          label={copy.askAgent}
           onClick={() => askAboutFeedItem(item, profile, copy.askPrompt, { navigate, pathname })}
-          size="xs"
-          variant="ghost"
-        >
-          {copy.askAgent}
-        </Button>
-        <Button onClick={() => setReading(true)} size="xs" variant="ghost">
-          {readerCopy.read}
-        </Button>
-        <Button onClick={save} size="xs" variant="ghost">
-          {copy.saveToNotes}
-        </Button>
-        <Button onClick={() => beginNewCard(profile, feedCardDraft(item))} size="xs" variant="ghost">
-          {cardCopy.makeCard}
-        </Button>
+        />
+        <IconAction icon="markdown" label={copy.saveToNotes} onClick={save} />
+        <IconAction
+          icon="checklist"
+          label={cardCopy.makeCard}
+          onClick={() => beginNewCard(profile, feedCardDraft(item))}
+        />
         <CopyButton appearance="icon" buttonSize="icon-xs" label={copy.copyText} text={itemMarkdown(item)} />
-        <Button
-          aria-label={copy.closePreview}
-          className="ml-auto"
-          onClick={onClose}
-          size="icon-xs"
-          title={copy.closePreview}
-          variant="ghost"
-        >
-          <Codicon name="close" size="0.875rem" />
-        </Button>
+        <IconAction className="ml-auto" icon="close" label={copy.closePreview} onClick={onClose} />
       </header>
       {reading && (
         <Reader id={String(item.id)} onClose={stopReading} onNext={onNext} onPrev={onPrev} title={item.title}>

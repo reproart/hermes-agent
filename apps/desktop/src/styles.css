@@ -1360,6 +1360,8 @@ canvas {
   line-height: inherit;
 }
 
+/* The compact renderer is muted by default: for details in a chat, not for a text one reads. */
+.reader-text > div:not(.reader-note),
 .reader-text :is(p, ul, ol, blockquote, pre, table) {
   color: inherit;
 }

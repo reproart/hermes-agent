@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { CompactMarkdown } from '@/components/chat/compact-markdown'
+import { IconAction } from '@/components/icon-action'
 import { PageLoader } from '@/components/page-loader'
 import { Reader } from '@/components/reader'
 import { Button } from '@/components/ui/button'
@@ -227,7 +228,7 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
       }
       searchValue={query}
       tabs={
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <h1 className="text-sm font-semibold tracking-wide whitespace-nowrap text-(--ui-text-secondary) uppercase">
             {copy.title} · {profile}
           </h1>
@@ -328,13 +329,11 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
                     >
                       {copy.openInWriter}
                     </Button>
-                    <Button
+                    <IconAction
+                      icon="folder-opened"
+                      label={copy.reveal}
                       onClick={() => act(() => window.hermesDesktop.notes.reveal(file.path))}
-                      size="xs"
-                      variant="ghost"
-                    >
-                      {copy.reveal}
-                    </Button>
+                    />
                   </span>
                 )}
               </li>
@@ -490,59 +489,48 @@ function NotePreview({
 
   return (
     <aside className="flex min-h-0 min-w-0 flex-col border-l border-(--ui-stroke-tertiary)">
-      <header className="flex shrink-0 items-center gap-2 px-4 py-2">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2">
         {onBack && (
           <Button aria-label={copy.links.back} onClick={onBack} size="icon-xs" title={copy.links.back} variant="ghost">
             <Codicon name="arrow-left" size="0.875rem" />
           </Button>
         )}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-32 flex-1">
           <h2 className="truncate text-sm font-semibold" onDoubleClick={() => onRead(true)}>
             {file.name}
           </h2>
           {file.folder && <p className="truncate text-[0.6875rem] text-(--ui-text-tertiary)">{file.folder}</p>}
         </div>
-        <Button onClick={() => onRead(true)} size="xs" variant="secondary">
-          {readerCopy.read}
-        </Button>
-        <Button onClick={onEdit} size="xs" variant="secondary">
-          {copy.editor.edit}
-        </Button>
-        <Button
-          onClick={() => act(() => window.hermesDesktop.notes.open(file.path, 'ia-writer'))}
-          size="xs"
-          variant="ghost"
-        >
-          {copy.openInWriter}
-        </Button>
-        <Button disabled={state.text === undefined} onClick={() => beginNewCard(profile, noteCardDraft(file, state.text ?? ''))} size="xs" variant="ghost">
-          {cardCopy.makeCard}
-        </Button>
-        <CopyButton
-          appearance="icon"
-          buttonSize="icon-xs"
-          disabled={state.text === undefined}
-          label={copy.copyText}
-          text={state.text ?? ''}
-        />
-        <Button
-          aria-label={copy.reveal}
-          onClick={() => act(() => window.hermesDesktop.notes.reveal(file.path))}
-          size="icon-xs"
-          title={copy.reveal}
-          variant="ghost"
-        >
-          <Codicon name="folder-opened" size="0.875rem" />
-        </Button>
-        <Button
-          aria-label={copy.closePreview}
-          onClick={onClose}
-          size="icon-xs"
-          title={copy.closePreview}
-          variant="ghost"
-        >
-          <Codicon name="close" size="0.875rem" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <IconAction icon="book" label={readerCopy.read} onClick={() => onRead(true)} />
+          <IconAction icon="edit" label={copy.editor.edit} onClick={onEdit} />
+          <IconAction
+            disabled={state.text === undefined}
+            icon="checklist"
+            label={cardCopy.makeCard}
+            onClick={() => beginNewCard(profile, noteCardDraft(file, state.text ?? ''))}
+          />
+          <CopyButton
+            appearance="icon"
+            buttonSize="icon-xs"
+            disabled={state.text === undefined}
+            label={copy.copyText}
+            text={state.text ?? ''}
+          />
+          <IconAction
+            icon="folder-opened"
+            label={copy.reveal}
+            onClick={() => act(() => window.hermesDesktop.notes.reveal(file.path))}
+          />
+          <Button
+            onClick={() => act(() => window.hermesDesktop.notes.open(file.path, 'ia-writer'))}
+            size="xs"
+            variant="ghost"
+          >
+            {copy.openInWriter}
+          </Button>
+          <IconAction icon="close" label={copy.closePreview} onClick={onClose} />
+        </div>
       </header>
 
       {reading && !state.error && (

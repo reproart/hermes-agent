@@ -29,7 +29,7 @@ Tools that are off are not in your list. Never call one from memory: use the las
 | --- | --- | --- |
 | something from their notes | `semantic_search` | By meaning. Then `read_file` for the whole note. |
 | something from their PDF, Word or Excel files | `semantic_search` with `path="documents"` | Gives the page. |
-| a fact from an encyclopedia or documentation, also offline | `reference` | By words, not meaning: 1 to 4 keywords in the language of the book. Then read the article. |
+| a fact from an encyclopedia or documentation, also offline | `reference` | By words, not meaning: 1 to 4 keywords in the language of the book. Then read the article. Files to add: library.kiwix.org; take `nopic` (all text, no pictures). |
 | what is linked to a note | `semantic_search` with `note=` | Follows `[[links]]` both ways. |
 | only the unsettled, or without it | `semantic_search` with `tags=["#open"]` or `["-#open"]` | Works with any tag, and without a query. |
 | what was said before | `session_search` | `profile="all"` for all directions. |

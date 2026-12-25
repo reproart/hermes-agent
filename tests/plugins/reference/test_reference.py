@@ -113,7 +113,7 @@ def test_reads_the_part_that_is_wanted(two):
     part = call(action="read", book="wikipedia_ru_tech", path="Modbus", query="регистры")
     assert part["text"].startswith("## Чтение\n") and "История" not in part["text"] and "[1]" not in part["text"]
     assert "Код" in part["text"] and "Размер 253 байта." in part["text"]
-    assert part["sections"] == ["Modbus", "Чтение", "История"] and "section" in part["note"]
+    assert part["sections"][:3] == ["Modbus", "Чтение", "История"] and "section" in part["note"]
     assert call(action="read", book="wikipedia_ru_tech", path="Modbus", section="история")["text"].startswith("## История")
     long = call(action="read", book="wikipedia_ru_tech", path="Modbus")
     assert "Открытый протокол для промышленных сетей." in long["text"] and len(long["text"]) <= article.READ_CHARS + 1
@@ -190,3 +190,16 @@ def test_an_article_named_after_a_word_is_not_crowded_out(home):
     crowd = {f"p{n}": (f"Заметка {n}", "<p>Кто придумал язык Питон, спорят давно.</p>") for n in range(30)}
     books.set_files([str(make(home / "crowd.zim", "Толпа", "rus", {**crowd, "python": ("Питон", "<p>Питон создан Гвидо ван Россумом.</p>")}))])
     assert "Питон" in [hit["title"] for hit in call(query="кто придумал язык Питон")["found"]]
+
+
+def test_a_question_comes_with_its_answers(home):
+    """Stack Exchange: the title has all the words, and what is wanted stands under "2 Answers"."""
+    short = "<h1>Запятая перед как</h1><p>Нужна ли запятая?</p><h2>2 Answers</h2><p>Ставится при сравнении.</p>"
+    long = short + "<p>Запятая нужна не всегда. Примеры следуют.</p>" * 400 + "<p>Последнее слово.</p>"
+    books.set_files([str(make(home / "qa.zim", "Вопросы", "rus", {"s": ("Коротко", short), "l": ("Длинно", long)}))])
+    whole = call(action="read", book="qa", path="s", query="запятая перед как")
+    assert "Ставится при сравнении" in whole["text"] and "note" not in whole
+    part = call(action="read", book="qa", path="l", query="запятая перед как")
+    assert "Ставится при сравнении" in part["text"] and len(part["text"]) <= article.READ_CHARS + 1
+    # The end of a long section can be reached.
+    assert "Последнее слово" in call(action="read", book="qa", path="l", section=part["sections"][-1])["text"]

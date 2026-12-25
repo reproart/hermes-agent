@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Tuple
 from plugins.semantic_search.hybrid import _informative, _raw_words, stem
 
 READ_CHARS = 8000
+PART = 4000
 PIECE = 300
 
 _SKIP = frozenset({"footer", "header", "nav", "noscript", "script", "style", "svg", "template", "title"})
@@ -81,7 +82,22 @@ def parse(html: str) -> Sections:
     reader.feed(html)
     reader.close()
     reader.flush()
-    return reader.sections
+    return [part for section in reader.sections for part in _parts(*section)]
+
+
+def _parts(heading: str, text: str) -> Sections:
+    """A long section in parts, each with a heading of its own to ask for: "Answers", "Answers (2)"."""
+    parts = [""]
+    for line in text.split("\n"):
+        while len(line) > PART:
+            cut = line.rfind(" ", 1, PART) if " " in line[1:PART] else PART
+            parts += [line[:cut], ""]
+            line = line[cut:].lstrip()
+        if len(parts[-1]) + len(line) > PART:
+            parts.append("")
+        parts[-1] += ("\n" if parts[-1] else "") + line
+    parts = [part for part in parts if part] or [""]
+    return [(heading if n == 1 else f"{heading or 'Beginning'} ({n})", part) for n, part in enumerate(parts, 1)]
 
 
 def words_of(query: str) -> List[str]:
@@ -130,16 +146,22 @@ def best_piece(sections: Sections, title: str, words: List[str]) -> Tuple[str, s
 def show(sections: Sections, section: str = "", query: str = "") -> Dict[str, Any]:
     """The text to read: the named section, else those that fit the query, else the beginning."""
     chosen: List[int] = []
+    # What fits is given whole: the answers matter to who asked for the question.
+    fits = sum(len(heading) + len(text) + 5 for heading, text in sections) <= READ_CHARS
     if section.strip():
         wanted = section.strip().lower()
-        chosen = [i for i, (heading, _text) in enumerate(sections) if wanted in heading.lower()]
+        chosen = [i for i, (heading, _text) in enumerate(sections) if wanted == heading.lower()]
+        chosen = chosen or [i for i, (heading, _text) in enumerate(sections) if wanted in heading.lower()]
         if chosen:
             chosen = list(range(chosen[0], min(chosen[0] + 4, len(sections)))) if len(chosen) == 1 else chosen
-    if not chosen and query.strip():
+    if not chosen and query.strip() and not fits:
         stems = dict.fromkeys(stem(word) for word in words_of(query))
         weights = {i: weight for i, one in enumerate(sections) if (weight := _weight(one, stems))}
+        # The first heading is the title: it has the words whatever stands below it.
+        if 0 in weights and len(weights) > 1:
+            weights[0] = _weight(("", sections[0][1]), stems)
         best = max(weights.values(), default=0)
-        chosen = [i for i in sorted(weights, key=lambda i: -weights[i]) if weights[i] * 2 >= best]
+        chosen = [i for i in sorted(weights, key=lambda i: -weights[i]) if weights[i] and weights[i] * 2 >= best]
     chosen = chosen or list(range(len(sections)))
     shown: List[int] = []
     used = 0
@@ -149,7 +171,7 @@ def show(sections: Sections, section: str = "", query: str = "") -> Dict[str, An
             break
         shown.append(i)
         used += size
-    text = "\n\n".join(f"## {sections[i][0]}\n{sections[i][1]}" if sections[i][0] else sections[i][1] for i in shown)
+    text = "\n\n".join(f"## {sections[i][0]}\n{sections[i][1]}" if sections[i][0] else sections[i][1] for i in sorted(shown))
     complete = len(shown) == len(sections) and len(text) <= READ_CHARS
     return {
         **({} if complete else {"sections": [heading for heading, _text in sections if heading][:80]}),

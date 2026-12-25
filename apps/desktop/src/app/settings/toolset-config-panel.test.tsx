@@ -112,6 +112,35 @@ describe('ToolsetConfigPanel', () => {
     await waitFor(() => expect(setEnvVar).toHaveBeenCalledWith('ELEVENLABS_API_KEY', 'sk-test-123'))
   })
 
+  it('keeps a provider clicked the moment the list appears', async () => {
+    const { ToolsetConfigPanel } = await import('./toolset-config-panel')
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    const before = env.IS_REACT_ACT_ENVIRONMENT
+    render(<ToolsetConfigPanel onConfiguredChange={vi.fn()} toolset="tts" />)
+
+    // As in the app: the click comes after the list is drawn and before the panel has chosen a default.
+    env.IS_REACT_ACT_ENVIRONMENT = false
+
+    try {
+      await new Promise<void>(resolve => {
+        const observer = new MutationObserver(() => {
+          const button = screen.queryByText('ElevenLabs')?.closest('button')
+
+          if (button) {
+            observer.disconnect()
+            button.click()
+            resolve()
+          }
+        })
+
+        observer.observe(document.body, { childList: true, subtree: true })
+      })
+      expect(await screen.findByRole('button', { name: /ELEVENLABS_API_KEY/ })).toBeTruthy()
+    } finally {
+      env.IS_REACT_ACT_ENVIRONMENT = before
+    }
+  })
+
   it('expands the active provider on load, not just the first configured one', async () => {
     // ElevenLabs is the active provider per config, even though the keyless
     // Edge TTS provider sorts first and is also "configured". The panel must

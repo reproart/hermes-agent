@@ -308,16 +308,18 @@ export function ChatBar({
   }, [])
 
   const appendExternalText = useCallback(
-    (text: string, mode: ComposerInsertMode) => {
+    (text: string, mode: ComposerInsertMode, room = false) => {
       const value = text.trim()
 
       if (!value) {
         return
       }
 
-      const base = mode === 'inline' ? draftRef.current.trimEnd() : draftRef.current
+      // An empty line to write under; the editor takes the last break for its own once something is typed.
+      const ROOM = '\n\n\n'
+      const base = mode === 'inline' || room ? draftRef.current.trimEnd() : draftRef.current
       const sep = mode === 'inline' ? (base ? ' ' : '') : base && !base.endsWith('\n') ? '\n\n' : ''
-      const next = `${base}${sep}${value}`
+      const next = `${base}${sep}${value}${room ? ROOM : ''}`
 
       draftRef.current = next
       aui.composer().setText(next)
@@ -351,9 +353,9 @@ export function ChatBar({
       }
     })
 
-    const offInsert = onComposerInsertRequest(({ mode, target, text }) => {
+    const offInsert = onComposerInsertRequest(({ mode, room, target, text }) => {
       if (target === 'main') {
-        appendExternalText(text, mode)
+        appendExternalText(text, mode, room)
       }
     })
 

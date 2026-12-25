@@ -57,7 +57,8 @@ import type {
   SkillInfo,
   StatusResponse,
   ToolsetConfig,
-  ToolsetInfo
+  ToolsetInfo,
+  WebHit
 } from '@/types/hermes'
 
 const DEFAULT_GATEWAY_REQUEST_TIMEOUT_MS = 30_000
@@ -890,6 +891,25 @@ export const restoreBackupNotes = (archive: string) =>
     method: 'POST',
     path: '/api/backup/restore-notes',
     timeoutMs: 600_000
+  })
+
+// The search provider is a setting of the profile. Some ask a model and take their time.
+export const lookUpWeb = (query: string) =>
+  window.hermesDesktop.api<{ results: WebHit[] }>({
+    ...profileScoped(),
+    body: { query },
+    method: 'POST',
+    path: '/api/plugins/lookup/search',
+    timeoutMs: 90_000
+  })
+
+export const readWebPage = (url: string) =>
+  window.hermesDesktop.api<{ more: boolean; text: string }>({
+    ...profileScoped(),
+    body: { url },
+    method: 'POST',
+    path: '/api/plugins/lookup/page',
+    timeoutMs: 60_000
   })
 
 // One shelf for all profiles, like the documents.

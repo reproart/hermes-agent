@@ -2663,6 +2663,26 @@ export const en: Translations = {
     askPrompt: 'Read this item (open the link if the text below is short) and tell me what matters and whether it is worth my time:'
   },
 
+  lookup: {
+    addLink: 'Add link',
+    addText: 'Add text',
+    close: 'Close the search',
+    failed: 'The search failed:',
+    hint: 'Add a link or the text of a page to your message. The model sees only what you add.',
+    inBrowser: 'Open this search in the browser',
+    note: 'Save the passage to notes',
+    nothing: 'Nothing found. Try other words.',
+    open: 'Open in the browser',
+    reply: 'Quote in your message',
+    search: 'Search the web',
+    searching: 'Searching…',
+    selected: 'Selected passage',
+    setup: 'Web search is not set up yet. Choose a provider under Skills & Tools, in the web tools.',
+    setupOpen: 'Open Skills & Tools',
+    snippetOnly: 'The text of the page could not be read, so the snippet of the search was added.',
+    title: 'Search',
+    words: 'Words to look up'
+  },
   reader: {
     auto: 'Auto',
     autoHint: 'The size follows the window',

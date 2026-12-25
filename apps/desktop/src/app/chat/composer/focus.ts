@@ -10,8 +10,8 @@
  * steal focus from the composer effect.
  */
 
-import { RICH_INPUT_SLOT } from './rich-editor'
 import type { InlineRefInput } from './inline-refs'
+import { RICH_INPUT_SLOT } from './rich-editor'
 
 export type ComposerTarget = 'edit' | 'main'
 export type ComposerInsertMode = 'block' | 'inline'
@@ -22,6 +22,8 @@ interface FocusDetail {
 
 interface InsertDetail {
   mode: ComposerInsertMode
+  /** An empty line after the text, to go on writing under it */
+  room?: boolean
   target: ComposerTarget
   text: string
 }
@@ -74,7 +76,11 @@ export const requestComposerFocus = (target: ComposerTarget | 'active' = 'active
 
 export const requestComposerInsert = (
   text: string,
-  { mode = 'block', target = 'active' }: { mode?: ComposerInsertMode; target?: ComposerTarget | 'active' } = {}
+  {
+    mode = 'block',
+    room = false,
+    target = 'active'
+  }: { mode?: ComposerInsertMode; room?: boolean; target?: ComposerTarget | 'active' } = {}
 ) => {
   const trimmed = text.trim()
 
@@ -82,7 +88,7 @@ export const requestComposerInsert = (
     return
   }
 
-  dispatch<InsertDetail>(INSERT_EVENT, { mode, target: resolve(target), text: trimmed })
+  dispatch<InsertDetail>(INSERT_EVENT, { mode, room, target: resolve(target), text: trimmed })
 }
 
 export const onComposerFocusRequest = (handler: (target: ComposerTarget) => void) =>

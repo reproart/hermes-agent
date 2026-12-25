@@ -1,0 +1,10 @@
+{
+  "name": "lookup",
+  "label": "Web lookup",
+  "description": "Search beside a chat for the desktop app (API only, no dashboard tab)",
+  "icon": "Search",
+  "version": "1.0.0",
+  "tab": { "path": "/lookup", "position": "end", "hidden": true },
+  "entry": "dist/index.js",
+  "api": "plugin_api.py"
+}

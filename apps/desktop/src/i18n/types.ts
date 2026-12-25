@@ -2168,6 +2168,26 @@ export interface Translations {
     askAgent: string
     askPrompt: string
   }
+  lookup: {
+    addLink: string
+    addText: string
+    close: string
+    failed: string
+    hint: string
+    inBrowser: string
+    note: string
+    nothing: string
+    open: string
+    reply: string
+    search: string
+    searching: string
+    selected: string
+    setup: string
+    setupOpen: string
+    snippetOnly: string
+    title: string
+    words: string
+  }
   reader: {
     auto: string
     autoHint: string

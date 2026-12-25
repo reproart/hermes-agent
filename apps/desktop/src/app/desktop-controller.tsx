@@ -43,6 +43,7 @@ import {
   SIDEBAR_SESSIONS_PAGE_SIZE,
   unpinSession
 } from '../store/layout'
+import { $lookup } from '../store/lookup'
 import { respondToApprovalAction } from '../store/native-notifications'
 import { $filePreviewTarget, $previewTarget, closeActiveRightRailTab } from '../store/preview'
 import {
@@ -101,6 +102,8 @@ import {
   PREVIEW_RAIL_MIN_WIDTH,
   PREVIEW_RAIL_PANE_WIDTH
 } from './chat/right-rail'
+import { LookupPanel } from './chat/right-rail/lookup-panel'
+import { SelectionBar } from './chat/selection-bar'
 import { ChatSidebar } from './chat/sidebar'
 import { CommandPalette } from './command-palette'
 import { useGatewayBoot } from './gateway/hooks/use-gateway-boot'
@@ -218,6 +221,7 @@ export function DesktopController() {
   const resumeFailedSessionId = useStore($resumeFailedSessionId)
   const resumeExhaustedSessionId = useStore($resumeExhaustedSessionId)
   const filePreviewTarget = useStore($filePreviewTarget)
+  const lookupOpen = useStore($lookup) !== null
   const previewTarget = useStore($previewTarget)
   const selectedStoredSessionId = useStore($selectedStoredSessionId)
   const terminalTakeover = useStore($terminalTakeover)
@@ -1007,6 +1011,7 @@ export function DesktopController() {
       <CommandPalette />
       <SessionSwitcher />
       <ReaderPageOverlay />
+      {chatOpen && <SelectionBar />}
 
       {settingsOpen && (
         <Suspense fallback={null}>
@@ -1132,12 +1137,28 @@ export function DesktopController() {
     </Pane>
   )
 
+  const lookupPane = (
+    <Pane
+      disabled={!chatOpen || !lookupOpen}
+      id="lookup"
+      key="lookup"
+      maxWidth={PREVIEW_RAIL_MAX_WIDTH}
+      minWidth={PREVIEW_RAIL_MIN_WIDTH}
+      resizable
+      side={railSide}
+      width="clamp(18rem, 26vw, 24rem)"
+    >
+      {chatOpen && lookupOpen ? <LookupPanel /> : null}
+    </Pane>
+  )
+
   const fileBrowserPane = (
     <Pane
       defaultOpen={false}
       disabled={!chatOpen}
       forceCollapsed={narrowViewport}
-      hoverReveal
+      // Its strip along the edge would lie over the buttons of the search.
+      hoverReveal={!lookupOpen}
       id="file-browser"
       key="file-browser"
       maxWidth={FILE_BROWSER_MAX_WIDTH}
@@ -1263,6 +1284,7 @@ export function DesktopController() {
       */}
       {panesFlipped ? fileBrowserPane : terminalPane}
       {previewPane}
+      {lookupPane}
       {panesFlipped ? terminalPane : fileBrowserPane}
     </AppShell>
   )

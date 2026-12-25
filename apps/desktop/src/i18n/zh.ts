@@ -2819,6 +2819,26 @@ export const zh: Translations = {
     askPrompt: '请阅读这条内容（如果下面的文字很短，请打开链接），告诉我重点是什么，是否值得花时间：'
   },
 
+  lookup: {
+    addLink: '添加链接',
+    addText: '添加正文',
+    close: '关闭搜索',
+    failed: '搜索失败：',
+    hint: '将链接或网页正文加入你的消息。模型只会看到你添加的内容。',
+    inBrowser: '在浏览器中打开此搜索',
+    note: '将选段保存到笔记',
+    nothing: '未找到。请换个词。',
+    open: '在浏览器中打开',
+    reply: '在消息中引用',
+    search: '搜索网页',
+    searching: '正在搜索…',
+    selected: '选中的文字',
+    setup: '尚未设置网页搜索。请在“技能与工具”的网页工具中选择提供商。',
+    setupOpen: '打开“技能与工具”',
+    snippetOnly: '无法读取网页正文，已添加搜索摘要。',
+    title: '搜索',
+    words: '要搜索的词'
+  },
   reader: {
     auto: '自动',
     autoHint: '字号随窗口变化',

@@ -158,6 +158,13 @@ export interface SemanticStatus {
   progress: null | { done: number; file: string; total: number }
 }
 
+/** A result of the search beside a chat (plugins/lookup) */
+export interface WebHit {
+  text: string
+  title: string
+  url: string
+}
+
 /** A ZIM file of reference works (plugins/reference) */
 export interface ReferenceBook {
   articles?: number

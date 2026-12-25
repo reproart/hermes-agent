@@ -228,6 +228,7 @@ export const zh: Translations = {
       'composer.modelPicker': '打开模型选择器',
       'view.toggleSidebar': '切换会话侧边栏',
       'view.toggleRightSidebar': '切换文件浏览器',
+      'view.read': '打开/关闭阅读器',
       'view.showFiles': '显示文件浏览器',
       'view.showTerminal': '显示终端',
       'view.terminalSelection': '将终端选区发送到输入框',
@@ -2818,6 +2819,26 @@ export const zh: Translations = {
     askPrompt: '请阅读这条内容（如果下面的文字很短，请打开链接），告诉我重点是什么，是否值得花时间：'
   },
 
+  reader: {
+    auto: '自动',
+    autoHint: '字号随窗口变化',
+    back: '返回链接所在的笔记',
+    close: '关闭阅读器',
+    closeSearch: '关闭搜索',
+    contents: '目录',
+    larger: '放大文字',
+    loading: '正在读取…',
+    next: '下一篇',
+    nextMatch: '下一处',
+    nothing: '无',
+    openIn: '在阅读器中打开',
+    previous: '上一篇',
+    previousMatch: '上一处',
+    read: '阅读',
+    search: '在文中查找',
+    smaller: '缩小文字',
+    wide: '使用整个窗口宽度'
+  },
   directionNotes: {
     writtenBy: names => `共同作者：${names}`,
     links: {

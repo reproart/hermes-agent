@@ -234,6 +234,7 @@ export const ru: Translations = {
       'composer.modelPicker': 'Открыть выбор модели',
       'view.toggleSidebar': 'Показать / скрыть список чатов',
       'view.toggleRightSidebar': 'Показать / скрыть файлы',
+      'view.read': 'Открыть / закрыть читалку',
       'view.showFiles': 'Показать файлы',
       'view.showTerminal': 'Показать терминал',
       'view.terminalSelection': 'Вставить выделенное в терминале в поле ввода',
@@ -3086,6 +3087,26 @@ export const ru: Translations = {
       'Прочитай эту запись (если текст ниже короткий, открой ссылку) и скажи, что в ней важно и стоит ли тратить на неё время:'
   },
 
+  reader: {
+    auto: 'Авто',
+    autoHint: 'Размер следует за окном',
+    back: 'Назад к заметке, где была ссылка',
+    close: 'Закрыть читалку',
+    closeSearch: 'Закрыть поиск',
+    contents: 'Содержание',
+    larger: 'Крупнее',
+    loading: 'Читаю…',
+    next: 'Следующий текст',
+    nextMatch: 'Следующее совпадение',
+    nothing: 'Нет',
+    openIn: 'Открыть в читалке',
+    previous: 'Предыдущий текст',
+    previousMatch: 'Предыдущее совпадение',
+    read: 'Читать',
+    search: 'Найти в тексте',
+    smaller: 'Мельче',
+    wide: 'Во всю ширину окна'
+  },
   directionNotes: {
     writtenBy: names => `Здесь писали не только вы: ${names}`,
     links: {

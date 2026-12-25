@@ -17,8 +17,10 @@ import { isAddSelectionShortcut } from '@/app/right-sidebar/terminal/selection'
 import { PageLoader } from '@/components/page-loader'
 import { translateNow, useI18n } from '@/i18n'
 import { readDesktopFileDataUrl, readDesktopFileText } from '@/lib/desktop-fs'
+import { withoutHeader } from '@/lib/reader'
 import { cn } from '@/lib/utils'
 import type { PreviewTarget } from '@/store/preview'
+import { $readerPage } from '@/store/reader'
 import { $currentCwd } from '@/store/session'
 
 const SHIKI_THEME = { dark: 'github-dark-default', light: 'github-light-default' } as const
@@ -299,13 +301,19 @@ function MarkdownPreview({ text }: { text: string }) {
   )
 }
 
-function PreviewToggle({ asSource, onToggle }: { asSource: boolean; onToggle: () => void }) {
+const PREVIEW_ACTION_CLASS =
+  'text-[0.625rem] font-bold text-muted-foreground underline decoration-current/20 underline-offset-4 transition-colors hover:text-foreground'
+
+function PreviewToggle({ asSource, onRead, onToggle }: { asSource: boolean; onRead: () => void; onToggle: () => void }) {
   const { t } = useI18n()
 
   return (
-    <div className="sticky top-0 z-10 flex justify-end border-b border-border/40 bg-transparent px-3 py-1 backdrop-blur">
+    <div className="sticky top-0 z-10 flex justify-end gap-3 border-b border-border/40 bg-transparent px-3 py-1 backdrop-blur">
+      <button className={PREVIEW_ACTION_CLASS} onClick={onRead} type="button">
+        {t.reader.openIn}
+      </button>
       <button
-        className="text-[0.625rem] font-bold text-muted-foreground underline decoration-current/20 underline-offset-4 transition-colors hover:text-foreground"
+        className={PREVIEW_ACTION_CLASS}
         onClick={onToggle}
         type="button"
       >
@@ -580,7 +588,13 @@ export function LocalFilePreview({ reloadKey, target }: { reloadKey: number; tar
             {t.preview.truncated}
           </div>
         )}
-        {isMarkdown && <PreviewToggle asSource={!showRendered} onToggle={() => setRenderMarkdownAsSource(s => !s)} />}
+        {isMarkdown && (
+          <PreviewToggle
+            asSource={!showRendered}
+            onRead={() => $readerPage.set({ text: withoutHeader(state.text ?? '').body, title: target.label })}
+            onToggle={() => setRenderMarkdownAsSource(s => !s)}
+          />
+        )}
         {showRendered ? (
           <MarkdownPreview text={state.text} />
         ) : (

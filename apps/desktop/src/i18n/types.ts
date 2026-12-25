@@ -2168,6 +2168,26 @@ export interface Translations {
     askAgent: string
     askPrompt: string
   }
+  reader: {
+    auto: string
+    autoHint: string
+    back: string
+    close: string
+    closeSearch: string
+    contents: string
+    larger: string
+    loading: string
+    next: string
+    nextMatch: string
+    nothing: string
+    openIn: string
+    previous: string
+    previousMatch: string
+    read: string
+    search: string
+    smaller: string
+    wide: string
+  }
   directionNotes: {
     writtenBy: (names: string) => string
     links: {

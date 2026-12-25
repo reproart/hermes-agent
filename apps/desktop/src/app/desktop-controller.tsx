@@ -9,6 +9,7 @@ import { DesktopInstallOverlay } from '@/components/desktop-install-overlay'
 import { DesktopOnboardingOverlay } from '@/components/desktop-onboarding-overlay'
 import { GatewayConnectingOverlay } from '@/components/gateway-connecting-overlay'
 import { Pane, PaneMain } from '@/components/pane-shell'
+import { ReaderPageOverlay } from '@/components/reader'
 import { SetupWizard } from '@/components/setup-wizard'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useSkinCommand } from '@/themes/use-skin-command'
@@ -1005,6 +1006,7 @@ export function DesktopController() {
       <BootFailureOverlay />
       <CommandPalette />
       <SessionSwitcher />
+      <ReaderPageOverlay />
 
       {settingsOpen && (
         <Suspense fallback={null}>

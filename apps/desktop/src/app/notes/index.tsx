@@ -1,8 +1,9 @@
 import { useStore } from '@nanostores/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { CompactMarkdown } from '@/components/chat/compact-markdown'
 import { PageLoader } from '@/components/page-loader'
+import { Reader } from '@/components/reader'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { CopyButton } from '@/components/ui/copy-button'
@@ -15,6 +16,7 @@ import { localeDateFormat } from '@/lib/locale-format'
 import { authorNames } from '@/lib/note-authors'
 import { linkNotes, noteLinkAt } from '@/lib/note-links'
 import { filterNotes, parseNotesQuery, tagCounts } from '@/lib/notes-filter'
+import { showBlock, topBlock, withoutHeader } from '@/lib/reader'
 import { cn } from '@/lib/utils'
 import {
   $notes,
@@ -28,6 +30,7 @@ import { beginNewCard } from '@/store/new-card'
 import { notifyError } from '@/store/notifications'
 import { $noteToOpen } from '@/store/open-target'
 import { $activeGatewayProfile, $newChatProfile, normalizeProfileKey } from '@/store/profile'
+import { offerToRead } from '@/store/reader'
 import { $semanticStatus, refreshSemanticStatus } from '@/store/semantic-search'
 
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
@@ -62,6 +65,7 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
   const [chipTags, setChipTags] = useState<string[]>([])
   const [semantic, setSemantic] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [reading, setReading] = useState(false)
   const semanticStatus = useStore($semanticStatus)
   const [selected, setSelected] = useState<HermesNoteFile | null>(null)
   // Notes walked through by links, oldest first; picking one from a list starts over.
@@ -169,6 +173,10 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
 
   const choose = () =>
     void chooseNotesFolder(profile, copy.chooseTitle).catch(err => notifyError(err, copy.chooseFailed))
+
+  // What the list shows, in its order: the reader turns to the note before and after.
+  const listed = showSemantic ? semanticResults.map(noteFile) : visible
+  const at = listed.findIndex(file => file.path === selected?.path)
 
   const act = (run: () => Promise<{ error?: string; ok: boolean }>) =>
     void run().then(
@@ -357,7 +365,11 @@ export function NotesView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
               onCreate={createLinked}
               onEdit={() => setEditing(true)}
               onFollow={follow}
+              onNext={at >= 0 && at < listed.length - 1 ? () => open(listed[at + 1]) : undefined}
+              onPrev={at > 0 ? () => open(listed[at - 1]) : undefined}
+              onRead={setReading}
               profile={profile}
+              reading={reading}
             />
           ))}
       </div>
@@ -380,7 +392,11 @@ function NotePreview({
   onCreate,
   onEdit,
   onFollow,
-  profile
+  onNext,
+  onPrev,
+  onRead,
+  profile,
+  reading
 }: {
   act: (run: () => Promise<{ error?: string; ok: boolean }>) => void
   dir: null | string
@@ -391,13 +407,23 @@ function NotePreview({
   onCreate: (name: string) => Promise<void>
   onEdit: () => void
   onFollow: (note: { file: string; path: string }) => void
+  onNext?: () => void
+  onPrev?: () => void
+  onRead: (reading: boolean) => void
   profile: string
+  reading: boolean
 }) {
   const copy = useI18n().t.directionNotes
   const cardCopy = useI18n().t.direction
+  const readerCopy = useI18n().t.reader
   const [state, setState] = useState<{ authors?: string[][]; error?: string; text?: string; truncated?: boolean }>({})
   const [version, setVersion] = useState(0)
   const related = useRelatedNotes(dir, file.path, version)
+  const scroller = useRef<HTMLDivElement>(null)
+  const textBox = useRef<HTMLDivElement>(null)
+
+  // Leaving the page with the reader open must not bring it back with the next note.
+  useEffect(() => offerToRead(() => onRead(true)), [onRead])
 
   useEffect(() => {
     let live = true
@@ -421,8 +447,21 @@ function NotePreview({
     }
   }, [file.path, version])
 
+  const stopReading = useCallback(
+    (block: number) => {
+      onRead(false)
+
+      if (scroller.current && textBox.current) {
+        showBlock(scroller.current, textBox.current, block)
+      }
+    },
+    [onRead]
+  )
+
+  const { body, skipped } = withoutHeader(state.text ?? '')
   const others = authorNames((state.authors ?? []).flat())
-  const linked = linkNotes(state.text ?? '', related?.links_to.map(note => note.link) ?? [])
+  const authors = state.authors?.slice(skipped)
+  const linked = linkNotes(body, related?.links_to.map(note => note.link) ?? [])
 
   const onTextClick = (event: React.MouseEvent) => {
     const name = noteLinkAt(event.target)
@@ -458,9 +497,14 @@ function NotePreview({
           </Button>
         )}
         <div className="min-w-0 flex-1">
-          <h2 className="truncate text-sm font-semibold">{file.name}</h2>
+          <h2 className="truncate text-sm font-semibold" onDoubleClick={() => onRead(true)}>
+            {file.name}
+          </h2>
           {file.folder && <p className="truncate text-[0.6875rem] text-(--ui-text-tertiary)">{file.folder}</p>}
         </div>
+        <Button onClick={() => onRead(true)} size="xs" variant="secondary">
+          {readerCopy.read}
+        </Button>
         <Button onClick={onEdit} size="xs" variant="secondary">
           {copy.editor.edit}
         </Button>
@@ -501,7 +545,28 @@ function NotePreview({
         </Button>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+      {reading && !state.error && (
+        <Reader
+          id={file.path}
+          onBack={onBack}
+          onClose={stopReading}
+          onNext={onNext}
+          onPrev={onPrev}
+          onTextClick={onTextClick}
+          startAt={scroller.current && textBox.current ? topBlock(scroller.current, textBox.current) : 0}
+          title={file.name}
+        >
+          {state.text !== undefined && (
+            <>
+              {others && <div className="reader-note">{copy.writtenBy(others)}</div>}
+              <NoteBlocksPreview authors={authors} text={linked} />
+              {state.truncated && <p className="reader-note">{copy.previewTruncated}</p>}
+            </>
+          )}
+        </Reader>
+      )}
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6" ref={scroller}>
         {state.error && (
           <p className="text-sm text-destructive">
             {copy.previewFailed} {state.error}
@@ -513,11 +578,20 @@ function NotePreview({
         {state.text !== undefined && (
           <div className="[&_a[href^='#no-note:']]:text-(--ui-text-tertiary)" onClick={onTextClick}>
             {others && <p className="mb-2 text-xs text-(--ui-text-tertiary)">{copy.writtenBy(others)}</p>}
-            {others ? (
-              <NoteBlocksPreview authors={state.authors} text={linked} />
-            ) : (
-              <CompactMarkdown className="text-sm text-foreground" text={linked} />
+            {/* Apart from the text: the reader leaves it out, and finds its place by counting the blocks after it. */}
+            {skipped > 0 && (
+              <CompactMarkdown
+                className="mb-2 text-sm text-foreground"
+                text={state.text.split('\n').slice(0, skipped).join('\n')}
+              />
             )}
+            <div ref={textBox}>
+              {others ? (
+                <NoteBlocksPreview authors={authors} text={linked} />
+              ) : (
+                <CompactMarkdown className="text-sm text-foreground" text={linked} />
+              )}
+            </div>
           </div>
         )}
         {state.truncated && <p className="pt-3 text-xs text-(--ui-text-tertiary)">{copy.previewTruncated}</p>}

@@ -232,6 +232,7 @@ export const en: Translations = {
       'composer.modelPicker': 'Open model picker',
       'view.toggleSidebar': 'Toggle sessions sidebar',
       'view.toggleRightSidebar': 'Toggle file browser',
+      'view.read': 'Open or close the reader',
       'view.showFiles': 'Show file browser',
       'view.showTerminal': 'Show terminal',
       'view.terminalSelection': 'Send terminal selection to composer',
@@ -2662,6 +2663,26 @@ export const en: Translations = {
     askPrompt: 'Read this item (open the link if the text below is short) and tell me what matters and whether it is worth my time:'
   },
 
+  reader: {
+    auto: 'Auto',
+    autoHint: 'The size follows the window',
+    back: 'Back to the note the link was in',
+    close: 'Close the reader',
+    closeSearch: 'Close the search',
+    contents: 'Contents',
+    larger: 'Larger text',
+    loading: 'Reading…',
+    next: 'Next',
+    nextMatch: 'Next match',
+    nothing: 'None',
+    openIn: 'Open in the reader',
+    previous: 'Previous',
+    previousMatch: 'Previous match',
+    read: 'Read',
+    search: 'Search in the text',
+    smaller: 'Smaller text',
+    wide: 'The whole width of the window'
+  },
   directionNotes: {
     writtenBy: names => `Also written by: ${names}`,
     links: {

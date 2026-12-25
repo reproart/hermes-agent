@@ -1346,3 +1346,111 @@ canvas {
     animation: none;
   }
 }
+
+/*
+ * The reader (components/reader.tsx): the text of a note, an answer or a file as in a book. The renderers below it size
+ * their parts in rem for a chat; here all of it is in em, so that A- and A+ change the whole text.
+ */
+.reader-text {
+  line-height: 1.7;
+}
+
+.reader-text :is(div, p, li, blockquote, td, th) {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.reader-text :is(p, ul, ol, blockquote, pre, table) {
+  color: inherit;
+}
+
+.reader-text :is(p, ul, ol, blockquote, pre, div:has(> table)) {
+  margin-block: 0 0.9em;
+}
+
+.reader-text table {
+  margin: 0;
+}
+
+.reader-text :is(h1, h2, h3, h4, h5, h6) {
+  margin-block: 1.6em 0.5em;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  scroll-margin-top: 1rem;
+}
+
+.reader-text h1 {
+  font-size: 1.75em;
+}
+
+.reader-text h2 {
+  font-size: 1.4em;
+}
+
+.reader-text h3 {
+  font-size: 1.18em;
+}
+
+.reader-text :is(h4, h5, h6) {
+  font-size: 1em;
+}
+
+.reader-text > :first-child :is(h1, h2, h3):first-child,
+.reader-text > h1:first-child {
+  margin-top: 0;
+}
+
+.reader-text :is(ul, ol) {
+  padding-inline-start: 1.6em;
+}
+
+.reader-text li {
+  margin-block: 0.25em;
+}
+
+.reader-text li > p {
+  margin-block-end: 0.35em;
+}
+
+.reader-text blockquote {
+  padding-inline-start: 1em;
+}
+
+.reader-text :is(pre, pre *) {
+  font-size: 0.94em;
+  line-height: 1.55;
+}
+
+.reader-text pre * {
+  font-size: 1em;
+}
+
+.reader-text pre code {
+  background: none;
+  color: inherit;
+  padding: 0;
+}
+
+.reader-text [data-slot='code-card'] pre {
+  margin: 0;
+}
+
+.reader-text table {
+  font-size: 0.9em;
+}
+
+.reader-text .reader-note {
+  margin-block-end: 1.2em;
+  font-size: 0.8em;
+  color: var(--ui-text-tertiary);
+}
+
+::highlight(reader-match) {
+  background-color: color-mix(in srgb, #f5c542 45%, transparent);
+}
+
+::highlight(reader-current) {
+  background-color: #f5a623;
+  color: #1a1a1a;
+}

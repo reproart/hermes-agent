@@ -1,9 +1,10 @@
 import { useStore } from '@nanostores/react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { askAboutFeedItem } from '@/components/chat/ask-about-feed-item'
 import { CompactMarkdown } from '@/components/chat/compact-markdown'
+import { Reader } from '@/components/reader'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -40,6 +41,7 @@ import { beginNewCard } from '@/store/new-card'
 import { notify, notifyError } from '@/store/notifications'
 import { $feedItemToOpen } from '@/store/open-target'
 import { $activeGatewayProfile, $newChatProfile, normalizeProfileKey } from '@/store/profile'
+import { offerToRead } from '@/store/reader'
 
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
 import { PageSearchShell } from '../page-search-shell'
@@ -175,6 +177,8 @@ export function FeedsView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
 
     return () => window.removeEventListener('keydown', onKey)
   })
+
+  const at = selected ? visible.findIndex(item => item.id === selected.id) : -1
 
   // Keep the selected row in view as the arrows move it.
   const selectedId = selected?.id
@@ -352,7 +356,15 @@ export function FeedsView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...pr
           </ul>
         </div>
 
-        {selected && <ItemPreview item={selected} onClose={() => setSelected(null)} profile={profile} />}
+        {selected && (
+          <ItemPreview
+            item={selected}
+            onClose={() => setSelected(null)}
+            onNext={at >= 0 && at < visible.length - 1 ? () => open(visible[at + 1], KEY_OPEN_DELAY_MS) : undefined}
+            onPrev={at > 0 ? () => open(visible[at - 1], KEY_OPEN_DELAY_MS) : undefined}
+            profile={profile}
+          />
+        )}
       </div>
     </PageSearchShell>
   )
@@ -616,11 +628,29 @@ function InterestsEditor({ profile }: { profile: string }) {
   )
 }
 
-function ItemPreview({ item, onClose, profile }: { item: FeedItem; onClose: () => void; profile: string }) {
+interface ItemPreviewProps {
+  item: FeedItem
+  onClose: () => void
+  onNext?: () => void
+  onPrev?: () => void
+  profile: string
+}
+
+function ItemPreview({ item, onClose, onNext, onPrev, profile }: ItemPreviewProps) {
+  const [reading, setReading] = useState(false)
+  const readerCopy = useI18n().t.reader
   const copy = useI18n().t.feeds
   const notesCopy = useI18n().t.directionNotes
   const cardCopy = useI18n().t.direction
   const body = (item.content || item.summary || '').trim()
+  const stopReading = useCallback(() => setReading(false), [])
+
+  const about = [item.feed_title, item.author, new Date(item.published * 1000).toLocaleDateString(formatLocale())]
+    .filter(Boolean)
+    .join(' · ')
+
+  useEffect(() => offerToRead(() => setReading(true)), [])
+
   const navigate = useNavigate()
   const { pathname } = useLocation()
 
@@ -662,6 +692,9 @@ function ItemPreview({ item, onClose, profile }: { item: FeedItem; onClose: () =
         >
           {copy.askAgent}
         </Button>
+        <Button onClick={() => setReading(true)} size="xs" variant="ghost">
+          {readerCopy.read}
+        </Button>
         <Button onClick={save} size="xs" variant="ghost">
           {copy.saveToNotes}
         </Button>
@@ -680,13 +713,18 @@ function ItemPreview({ item, onClose, profile }: { item: FeedItem; onClose: () =
           <Codicon name="close" size="0.875rem" />
         </Button>
       </header>
+      {reading && (
+        <Reader id={String(item.id)} onClose={stopReading} onNext={onNext} onPrev={onPrev} title={item.title}>
+          <h1>{item.title}</h1>
+          <p className="reader-note">{about}</p>
+          <CompactMarkdown text={body} />
+          {!body && item.content !== undefined && <p className="reader-note">{copy.noText}</p>}
+          {item.content === undefined && <p className="reader-note">{copy.loadingText}</p>}
+        </Reader>
+      )}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
         <h2 className="pt-1 text-base font-semibold">{item.title}</h2>
-        <p className="pt-0.5 pb-3 text-[0.6875rem] text-(--ui-text-tertiary)">
-          {[item.feed_title, item.author, new Date(item.published * 1000).toLocaleDateString(formatLocale())]
-            .filter(Boolean)
-            .join(' · ')}
-        </p>
+        <p className="pt-0.5 pb-3 text-[0.6875rem] text-(--ui-text-tertiary)">{about}</p>
         {body ? (
           <CompactMarkdown className="text-sm text-foreground" text={body} />
         ) : (

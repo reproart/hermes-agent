@@ -103,6 +103,7 @@ import { playSpeechText, stopVoicePlayback } from '@/lib/voice-playback'
 import { $compactionActive } from '@/store/compaction'
 import type { ComposerAttachment } from '@/store/composer'
 import { notifyError } from '@/store/notifications'
+import { readAnswer } from '@/store/reader'
 import { $connection } from '@/store/session'
 import { notifyThreadEditClose, notifyThreadEditOpen } from '@/store/thread-scroll'
 import { $voicePlayback } from '@/store/voice-playback'
@@ -711,6 +712,10 @@ const AssistantActionBar: FC<MessageActionProps> = ({ messageId, getMessageText,
             <DropdownMenuItem onSelect={() => onBranchInNewChat?.(messageId)}>
               <GitBranchIcon />
               {copy.branchNewChat}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => readAnswer(getMessageText())}>
+              <Codicon name="book" />
+              {t.reader.openIn}
             </DropdownMenuItem>
             <ReadAloudItem getText={getMessageText} messageId={messageId} />
           </DropdownMenuContent>

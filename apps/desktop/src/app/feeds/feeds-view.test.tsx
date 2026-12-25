@@ -112,6 +112,23 @@ describe('FeedsView', () => {
     expect(api.mock.calls.some(([req]) => req.path === '/api/plugins/feeds/items/1?profile=default')).toBe(true)
   })
 
+  it('opens an item in the reader and turns to the next one there', async () => {
+    serve([feed], [item(1), item(2)])
+    await renderView()
+
+    fireEvent.click(await screen.findByText('Item 1'))
+    await screen.findByText('Full text of the item')
+    fireEvent.click(screen.getByText('Read'))
+
+    expect((await screen.findByRole('dialog', { name: 'Item 1' })).textContent).toContain('Full text of the item')
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+    expect(await screen.findByRole('dialog', { name: 'Item 2' })).toBeTruthy()
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // Escape closed the reader only.
+    expect(screen.getByRole('heading', { name: 'Item 2' })).toBeTruthy()
+  })
+
   it('filters the loaded items by what is typed', async () => {
     serve([feed], [item(1, { title: 'Rust released' }), item(2, { title: 'Cooking borscht' })])
     await renderView()

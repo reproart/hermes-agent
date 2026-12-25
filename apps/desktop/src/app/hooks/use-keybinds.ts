@@ -26,6 +26,7 @@ import {
   toggleShowAllProfiles
 } from '@/store/profile'
 import { QUICK_CAPTURE_ACTION, setCaptureShortcut } from '@/store/quick-capture'
+import { $closeReader, toggleReader } from '@/store/reader'
 import { setModelPickerOpen } from '@/store/session'
 import {
   $switcherOpen,
@@ -157,6 +158,7 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
         toggleFileBrowserOpen()
       }
     },
+    'view.read': toggleReader,
     'view.showFiles': showFiles,
     'view.showTerminal': () => setTerminalTakeover(!$terminalTakeover.get()),
     'view.flipPanes': togglePanesFlipped,
@@ -222,7 +224,8 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
 
       const actionId = $comboIndex.get().get(combo)
 
-      if (!actionId) {
+      // Behind the reader nothing is to change unseen; only its own shortcut works.
+      if (!actionId || ($closeReader.get() && actionId !== 'view.read')) {
         return
       }
 

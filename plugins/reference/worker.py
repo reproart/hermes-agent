@@ -6,14 +6,17 @@ it must not be Hermes. Only libzim and the standard library are imported here.
     {"do": "info", "files": [...]}                     -> {"books": [{file, title, language, date, articles, search} | {file, error}]}
     {"do": "search", "files": [...], "queries": [...], "limit": 8} -> {"pages": [{file, path, title, html}], "found": [[[number of a page], ...], ...]}  by query, by file
     {"do": "read", "files": [file], "path": "..."}     -> {"title", "html", "path"}
+    {"do": "picture", "files": [file], "path": "..."}  -> {"picture": base64}
 """
 
 from __future__ import annotations
 
+import base64
 import json
 import sys
 
 MAX_HTML = 6_000_000
+MAX_PICTURE = 20_000_000
 
 
 def _text(archive, key: str) -> str:
@@ -90,6 +93,16 @@ def read(file, path, archive_of):
     return {"path": entry.path, "title": entry.title, "html": html}
 
 
+def picture(file, path, archive_of):
+    entry = archive_of(file).get_entry_by_path(path)
+    while entry.is_redirect:
+        entry = entry.get_redirect_entry()
+    item = entry.get_item()
+    if not item.mimetype.startswith("image/") or item.size > MAX_PICTURE:
+        raise KeyError("not a picture")
+    return {"picture": base64.b64encode(bytes(item.content)).decode("ascii")}
+
+
 def main() -> None:
     from libzim.reader import Archive
 
@@ -106,10 +119,12 @@ def main() -> None:
             answer = info(request["files"], archive_of)
         elif request["do"] == "search":
             answer = search(request["files"], request["queries"], request["limit"], archive_of)
+        elif request["do"] == "picture":
+            answer = picture(request["files"][0], request["path"], archive_of)
         else:
             answer = read(request["files"][0], request["path"], archive_of)
     except KeyError:
-        answer = {"error": "There is no such article."}
+        answer = {"error": "There is no such picture in the file." if request["do"] == "picture" else "There is no such article."}
     except Exception as exc:  # noqa: BLE001
         answer = {"error": str(exc)[:300] or type(exc).__name__}
     sys.stdout.buffer.write(json.dumps(answer, ensure_ascii=False).encode("utf-8", errors="replace"))

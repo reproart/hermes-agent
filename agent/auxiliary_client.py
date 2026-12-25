@@ -4297,6 +4297,7 @@ def resolve_vision_provider_client(
         #   4. Stop
         main_provider = _read_main_provider()
         main_model = _read_main_model()
+        main_is_text_only = False
         if main_provider and main_provider not in {"auto", ""}:
             vision_model = _PROVIDER_VISION_MODELS.get(main_provider, main_model)
             if main_provider == "nous":
@@ -4333,6 +4334,7 @@ def resolve_vision_provider_client(
                 # sibling _PROVIDERS_WITHOUT_VISION branch above, and avoids
                 # CodeQL py/clear-text-logging-sensitive-data heuristic false
                 # positives on multi-value interpolations.
+                main_is_text_only = True
                 logger.debug(
                     "Vision auto-detect: skipping main provider %s "
                     "(reports no vision capability) — falling through to "
@@ -4355,8 +4357,10 @@ def resolve_vision_provider_client(
         # Fall back through aggregators (uses their dedicated vision model,
         # not the user's main model) when main provider has no client.
         for candidate in _VISION_AUTO_PROVIDER_ORDER:
-            if candidate == main_provider:
-                continue  # already tried above
+            # Tried above already, unless only its text model was in the way: an
+            # aggregator has others (DeepSeek through OpenRouter).
+            if candidate == main_provider and not main_is_text_only:
+                continue
             sync_client, default_model = _resolve_strict_vision_backend(candidate)
             if sync_client is not None:
                 return _finalize(candidate, sync_client, default_model)

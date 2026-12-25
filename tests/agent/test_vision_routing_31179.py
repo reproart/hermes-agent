@@ -165,6 +165,17 @@ model:
             "that will fail at API time"
         )
 
+    def test_text_only_model_of_an_aggregator_leaves_its_other_models(self, isolated_home, monkeypatch):
+        """DeepSeek through OpenRouter: OpenRouter was not tried, only its text model was passed over."""
+        monkeypatch.setenv("OPENROUTER_API_KEY", "sk-test")
+        _write_config(isolated_home, "model:\n  provider: openrouter\n  default: some/text-model\n  supports_vision: false\n")
+
+        from agent.auxiliary_client import resolve_vision_provider_client
+
+        provider, client, model = resolve_vision_provider_client(provider="auto")
+        assert provider == "openrouter" and client is not None
+        assert model and model != "some/text-model"
+
     def test_vision_capable_main_used(self, isolated_home, monkeypatch):
         """Vision-capable main provider should be returned by auto chain."""
         _write_config(isolated_home, """

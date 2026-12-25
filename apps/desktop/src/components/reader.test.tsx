@@ -78,6 +78,24 @@ describe('Reader', () => {
     expect(onNext).toHaveBeenCalledOnce()
   })
 
+  it('turns the page down and up, and shows what else there is apart from the text', async () => {
+    const scrollBy = vi.fn()
+    Element.prototype.scrollBy = scrollBy
+    render(
+      <Reader footer={<h3>Similar notes</h3>} id="a" onClose={vi.fn()} title="A">
+        <h1>One</h1>
+      </Reader>
+    )
+    vi.spyOn(screen.getByRole('dialog').querySelector('[tabindex="-1"]')!, 'clientHeight', 'get').mockReturnValue(1000)
+    press('ArrowDown')
+    press('ArrowUp')
+    expect(scrollBy.mock.calls.map(([to]) => to.top)).toEqual([900, -900])
+
+    // Its headings are not those of the text.
+    fireEvent.click(await screen.findByRole('button', { name: 'Contents' }))
+    expect(screen.getByRole('navigation').textContent).toBe('One')
+  })
+
   it('keeps a chosen size and gives it back to the window', () => {
     render(
       <Reader id="a" onClose={vi.fn()} title="A">

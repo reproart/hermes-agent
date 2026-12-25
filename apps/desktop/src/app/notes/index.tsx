@@ -487,6 +487,22 @@ function NotePreview({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
+  const links = state.text !== undefined && related && (
+    <NoteLinksPanel
+      file={file}
+      notes={notes}
+      onCreate={name => {
+        // A new note opens in the editor, which the reader would hide.
+        onRead(false)
+
+        return onCreate(name)
+      }}
+      onLinked={() => setVersion(current => current + 1)}
+      onOpen={onFollow}
+      related={related}
+    />
+  )
+
   return (
     <aside className="flex min-h-0 min-w-0 flex-col border-l border-(--ui-stroke-tertiary)">
       <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2">
@@ -535,6 +551,7 @@ function NotePreview({
 
       {reading && !state.error && (
         <Reader
+          footer={links}
           id={file.path}
           onBack={onBack}
           onClose={stopReading}
@@ -583,16 +600,7 @@ function NotePreview({
           </div>
         )}
         {state.truncated && <p className="pt-3 text-xs text-(--ui-text-tertiary)">{copy.previewTruncated}</p>}
-        {state.text !== undefined && related && (
-          <NoteLinksPanel
-            file={file}
-            notes={notes}
-            onCreate={onCreate}
-            onLinked={() => setVersion(current => current + 1)}
-            onOpen={onFollow}
-            related={related}
-          />
-        )}
+        {links}
       </div>
     </aside>
   )

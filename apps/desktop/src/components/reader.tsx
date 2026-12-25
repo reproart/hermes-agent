@@ -46,6 +46,8 @@ function paint(matches: Range[], current?: Range) {
 interface ReaderProps {
   /** The drawn text; nothing while it is being read */
   children: ReactNode
+  /** Below the text and not a part of it: what else there is to read */
+  footer?: ReactNode
   /** Another text starts at its top */
   id: string
   onBack?: () => void
@@ -64,6 +66,7 @@ interface ReaderProps {
  */
 export function Reader({
   children,
+  footer,
   id,
   onBack,
   onClose,
@@ -226,6 +229,10 @@ export function Reader({
   const stepMatch = (direction: -1 | 1) =>
     matches.length && setCurrent((current + direction + matches.length) % matches.length)
 
+  // Most of the window: a few lines of the page before stay in sight.
+  const turnPage = (direction: -1 | 1) =>
+    scroller.current?.scrollBy({ behavior: 'smooth', top: scroller.current.clientHeight * 0.9 * direction })
+
   const onKey = (event: KeyboardEvent) => {
     // Nothing below may answer: Escape would close the note, a letter would refresh its list.
     event.stopPropagation()
@@ -254,7 +261,11 @@ export function Reader({
                 ? onPrev
                 : event.key === 'ArrowRight'
                   ? onNext
-                  : undefined
+                  : event.key === 'ArrowDown'
+                    ? () => turnPage(1)
+                    : event.key === 'ArrowUp'
+                      ? () => turnPage(-1)
+                      : undefined
 
     if (run) {
       event.preventDefault()
@@ -274,7 +285,7 @@ export function Reader({
   }, [])
 
   // A click on the empty field beside the text turns the page: on the right forward, on the left back.
-  const turnPage = (event: ReactMouseEvent) => {
+  const onFieldClick = (event: ReactMouseEvent) => {
     const box = scroller.current
 
     if (
@@ -290,9 +301,7 @@ export function Reader({
       return
     }
 
-    const forward = event.clientX > box.getBoundingClientRect().left + box.clientWidth / 2
-
-    box.scrollBy({ behavior: 'smooth', top: box.clientHeight * (forward ? 0.9 : -0.9) })
+    turnPage(event.clientX > box.getBoundingClientRect().left + box.clientWidth / 2 ? 1 : -1)
   }
 
   const tool = (label: string, icon: ReactNode, onClick: (() => void) | undefined, pressed?: boolean) => (
@@ -409,14 +418,14 @@ export function Reader({
         <div
           className="scrollbar-dt h-full overflow-y-auto outline-none"
           data-reader-field=""
-          onClick={turnPage}
+          onClick={onFieldClick}
           onScroll={contentsOpen ? followScroll : undefined}
           ref={scroller}
           tabIndex={-1}
         >
           {/* The width is in em, so a larger type keeps the number of letters in a line. */}
           <div
-            className="reader-text mx-auto px-8 pt-6 pb-24"
+            className={cn('reader-text mx-auto px-8 pt-6', footer ? 'pb-6' : 'pb-24')}
             data-reader-field=""
             data-selectable-text="true"
             onClick={onTextClick}
@@ -425,6 +434,14 @@ export function Reader({
           >
             {children || <p className="text-(--ui-text-tertiary)">{copy.loading}</p>}
           </div>
+          {ready && footer && (
+            <div
+              className="mx-auto px-8 pb-24"
+              style={{ maxWidth: wide ? undefined : `calc(44 * ${size ? `${size}px` : AUTO_SIZE})` }}
+            >
+              {footer}
+            </div>
+          )}
         </div>
       </div>
     </div>,

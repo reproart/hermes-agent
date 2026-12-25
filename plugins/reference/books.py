@@ -6,8 +6,12 @@ The files belong to the user, not to a direction: one list for all profiles, in 
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import io
 import json
 import logging
+import os
 import re
 import subprocess
 import sys
@@ -213,4 +217,41 @@ def read(book: str, path: str, section: str = "", query: str = "") -> Dict[str, 
     return {
         "book": about.get("title") or about["id"], "snapshot": about.get("date") or "unknown", "title": page["title"], "path": page["path"],
         **article.show(article.parse(page["html"]), section, query),
+    }
+
+
+def picture(book: str, path: str, number: int) -> Dict[str, Any]:
+    """A picture of an article as a file, on white: many drawings are black on nothing, which a dark window swallows."""
+    from PIL import Image
+
+    from hermes_constants import get_hermes_home
+
+    about = _books(book)[0]
+    page = _ask(do="read", files=[about["file"]], path=path.strip())
+    try:
+        source, caption = article.picture(page["html"], page["path"], number)
+    except IndexError:
+        raise BookError(f"The article has no [picture {number}].") from None
+    data = base64.b64decode(_ask(do="picture", files=[about["file"]], path=source)["picture"])
+    # Not among the images of the chats, which are deleted after a day: an answer that shows it stays.
+    file = get_hermes_home() / "cache" / "reference" / f"{hashlib.sha256(data).hexdigest()[:20]}.png"
+    if file.is_file():
+        os.utime(file)
+    else:
+        try:
+            with Image.open(io.BytesIO(data), formats=["WEBP", "PNG", "JPEG", "GIF"]) as image:
+                if image.width * image.height > 40_000_000:
+                    raise BookError("The picture is too large.")
+                drawn = image.convert("RGBA")
+        except (OSError, SyntaxError, Image.DecompressionBombError) as exc:
+            raise BookError(f"The picture cannot be read: {exc}") from exc
+        white = Image.new("RGB", drawn.size, "white")
+        white.paste(drawn, mask=drawn.getchannel("A"))
+        file.parent.mkdir(parents=True, exist_ok=True)
+        part = file.with_suffix(f".{os.getpid()}.part")
+        white.save(part, "PNG")
+        os.replace(part, file)
+    return {
+        "book": about.get("title") or about["id"], "title": page["title"], "picture": number, **({"beside": caption} if caption else {}),
+        "file": str(file),
     }

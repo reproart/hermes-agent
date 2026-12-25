@@ -23,7 +23,7 @@ RUSSIAN = {
 ENGLISH = {"dict": ("Dictionary", "<h2>Methods</h2><p>setdefault returns the value of a key.</p>")}
 
 
-def make(path, title, language, pages, full_text=True):
+def make(path, title, language, pages, full_text=True, pictures=()):
     from libzim.writer import Creator, Hint, Item, StringProvider
 
     class Page(Item):
@@ -46,11 +46,33 @@ def make(path, title, language, pages, full_text=True):
         def get_hints(self):
             return {Hint.FRONT_ARTICLE: True}
 
+    class Picture(Item):
+        def __init__(self, where, data):
+            super().__init__()
+            self.where, self.data = where, data
+
+        def get_path(self):
+            return self.where
+
+        def get_title(self):
+            return ""
+
+        def get_mimetype(self):
+            return "image/webp"
+
+        def get_contentprovider(self):
+            return StringProvider(self.data)
+
+        def get_hints(self):
+            return {}
+
     with Creator(str(path)).config_indexing(full_text, language) as creator:
         creator.set_mainpath(next(iter(pages)))
         for where, (name, html) in pages.items():
             creator.add_item(Page(where, name, html))
         creator.add_redirection("MODBUS_RTU", "Протокол RTU", next(iter(pages)), {})
+        for where, data in dict(pictures).items():
+            creator.add_item(Picture(where, data))
         for key, value in {"Title": title, "Language": language, "Date": "2026-11-01"}.items():
             creator.add_metadata(key, value)
     return path
@@ -203,3 +225,72 @@ def test_a_question_comes_with_its_answers(home):
     assert "Ставится при сравнении" in part["text"] and len(part["text"]) <= article.READ_CHARS + 1
     # The end of a long section can be reached.
     assert "Последнее слово" in call(action="read", book="qa", path="l", section=part["sections"][-1])["text"]
+
+
+CIRCUIT = """<h1>Фильтр</h1><p>Как он устроен.</p>
+<img src="../img/Edit_icon.png" width="400"><img src="../img/dot.webp" width="16" height="16"><img src="data:image/svg+xml,x" width="300">
+<figure><img src="../img/%D0%A1%D1%85%D0%B5%D0%BC%D0%B0%252C_RC.svg.png" width="250" height="75"><figcaption>RC-фильтр</figcaption></figure>
+<p>Он пропускает нижние частоты.</p><img src="../img/gone.jpg" width="300">"""
+
+
+@pytest.fixture
+def circuit(home):
+    import io
+
+    from PIL import Image
+
+    data = io.BytesIO()
+    Image.new("RGBA", (250, 75), (0, 0, 0, 0)).save(data, "WEBP", lossless=True)
+    pages = {"A/filter": ("Фильтр", CIRCUIT)}
+    # libzim keeps the name as it is after one decoding: with the %2C of the comma.
+    books.set_files([str(make(home / "tech.zim", "Техника", "rus", pages, pictures={"img/Схема%2C_RC.svg.png": data.getvalue()}))])
+
+
+def look(monkeypatch, sees, answer=None, number=1):
+    from tools import vision_tools
+
+    asked = []
+
+    async def seen(args):
+        asked.append(args)
+        return answer
+
+    monkeypatch.setattr(vision_tools, "check_vision_requirements", lambda: sees)
+    monkeypatch.setattr(vision_tools, "_handle_vision_analyze", seen)
+    return tool.handle_reference({"action": "picture", "book": "tech", "path": "A/filter", "picture": number, "query": "Что на входе?"}), asked
+
+
+def test_a_picture_has_its_place_in_the_text_and_furniture_has_none(circuit):
+    text = call(action="read", book="tech", path="A/filter")["text"]
+    assert "[picture 1]\nRC-фильтр" in text and "[picture 2]" in text and "[picture 3]" not in text
+
+
+def test_another_model_describes_a_picture(circuit, monkeypatch):
+    from PIL import Image
+
+    result, (asked,) = look(monkeypatch, True, json.dumps({"success": True, "analysis": "Резистор и конденсатор"}))
+    result = json.loads(result)
+    assert result["described"] == "Резистор и конденсатор" and "misread" in result["note"]
+    assert "Что на входе?" in asked["question"] and "RC-фильтр" in asked["question"]
+    assert result["to_show"] == f"MEDIA:{asked['image_url']}"
+    # Black lines on nothing would not be seen in a dark window.
+    with Image.open(asked["image_url"]) as image:
+        assert image.format == "PNG" and image.getpixel((5, 5)) == (255, 255, 255)
+
+
+def test_a_model_that_sees_gets_the_picture_itself(circuit, monkeypatch):
+    pixels = {"type": "image_url", "image_url": {"url": "data:image/png;base64,x"}}
+    envelope = {"_multimodal": True, "content": [{"type": "text", "text": "Question: ?"}, pixels], "text_summary": "s"}
+    result, _asked = look(monkeypatch, True, envelope)
+    assert result["_multimodal"] and result["content"][1] == pixels
+    assert "MEDIA:" in result["content"][0]["text"] and "Question: ?" in result["content"][0]["text"]
+
+
+def test_nothing_is_made_up_about_a_picture_nobody_saw(circuit, monkeypatch):
+    unseen, asked = look(monkeypatch, False)
+    assert "do not guess" in json.loads(unseen)["note"] and asked == []
+    failed, _asked = look(monkeypatch, True, json.dumps({"success": False, "error": "402"}))
+    assert "402" in json.loads(failed)["note"] and "described" not in json.loads(failed)
+    absent, _asked = look(monkeypatch, True, number=2)
+    assert "no such picture" in json.loads(absent)["error"]
+    assert "no [picture 9]" in json.loads(look(monkeypatch, True, number=9)[0])["error"]

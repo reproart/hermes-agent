@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import posixpath
 import re
 from html.parser import HTMLParser
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import unquote
 
 from plugins.semantic_search.hybrid import _informative, _raw_words, stem
 
@@ -21,6 +23,24 @@ _BLOCKS = frozenset({
 _VOID = frozenset({"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"})
 
 
+# Pictures that belong to the page and not to what it explains. After the offline libraries of Rebox.
+_FURNITURE = re.compile(r"(^|[/_.-])(icon|logo|sprite|ambox|flag|symbol|edit|wikidata|padlock|pencil)([/_.\d-]|$)", re.IGNORECASE)
+
+
+def _picture(about: Dict[str, Any]) -> Optional[str]:
+    """Where the picture is, relative to the article, or None for one that explains nothing."""
+    source = (about.get("src") or "").split("#")[0].split("?")[0].strip()
+    # Without pictures (`nopic`) an empty drawing of the same size stands in their place. SVG files are icons and formulas:
+    # drawings come as SVG made into a picture (`Circuit.svg.png`).
+    if not source or re.match(r"[a-z]+:|//", source, re.IGNORECASE) or source.lower().endswith(".svg"):
+        return None
+    sides = [int(m.group()) for side in ("width", "height") if (m := re.match(r"\d+", str(about.get(side) or "")))]
+    if sides and (max(sides) < 100 or min(sides) < 40):
+        return None
+    source = unquote(source)
+    return None if _FURNITURE.search(posixpath.basename(source)) else source
+
+
 class _Reader(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -30,6 +50,7 @@ class _Reader(HTMLParser):
         self.skipping: List[str] = []
         self.in_heading: List[str] = []
         self.heading_text: List[str] = []
+        self.pictures: List[str] = []
 
     def flush(self) -> None:
         lines = (re.sub(r"[ \t\xa0]+", " ", line).strip(" ") for line in "".join(self.buffer).split("\n"))
@@ -54,6 +75,10 @@ class _Reader(HTMLParser):
             # Formulas are pictures, with their source as the description.
             if "math" in (about.get("class") or "") and about.get("alt"):
                 self.buffer.append(f" {about['alt']} ")
+            elif source := _picture(about):
+                # The caption stands beside it in the article. A number costs less than an address.
+                self.pictures.append(source)
+                self.buffer.append(f"\n[picture {len(self.pictures)}]\n")
         elif tag in ("td", "th"):
             self.buffer.append(" | ")
         elif tag in _BLOCKS:
@@ -77,11 +102,34 @@ class _Reader(HTMLParser):
 Sections = List[Tuple[str, str]]
 
 
-def parse(html: str) -> Sections:
+def _read(html: str) -> _Reader:
     reader = _Reader()
     reader.feed(html)
     reader.close()
     reader.flush()
+    return reader
+
+
+def picture(html: str, path: str, number: int) -> Tuple[str, str]:
+    """``(path in the book, the text beside it)`` of ``[picture number]`` of the article at ``path``. IndexError if there is none."""
+    reader = _read(html)
+    if number < 1:
+        raise IndexError(number)
+    source = reader.pictures[number - 1]
+    where = posixpath.normpath(posixpath.join("/", "" if source.startswith("/") else posixpath.dirname(path), source.lstrip("/")))
+    beside = ""
+    for _heading, text in reader.sections:
+        lines = text.split("\n")
+        if f"[picture {number}]" in lines:
+            at = lines.index(f"[picture {number}]")
+            # The caption is below in an encyclopedia, and above in many a manual.
+            near = [line for line in (*lines[max(0, at - 1):at], *lines[at + 1:at + 2]) if not line.startswith("[picture ")]
+            beside = " / ".join(line[:300] for line in near)
+    return where.lstrip("/"), beside
+
+
+def parse(html: str) -> Sections:
+    reader = _read(html)
     return [part for section in reader.sections for part in _parts(*section)]
 
 

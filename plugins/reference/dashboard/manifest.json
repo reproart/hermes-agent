@@ -1,0 +1,10 @@
+{
+  "name": "reference",
+  "label": "Reference works",
+  "description": "Adds and removes ZIM files for the desktop app (API only, no dashboard tab)",
+  "icon": "BookOpen",
+  "version": "1.0.0",
+  "tab": { "path": "/reference", "position": "end", "hidden": true },
+  "entry": "dist/index.js",
+  "api": "plugin_api.py"
+}

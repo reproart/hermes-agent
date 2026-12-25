@@ -1499,6 +1499,7 @@ daytona = [
 ]
 dev = [
     { name = "debugpy" },
+    { name = "libzim" },
     { name = "mcp" },
     { name = "pypdf" },
     { name = "pytest" },
@@ -1638,6 +1639,9 @@ wecom = [
 youtube = [
     { name = "youtube-transcript-api" },
 ]
+zim = [
+    { name = "libzim" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -1702,6 +1706,8 @@ requires-dist = [
     { name = "httpx", extras = ["socks"], specifier = "==0.28.1" },
     { name = "jinja2", specifier = "==3.1.6" },
     { name = "lark-oapi", marker = "extra == 'feishu'", specifier = "==1.5.3" },
+    { name = "libzim", marker = "extra == 'dev'", specifier = "==4.1.0" },
+    { name = "libzim", marker = "extra == 'zim'", specifier = "==4.1.0" },
     { name = "markdown", specifier = "==3.10.2" },
     { name = "mautrix", extras = ["encryption"], marker = "extra == 'matrix'", specifier = "==0.21.0" },
     { name = "mcp", marker = "extra == 'computer-use'", specifier = "==1.26.0" },
@@ -1763,7 +1769,7 @@ requires-dist = [
     { name = "websockets", specifier = "==15.0.1" },
     { name = "youtube-transcript-api", marker = "extra == 'youtube'", specifier = "==1.2.4" },
 ]
-provides-extras = ["anthropic", "exa", "firecrawl", "parallel-web", "fal", "edge-tts", "modal", "daytona", "hindsight", "dev", "messaging", "semantic", "cron", "slack", "matrix", "wecom", "cli", "tts-premium", "voice", "pty", "honcho", "vision", "mcp", "nemo-relay", "homeassistant", "sms", "teams", "mqtt", "pdf", "computer-use", "acp", "mistral", "bedrock", "azure-identity", "termux", "termux-all", "dingtalk", "feishu", "google", "youtube", "web", "all"]
+provides-extras = ["anthropic", "exa", "firecrawl", "parallel-web", "fal", "edge-tts", "modal", "daytona", "hindsight", "dev", "messaging", "semantic", "cron", "slack", "matrix", "wecom", "cli", "tts-premium", "voice", "pty", "honcho", "vision", "mcp", "nemo-relay", "homeassistant", "sms", "teams", "mqtt", "pdf", "zim", "computer-use", "acp", "mistral", "bedrock", "azure-identity", "termux", "termux-all", "dingtalk", "feishu", "google", "youtube", "web", "all"]
 
 [[package]]
 name = "hf-xet"
@@ -2102,6 +2108,21 @@ dependencies = [
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/bf/ff/2ece5d735ebfa2af600a53176f2636ae47af2bf934e08effab64f0d1e047/lark_oapi-1.5.3-py3-none-any.whl", hash = "sha256:fda6b32bb38d21b6bdaae94979c600b94c7c521e985adade63a54e4b3e20cc36", size = 6993016, upload-time = "2026-01-27T08:21:49.307Z" },
+]
+
+[[package]]
+name = "libzim"
+version = "4.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/b8/98/698efd326ecd15e45ba651250b7444945909c39ef2781c6a0e4ceba333b8/libzim-4.1.0.tar.gz", hash = "sha256:fe2b07af5a27bfde6ac8620cd2d35328b5b012ab4c8c48ecdf0a82901248cd01", size = 72659, upload-time = "2026-11-05T13:25:12.376Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a6/8b/6defb7c0ba251174b3a62dfc44dd553ae4dfd7bf0bbb61c6b89f47f65848/libzim-4.1.0-cp311-abi3-macosx_13_0_arm64.whl", hash = "sha256:a381bdd4afd7db7524f631d91485e4687fd1498354e4ecf47f51c12750913bf6", size = 3351098, upload-time = "2026-11-05T13:24:16.134Z" },
+    { url = "https://files.pythonhosted.org/packages/7a/a8/7317e14ac3ca83555b34ccafc535c10c32c9e36c8e74cf36c11eb4d11e92/libzim-4.1.0-cp311-abi3-macosx_13_0_x86_64.whl", hash = "sha256:af2be7b69053ba822a1030ad49be50e3ab5d8c266357926475221d717149589c", size = 3667167, upload-time = "2026-11-05T13:24:19.154Z" },
+    { url = "https://files.pythonhosted.org/packages/cb/2b/4a36963684f181b023cfd9be3db930ae817a437a9bac788d8b2e89bc1c31/libzim-4.1.0-cp311-abi3-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:791fccae1b3364c310320326dfea0277bc4677cb72719472ab9591750dd4a5e8", size = 19550057, upload-time = "2026-11-05T13:24:21.184Z" },
+    { url = "https://files.pythonhosted.org/packages/52/bd/a87402490110377c1411ef83b802f64ac1cc76ab7654ce1802a8b42ac9a7/libzim-4.1.0-cp311-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:cd26c60e90a2d7f619a6db98e89892d1f429cdbb80d47a4318a659b1d985db1f", size = 20020495, upload-time = "2026-11-05T13:24:24.622Z" },
+    { url = "https://files.pythonhosted.org/packages/8d/89/8941c2015941acedb3c72c04457ad64f2b7574fc3006dcdcc1cc87646c1d/libzim-4.1.0-cp311-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:a71ea670673fd3ec0a025cb597a1813d449dda695897a8c112b598f293b27315", size = 20796867, upload-time = "2026-11-05T13:24:27.341Z" },
+    { url = "https://files.pythonhosted.org/packages/bb/d7/c9dc8f75977d72eb9ca0a24a2bfd23eaa9dbedeffb29c27ba9e40add941a/libzim-4.1.0-cp311-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:f50b61424f0b81f1a3a219ffb7c8c6d6213c3c6b2cee3e5b9336219cfe126211", size = 21263884, upload-time = "2026-11-05T13:24:30.318Z" },
+    { url = "https://files.pythonhosted.org/packages/62/80/de104dc819d7bb3aa33c896e8bbac624ad2dfc60e44eabf63621e8e11beb/libzim-4.1.0-cp311-abi3-win_amd64.whl", hash = "sha256:dca423764a70bfe9420f0f5f4697ed6d9f2615f63b7bd37a75c0e616522d988e", size = 16065476, upload-time = "2026-11-05T13:24:33.16Z" },
 ]
 
 [[package]]

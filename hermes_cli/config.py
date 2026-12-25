@@ -2046,6 +2046,13 @@ DEFAULT_CONFIG = {
         "documents": [],
     },
 
+    # Reference works without the internet: ZIM files, e.g. Wikipedia (plugins/reference;
+    # the desktop app: Search -> Document folders...). One list for all profiles, read
+    # from the default profile's config.yaml.
+    "reference": {
+        "files": [],
+    },
+
     # The model's own diary (plugins/diary; the desktop app: Settings -> Memory).
     # One for all profiles, read from the default profile's config.yaml.
     "diary": {

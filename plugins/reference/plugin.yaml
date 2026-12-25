@@ -1,0 +1,7 @@
+name: reference
+version: 1.0.0
+description: "Reference works without the internet: Wikipedia, documentation and others as ZIM files (library.kiwix.org). Offered to the agent once a file is added on the Search page."
+author: Hermes Agent
+kind: backend
+provides_tools:
+  - reference

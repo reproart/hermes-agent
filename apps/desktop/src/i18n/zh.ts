@@ -2485,7 +2485,7 @@ export const zh: Translations = {
       skip: '跳过',
       send: '发送'
     },
-    toolTitles: { ask_expert: { done: '已请教专家', pending: '正在请教专家' }, second_pass: { done: '已核查回答', pending: '正在核查回答' } },
+    toolTitles: { reference: { done: '已查阅参考资料', pending: '正在查阅参考资料' }, ask_expert: { done: '已请教专家', pending: '正在请教专家' }, second_pass: { done: '已核查回答', pending: '正在核查回答' } },
     toolCounts: {},
     toolText: {
       running: action => `正在运行 ${action}`,
@@ -2659,6 +2659,25 @@ export const zh: Translations = {
   },
 
   globalSearch: {
+    reference: {
+      add: '添加 ZIM 文件…',
+      articles: count => `${count.toLocaleString('zh')} 篇文章`,
+      errors: {
+        damaged: '无法读取此文件。可能已损坏或未下载完整。',
+        file: '没有这个文件。',
+        library: '无法安装读取 ZIM 的库。请检查网络后重试。'
+      },
+      failed: '无法更改参考资料',
+      get: '在哪里获取',
+      intro:
+        '维基百科、文档、医学等资料库，每个一个文件。智能体可离线查阅，二次核查也会对照它们。上方搜索不包含它们，以免淹没你的笔记。对新会话生效。',
+      missing: '未找到。如在外接硬盘上，请连接。',
+      opening: '正在打开…',
+      remove: title => `移除 ${title}`,
+      snapshot: date => `截至 ${date}`,
+      title: '离线参考资料',
+      titlesOnly: '此文件没有全文索引：只能按标题查找。'
+    },
     documents: {
       open: '文档文件夹…',
       close: '返回搜索',

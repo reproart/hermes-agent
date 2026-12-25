@@ -329,8 +329,13 @@ class PluginContext:
         description: str = "",
         emoji: str = "",
         override: bool = False,
+        dynamic_schema_overrides: Callable | None = None,
     ) -> None:
         """Register a tool in the global registry **and** track it as plugin-provided.
+
+        ``dynamic_schema_overrides`` returns parts of the schema that depend on
+        the user's setup, e.g. a description that names what there is. It is
+        asked when a session is built, not in the middle of one.
 
         Pass ``override=True`` to replace an existing built-in tool with the
         same name (e.g. swap the default ``browser_navigate`` for a custom
@@ -350,6 +355,7 @@ class PluginContext:
             description=description,
             emoji=emoji,
             override=override,
+            dynamic_schema_overrides=dynamic_schema_overrides,
         )
         self._manager._plugin_tool_names.add(name)
         logger.debug(

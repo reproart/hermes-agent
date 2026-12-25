@@ -29,6 +29,7 @@ import { OverlayView } from '../overlays/overlay-view'
 import { FEEDS_ROUTE, NEW_CHAT_ROUTE, NOTES_ROUTE, sessionRoute } from '../routes'
 
 import { DocumentsPanel } from './documents-panel'
+import { ReferenceSection } from './reference-section'
 
 /** Rows shown per source before "show all". */
 const PREVIEW = 5
@@ -140,7 +141,12 @@ export function SearchView({ onClose }: { onClose: () => void }) {
           value={state.query}
         />
         <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pb-8">
-          {folders && <DocumentsPanel />}
+          {folders && (
+            <>
+              <DocumentsPanel />
+              <ReferenceSection />
+            </>
+          )}
           {!active && !folders && <p className="text-sm text-(--ui-text-tertiary)">{copy.hint}</p>}
           {nothing && !folders && <p className="py-6 text-center text-sm text-(--ui-text-secondary)">{copy.nothing}</p>}
           {active &&

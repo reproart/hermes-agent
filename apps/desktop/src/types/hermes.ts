@@ -158,6 +158,20 @@ export interface SemanticStatus {
   progress: null | { done: number; file: string; total: number }
 }
 
+/** A ZIM file of reference works (plugins/reference) */
+export interface ReferenceBook {
+  articles?: number
+  date?: string
+  error?: string
+  id: string
+  missing: boolean
+  path: string
+  /** Whether its text is indexed; without it only titles are found */
+  search?: boolean
+  size: number
+  title?: string
+}
+
 /** Whom the agent asks for a second opinion (plugins/expert); no model means nobody */
 export interface ExpertSettings {
   ask_first: boolean

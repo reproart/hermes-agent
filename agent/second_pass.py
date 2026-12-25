@@ -25,7 +25,7 @@ TOOL_NAME = "second_pass"
 
 #: The reviewer reads and never changes anything. Tools that can do both (calendar, mail, terminal) are left out.
 READ_ONLY_TOOLS = frozenset({
-    "ask_expert", "feeds", "read_file", "search_files", "semantic_search", "session_search", "skill_view", "skills_list",
+    "ask_expert", "feeds", "read_file", "reference", "search_files", "semantic_search", "session_search", "skill_view", "skills_list",
     "vision_analyze", "web_extract", "web_search",
 })
 MAX_STEPS = 25

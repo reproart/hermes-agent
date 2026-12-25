@@ -2018,6 +2018,20 @@ export interface Translations {
   }
 
   globalSearch: {
+    reference: {
+      add: string
+      articles: (count: number) => string
+      errors: Record<string, string>
+      failed: string
+      get: string
+      intro: string
+      missing: string
+      opening: string
+      remove: (title: string) => string
+      snapshot: (date: string) => string
+      title: string
+      titlesOnly: string
+    }
     documents: {
       open: string
       close: string

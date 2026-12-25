@@ -352,6 +352,7 @@ _UNTRUSTED_TOOL_NAMES = frozenset({
     "calendar",
     "feeds",
     "mail",
+    "reference",
     "web_extract",
     "web_search",
 })

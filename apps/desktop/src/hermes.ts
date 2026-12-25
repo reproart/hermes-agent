@@ -47,6 +47,7 @@ import type {
   ProfileSetupCommand,
   ProfileSoul,
   ProfilesResponse,
+  ReferenceBook,
   RelatedNotes,
   SemanticSearchResponse,
   SemanticStatus,
@@ -889,6 +890,19 @@ export const restoreBackupNotes = (archive: string) =>
     method: 'POST',
     path: '/api/backup/restore-notes',
     timeoutMs: 600_000
+  })
+
+// One shelf for all profiles, like the documents.
+export const getReferenceBooks = () =>
+  window.hermesDesktop.api<{ books: ReferenceBook[] }>({ path: '/api/plugins/reference', timeoutMs: 120_000 })
+
+// The first time, the library that reads such files is installed on the way.
+export const saveReferenceFiles = (files: string[]) =>
+  window.hermesDesktop.api<{ books: ReferenceBook[] }>({
+    body: { files },
+    method: 'PUT',
+    path: '/api/plugins/reference',
+    timeoutMs: 300_000
   })
 
 // The expert belongs to a profile, as its models do.

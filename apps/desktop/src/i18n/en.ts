@@ -2502,6 +2502,25 @@ export const en: Translations = {
   },
 
   globalSearch: {
+    reference: {
+      add: 'Add a ZIM file…',
+      articles: count => `${count.toLocaleString('en')} ${count === 1 ? 'article' : 'articles'}`,
+      errors: {
+        damaged: 'This file cannot be read. It may be damaged or not fully downloaded.',
+        file: 'There is no such file.',
+        library: 'The library that reads ZIM files could not be installed. Check the internet connection and try again.'
+      },
+      failed: 'The reference works could not be changed',
+      get: 'Where to get them',
+      intro:
+        'Wikipedia, documentation, medical and other libraries as one file each. The agent looks things up there without the internet, and the second pass checks answers against them. The search above does not cover them, so that they do not bury your own notes. Applies to new chats.',
+      missing: 'Not found. If it is on an external disk, connect it.',
+      opening: 'Opening…',
+      remove: title => `Remove ${title}`,
+      snapshot: date => `as of ${date}`,
+      title: 'Reference works without the internet',
+      titlesOnly: 'This file has no text index: only titles are found.'
+    },
     documents: {
       open: 'Document folders…',
       close: 'Back to search',

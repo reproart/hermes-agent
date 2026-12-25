@@ -161,6 +161,9 @@ LAZY_DEPS: dict[str, tuple[str, ...]] = {
 
     # ─── Documents ─────────────────────────────────────────────────────────
     "document.pdf": ("pypdf==6.21.4",),
+    # Reference works as ZIM files (plugins/reference). GPL-3.0: installed for
+    # those who add one, not shipped with Hermes.
+    "library.zim": ("libzim==4.1.0",),
 
     # ─── Terminal backends ─────────────────────────────────────────────────
     "terminal.modal": ("modal==1.3.4",),

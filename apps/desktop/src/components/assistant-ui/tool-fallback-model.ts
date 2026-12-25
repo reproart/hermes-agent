@@ -106,6 +106,7 @@ const TOOL_META: Record<string, ToolMeta> = {
     icon: 'search',
     tone: 'agent'
   },
+  reference: { done: 'Looked it up', pending: 'Looking it up', icon: 'book', tone: 'agent' },
   second_pass: { done: 'Checked the answer', pending: 'Checking the answer', icon: 'check-all', tone: 'agent' },
   terminal: { done: 'Ran command', pending: 'Running command', icon: 'terminal', tone: 'terminal' },
   todo: { done: 'Updated todos', pending: 'Updating todos', icon: 'tools', tone: 'agent' },

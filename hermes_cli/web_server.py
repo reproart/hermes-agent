@@ -583,6 +583,7 @@ _CATEGORY_MERGE: Dict[str, str] = {
     "apple_calendar": "agent",
     "diary": "agent",
     "expert": "agent",
+    "reference": "agent",
     "apple_mail": "agent",
     "privacy": "security",
     "context": "agent",

@@ -21,7 +21,7 @@ RULE = """
 - The user's own words and files are authoritative about the user's situation, not about the world.
 - Say what you could not verify. In a simple case do all this silently.]"""
 
-_SOURCES = frozenset({"browser_navigate", "browser_snapshot", "feeds", "web_extract", "web_search"})
+_SOURCES = frozenset({"browser_navigate", "browser_snapshot", "feeds", "reference", "web_extract", "web_search"})
 _DOCUMENTS = (".docx", ".pdf")
 #: Less than this is an error or an empty result.
 _ENOUGH = 200

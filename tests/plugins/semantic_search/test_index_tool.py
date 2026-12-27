@@ -156,7 +156,10 @@ def test_plugin_registers_a_gated_tool_and_cli():
 
     ctx = Ctx()
     plugin.register(ctx)
-    assert [t["name"] for t in ctx.tools] == ["semantic_search"] and ctx.tools[0]["check_fn"]
+    assert [t["name"] for t in ctx.tools] == ["semantic_search", "search_notes", "read_note"]
+    assert all(t["check_fn"] for t in ctx.tools)
+    # the shared-notes protocol's tools are a toolset of their own, off unless asked for in config.yaml
+    assert {t["toolset"] for t in ctx.tools[1:]} == {"notes"}
     assert ctx.cli[0]["name"] == "semantic"
 
 

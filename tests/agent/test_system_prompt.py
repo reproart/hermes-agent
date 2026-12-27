@@ -96,3 +96,19 @@ class TestCodingContextBlock:
         monkeypatch.setenv("TERMINAL_CWD", str(tmp_path))
         agent = _make_agent(valid_tool_names=[], platform="cli")
         assert "coding agent" not in _stable_prompt(agent)
+
+
+class TestNotesProtocolBlock:
+    """The shared-notes protocol's block comes with its tools, word for word, and only with them."""
+
+    def test_present_with_search_notes(self, monkeypatch):
+        monkeypatch.delenv("TERMINAL_CWD", raising=False)
+        from plugins.semantic_search.notes_protocol import SYSTEM
+
+        stable = _stable_prompt(_make_agent(valid_tool_names=["search_notes", "read_note"], platform="cli"))
+        assert SYSTEM in stable
+
+    def test_absent_without_it(self, monkeypatch):
+        monkeypatch.delenv("TERMINAL_CWD", raising=False)
+        stable = _stable_prompt(_make_agent(valid_tool_names=["semantic_search", "read_file"], platform="cli"))
+        assert "## Shared notes" not in stable

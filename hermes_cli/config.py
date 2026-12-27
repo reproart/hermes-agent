@@ -2044,6 +2044,10 @@ DEFAULT_CONFIG = {
         # Folders with documents (PDF, Word, Excel, text) to search by content.
         # One list for all profiles, read from the default profile's config.yaml.
         "documents": [],
+        # The shared-notes protocol's tools (search_notes, read_note) and their system
+        # block, as a "notes" adapter is trained with them (gb10-repo, native/train/notes).
+        # Turn on when serving such a model; semantic_search stays as it is.
+        "notes_protocol": False,
     },
 
     # Reference works without the internet: ZIM files, e.g. Wikipedia (plugins/reference;

@@ -288,6 +288,16 @@ def build_system_prompt_parts(agent: Any, system_message: Optional[str] = None) 
     if agent.valid_tool_names:
         stable_parts.append(STEER_CHANNEL_NOTE)
 
+    # The shared-notes protocol's own block, word for word as a notes adapter is trained with it (gb10-repo,
+    # native/train/notes): only when its tools are loaded, which is session-static (cache-safe).
+    if "search_notes" in agent.valid_tool_names:
+        try:
+            from plugins.semantic_search.notes_protocol import SYSTEM as NOTES_PROTOCOL_SYSTEM
+        except Exception:  # noqa: BLE001 — the prompt must build without the plugin
+            NOTES_PROTOCOL_SYSTEM = ""
+        if NOTES_PROTOCOL_SYSTEM:
+            stable_parts.append(NOTES_PROTOCOL_SYSTEM)
+
     # Computer-use (macOS) — goes in as its own block rather than being
     # merged into tool_guidance because the content is multi-paragraph.
     if "computer_use" in agent.valid_tool_names:

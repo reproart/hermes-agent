@@ -9,6 +9,7 @@ model is installed its ``check_fn`` is false and the tool adds nothing to the mo
 from __future__ import annotations
 
 from .cli import register_cli, semantic_command
+from .notes_protocol import READ_SCHEMA, SEARCH_SCHEMA, check_notes_protocol, handle_read_note, handle_search_notes
 from .tool import SEMANTIC_SEARCH_SCHEMA, check_semantic_search, handle_semantic_search
 
 
@@ -33,6 +34,12 @@ def register(ctx) -> None:
         check_fn=check_semantic_search,
         emoji="🧭",
     )
+    # The shared-notes protocol (off unless semantic_search.notes_protocol): the tools a notes adapter is trained with.
+    for name, schema, handler, emoji in (
+        ("search_notes", SEARCH_SCHEMA, handle_search_notes, "🗂️"),
+        ("read_note", READ_SCHEMA, handle_read_note, "📄"),
+    ):
+        ctx.register_tool(name=name, toolset="notes", schema=schema, handler=handler, check_fn=check_notes_protocol, emoji=emoji)
     ctx.register_cli_command(
         name="semantic",
         help="Semantic search over notes (install model, index, search)",

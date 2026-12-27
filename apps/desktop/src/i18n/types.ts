@@ -340,6 +340,24 @@ export interface Translations {
       overdue: string
       overdueHint: string
       open: string
+      notesCopy: {
+        title: string
+        intro: string
+        loadFailed: string
+        saveFailed: string
+        target: string
+        targetHint: string
+        save: string
+        every: string
+        hours: (count: number) => string
+        copyNow: string
+        copying: string
+        last: (when: string) => string
+        never: string
+        off: string
+        failed: (when: string, why: string) => string
+        errors: Record<string, string>
+      }
     }
     localApi: {
       copy: string

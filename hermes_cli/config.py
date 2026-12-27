@@ -2691,6 +2691,13 @@ DEFAULT_CONFIG = {
     # ``hermes update`` behaviour.
     # Copies Hermes makes by itself (the desktop app: Settings -> Backup). One
     # setting for all profiles, read from the default profile's config.yaml.
+    "notes_copy": {
+        # A copy of the notes folders on another computer (for training a model on
+        # the notes there), kept with rsync while the desktop app is open:
+        # "user@host:path" over ssh with a key, or a local folder; empty = off.
+        "target": "",
+        "every_hours": 6,
+    },
     "backup": {
         # Once a week, while the desktop app is open: chats, cards, settings,
         # memory and the notes folders in one zip that `hermes import` restores.

@@ -28,6 +28,10 @@ let state: BackupOverview
 const restore = vi.fn()
 
 const api = vi.fn(async ({ body, method, path }: { body?: object; method?: string; path: string }) => {
+  if (path.startsWith('/api/notes/copy')) {
+    return { every_hours: 6, folders: ['/notes'], last_error: null, last_success_at: null, running: false, target: '' }
+  }
+
   if (path.endsWith('/restore-notes')) {
     return { aside: 2, aside_folder: '/b/notes-1', restored: 1, unchanged: 9 }
   }

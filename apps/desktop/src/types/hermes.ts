@@ -638,6 +638,18 @@ export interface BackupOverview {
   weekly: boolean
 }
 
+/** The copy of the notes folders on another computer (for training a model on the notes there). */
+export interface NotesCopyOverview {
+  every_hours: number
+  /** The notes folders that go into the copy. */
+  folders: string[]
+  last_error: { at: number; code: string; text: string } | null
+  last_success_at: null | number
+  running: boolean
+  /** `user@host:path` or a local folder; empty = off. */
+  target: string
+}
+
 export interface NotesRestoreResult {
   /** Older versions that differ from the notes of today, or whose folder is not here, went to `aside_folder`. */
   aside: number

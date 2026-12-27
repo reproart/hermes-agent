@@ -171,6 +171,12 @@ async def _lifespan(app: "FastAPI"):
             target=auto_backup.run_weekly, args=(cron_stop,), daemon=True, name="weekly-backup"
         ).start()
 
+        from hermes_cli import notes_copy
+
+        threading.Thread(
+            target=notes_copy.run_periodic, args=(cron_stop,), daemon=True, name="notes-copy"
+        ).start()
+
         try:
             from plugins.semantic_search.documents import keep_fresh
         except ImportError:
@@ -9411,6 +9417,11 @@ class NotesRestore(BaseModel):
     archive: str
 
 
+class NotesCopyUpdate(BaseModel):
+    target: Optional[str] = None
+    every_hours: Optional[int] = None
+
+
 @app.get("/api/backup")
 def get_auto_backup():
     from hermes_cli import auto_backup
@@ -9444,6 +9455,43 @@ def start_auto_backup():
             _log.warning("Backup failed: %s", exc)
 
     threading.Thread(target=run, daemon=True, name="backup-now").start()
+    return {"ok": True}
+
+
+@app.get("/api/notes/copy")
+def get_notes_copy():
+    """Where the notes folders are copied for training on another computer, and how the last copy went."""
+    from hermes_cli import notes_copy
+
+    return notes_copy.overview()
+
+
+@app.put("/api/notes/copy")
+def update_notes_copy(body: NotesCopyUpdate):
+    from hermes_cli import notes_copy
+
+    try:
+        notes_copy.save_settings(target=body.target, every_hours=body.every_hours)
+    except notes_copy.CopyError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return notes_copy.overview()
+
+
+@app.post("/api/notes/copy/run")
+def start_notes_copy():
+    """Start a copy; ``GET /api/notes/copy`` tells when it is done and how it went."""
+    from hermes_cli import notes_copy
+
+    if notes_copy.overview()["running"]:
+        raise HTTPException(status_code=409, detail="A copy is being made.")
+
+    def run():
+        try:
+            notes_copy.copy()
+        except notes_copy.CopyError as exc:
+            _log.warning("Notes copy failed: %s", exc)
+
+    threading.Thread(target=run, daemon=True, name="notes-copy-now").start()
     return {"ok": True}
 
 

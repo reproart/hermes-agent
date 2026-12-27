@@ -423,7 +423,35 @@ export const en: Translations = {
       restoredHint: 'The state before that is in Settings → Backup, marked “Before a restore”.',
       overdue: 'Backups have not worked for a while',
       overdueHint: 'The last good copy is more than two weeks old.',
-      open: 'Open'
+      open: 'Open',
+      notesCopy: {
+        title: 'Copy for training',
+        intro:
+          'A copy of the notes folders on another computer, kept current while the app is open: the machine that trains a model on your notes (a DGX Spark) has no iCloud. Notes that iCloud has not downloaded are left out.',
+        loadFailed: 'Could not read the copy settings',
+        saveFailed: 'Could not change the copy',
+        target: 'Where to',
+        targetHint:
+          'user@host:path over ssh (a key, not a password: ssh-copy-id user@host once), or a mounted folder. Empty: no copy.',
+        save: 'Save',
+        every: 'Copy every',
+        hours: count => (count === 1 ? '1 hour' : count === 24 ? 'day' : `${count} hours`),
+        copyNow: 'Update the copy now',
+        copying: 'Copying…',
+        last: when => `Last copied ${when}`,
+        never: 'Not copied yet',
+        off: 'Set where to copy first.',
+        failed: (when, why) => `Failed ${when}: ${why}`,
+        errors: {
+          ssh: 'ssh refused: it needs a key for this computer (ssh-copy-id user@host).',
+          unreachable: 'The computer cannot be reached.',
+          remote_rsync: 'rsync is not installed on the other computer.',
+          rsync: 'rsync is not installed on this computer.',
+          timeout: 'The copy took too long.',
+          folders: 'There is no notes folder to copy.',
+          target: 'Set where to copy first.'
+        }
+      }
     },
     localApi: {
       copy: 'Copy',

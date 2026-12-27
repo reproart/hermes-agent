@@ -410,7 +410,34 @@ export const zh: Translations = {
       restoredHint: '恢复前的状态在“设置 → 备份”中，标记为“恢复之前”。',
       overdue: '备份已有一段时间未成功',
       overdueHint: '上次成功的备份已超过两周。',
-      open: '打开'
+      open: '打开',
+      notesCopy: {
+        title: '用于训练的副本',
+        intro:
+          '在另一台电脑上保留笔记文件夹的副本，应用打开时保持更新：用你的笔记训练模型的机器（DGX Spark）没有 iCloud。iCloud 尚未下载的笔记不会被复制。',
+        loadFailed: '无法读取副本设置',
+        saveFailed: '无法更改副本',
+        target: '目标',
+        targetHint: '通过 ssh 的 user@host:路径（使用密钥而非密码：先运行一次 ssh-copy-id user@host），或已挂载的文件夹。留空：不复制。',
+        save: '保存',
+        every: '复制间隔',
+        hours: count => (count === 24 ? '每天' : `${count} 小时`),
+        copyNow: '立即更新副本',
+        copying: '复制中…',
+        last: when => `上次复制：${when}`,
+        never: '尚未复制',
+        off: '请先设置复制目标。',
+        failed: (when, why) => `${when} 失败：${why}`,
+        errors: {
+          ssh: 'ssh 拒绝：需要此电脑的密钥（ssh-copy-id user@host）。',
+          unreachable: '无法连接到该电脑。',
+          remote_rsync: '另一台电脑未安装 rsync。',
+          rsync: '此电脑未安装 rsync。',
+          timeout: '复制耗时过长。',
+          folders: '没有可复制的笔记文件夹。',
+          target: '请先设置复制目标。'
+        }
+      }
     },
     localApi: {
       copy: '复制',

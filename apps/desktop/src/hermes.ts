@@ -38,6 +38,7 @@ import type {
   ModelAssignmentResponse,
   ModelInfoResponse,
   ModelOptionsResponse,
+  NotesCopyOverview,
   NotesRestoreResult,
   OAuthPollResponse,
   OAuthProvidersResponse,
@@ -903,6 +904,14 @@ export const saveBackupSettings = (body: { folder?: string; weekly?: boolean }) 
   window.hermesDesktop.api<BackupOverview>({ body, method: 'PUT', path: '/api/backup' })
 
 export const startBackup = () => window.hermesDesktop.api<{ ok: boolean }>({ method: 'POST', path: '/api/backup/run' })
+
+export const getNotesCopy = () => window.hermesDesktop.api<NotesCopyOverview>({ path: '/api/notes/copy' })
+
+export const saveNotesCopy = (body: { every_hours?: number; target?: string }) =>
+  window.hermesDesktop.api<NotesCopyOverview>({ body, method: 'PUT', path: '/api/notes/copy' })
+
+export const startNotesCopy = () =>
+  window.hermesDesktop.api<{ ok: boolean }>({ method: 'POST', path: '/api/notes/copy/run' })
 
 export const restoreBackupNotes = (archive: string) =>
   window.hermesDesktop.api<NotesRestoreResult>({

@@ -12,6 +12,7 @@ import { notifyError } from '@/store/notifications'
 import { $connection } from '@/store/session'
 import type { BackupCopy, BackupOverview } from '@/types/hermes'
 
+import { NotesCopySettings } from './notes-copy-settings'
 import { ListRow, SettingsContent } from './primitives'
 import { RestoreDialog } from './restore-dialog'
 
@@ -183,6 +184,8 @@ export function BackupSettings() {
           wide
         />
       </div>
+
+      <NotesCopySettings />
 
       <div className="mt-6 flex items-center justify-between gap-2">
         <h3 className="text-sm font-medium">{b.copies}</h3>

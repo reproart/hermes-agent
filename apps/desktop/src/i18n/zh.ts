@@ -2957,7 +2957,38 @@ export const zh: Translations = {
     noMatches: '没有匹配的笔记。',
     search: '搜索笔记…',
     title: '笔记',
-    truncated: '仅显示最新的笔记。'
+    truncated: '仅显示最新的笔记。',
+    learn: {
+      button: '用这条笔记学习',
+      title: '用这条笔记学习',
+      hint: '你可能会就这条笔记提出的问题，每个问题的答案都用笔记原文。模型借此学会何时查找你的笔记。笔记本身保持不变。',
+      tagged: '已有 #learn 标签',
+      untagged: '保存时会加上 #learn 标签',
+      close: '关闭',
+      question: '问题',
+      key: '答案，逐字取自笔记',
+      explicit: '提到笔记',
+      implicit: '自然提问',
+      styleHint: '问题是否提到笔记（“我在笔记里记了什么……”），还是自然地提问？',
+      remove: '删除问题',
+      none: '还没有问题。让模型建议一些，或自己添加。',
+      propose: '建议问题',
+      proposing: '思考中…',
+      proposed: (kept, dropped, model) =>
+        `${model} 建议了 ${kept} 个` + (dropped ? `；${dropped} 个被略过（答案不是笔记原文，或问题泄露了答案）` : ''),
+      add: '添加问题',
+      save: count => (count ? `保存 ${count} 个` : '保存'),
+      saving: '保存中…',
+      saved: count => (count ? `已在笔记旁保存 ${count} 个问题。` : '这条笔记没有保存问题。'),
+      savedOn: date => (date ? `批准于 ${date}。` : '之前已批准。'),
+      conflict: '问题已保存，但笔记在此期间被修改：未添加 #learn 标签。请重试。',
+      problems: {
+        empty: '请写下问题和答案。',
+        inQuestion: '问题泄露了答案。',
+        notInNote: '答案必须是笔记原文。',
+        tooLong: '答案要简短：最多 8 个词。'
+      }
+    }
   },
   direction: {
     statuses: {},

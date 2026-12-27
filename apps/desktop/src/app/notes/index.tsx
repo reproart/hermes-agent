@@ -40,6 +40,7 @@ import type { SetStatusbarItemGroup } from '../shell/statusbar-controls'
 
 import { NoteBlocksPreview } from './note-blocks-preview'
 import { NoteEditor } from './note-editor'
+import { NoteLearnPanel } from './note-learn-panel'
 import { NoteLinksPanel, useRelatedNotes } from './note-links-panel'
 import { SemanticResultList, SemanticSetup, useSemanticResults } from './semantic-results'
 import { NotesTagFilter } from './tag-filter'
@@ -417,6 +418,7 @@ function NotePreview({
   const readerCopy = useI18n().t.reader
   const [state, setState] = useState<{ authors?: string[][]; error?: string; text?: string; truncated?: boolean }>({})
   const [version, setVersion] = useState(0)
+  const [learning, setLearning] = useState(false)
   const related = useRelatedNotes(dir, file.path, version)
   const scroller = useRef<HTMLDivElement>(null)
   const textBox = useRef<HTMLDivElement>(null)
@@ -526,6 +528,12 @@ function NotePreview({
             label={cardCopy.makeCard}
             onClick={() => beginNewCard(profile, noteCardDraft(file, state.text ?? ''))}
           />
+          <IconAction
+            disabled={state.text === undefined || state.truncated}
+            icon="mortar-board"
+            label={copy.learn.button}
+            onClick={() => setLearning(current => !current)}
+          />
           <CopyButton
             appearance="icon"
             buttonSize="icon-xs"
@@ -569,6 +577,16 @@ function NotePreview({
             </>
           )}
         </Reader>
+      )}
+
+      {learning && state.text !== undefined && !state.truncated && (
+        <NoteLearnPanel
+          file={file}
+          key={file.path}
+          onClose={() => setLearning(false)}
+          onTagged={() => setVersion(current => current + 1)}
+          text={state.text}
+        />
       )}
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6" ref={scroller}>

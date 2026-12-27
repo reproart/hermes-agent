@@ -291,6 +291,76 @@ async function writeNoteTextForIpc(filePath, text, expectedMtimeMs, eol, options
   return { ok: true, mtimeMs: (await fsImpl.promises.stat(real)).mtimeMs }
 }
 
+// The questions a user approved for training on a note (the learn button) live beside it, in a hidden folder
+// that iA Writer and the notes list never show: `<note folder>/.learn/<file name>.json`. The training pipeline
+// (gb10-repo, native/train/notes) reads them. The renderer only names the note; the path is built here.
+const LEARN_DIR = '.learn'
+const LEARN_MAX_QUESTIONS = 50
+const LEARN_TEXT_MAX = 500
+const LEARN_STYLES = new Set(['explicit', 'implicit'])
+
+const learnFileOf = real => path.join(path.dirname(real), LEARN_DIR, `${path.basename(real)}.json`)
+
+function cleanLearnQuestions(raw) {
+  if (!Array.isArray(raw)) {
+    throw new Error('Questions must be a list.')
+  }
+
+  if (raw.length > LEARN_MAX_QUESTIONS) {
+    throw new Error(`At most ${LEARN_MAX_QUESTIONS} questions per note.`)
+  }
+
+  return raw.map(item => {
+    const question = String(item?.question ?? '').trim()
+    const key = String(item?.key ?? '').trim()
+
+    if (!question || !key || question.length > LEARN_TEXT_MAX || key.length > LEARN_TEXT_MAX) {
+      throw new Error('Every question needs a question and a key, each at most 500 characters.')
+    }
+
+    return { question, key, style: LEARN_STYLES.has(item?.style) ? item.style : 'implicit' }
+  })
+}
+
+/** The approved questions of a note: `{ questions, approved }`, or `{ questions: [] }` when there are none. */
+async function readLearnForIpc(filePath, options = {}) {
+  const real = await resolveNoteForIpc(filePath, options)
+  const fsImpl = options.fs || fs
+
+  try {
+    const data = JSON.parse(await fsImpl.promises.readFile(learnFileOf(real), 'utf8'))
+
+    return { questions: cleanLearnQuestions(data?.questions ?? []), approved: String(data?.approved ?? '') }
+  } catch (error) {
+    if (error?.code === 'ENOENT') return { questions: [] }
+    throw new Error(`The approved questions of this note cannot be read: ${error?.message ?? error}`)
+  }
+}
+
+/** Save the approved questions (none: the file is removed). Written to a temporary file first, then renamed. */
+async function writeLearnForIpc(filePath, questions, options = {}) {
+  const real = await resolveNoteForIpc(filePath, options)
+  const fsImpl = options.fs || fs
+  const kept = cleanLearnQuestions(questions)
+  const target = learnFileOf(real)
+
+  if (kept.length === 0) {
+    await fsImpl.promises.rm(target, { force: true })
+
+    return { ok: true, count: 0 }
+  }
+
+  const today = (options.now ? options.now() : new Date()).toISOString().slice(0, 10)
+  const body = JSON.stringify({ note: path.basename(real), approved: today, questions: kept }, null, 1) + '\n'
+
+  await fsImpl.promises.mkdir(path.dirname(target), { recursive: true })
+  const temp = `${target}.${process.pid}.tmp`
+  await fsImpl.promises.writeFile(temp, body, 'utf8')
+  await fsImpl.promises.rename(temp, target)
+
+  return { ok: true, count: kept.length }
+}
+
 // A new note's name: a Latin stem plus ".md". The renderer proposes the stem, the main process does
 // not trust it: path separators, dots at the ends, control characters and over-long names are cleaned.
 const NEW_NOTE_STEM_MAX = 80
@@ -360,7 +430,9 @@ module.exports = {
   isNoteName,
   listNotesForIpc,
   openNoteForIpc,
+  readLearnForIpc,
   readNoteTextForIpc,
   revealNoteForIpc,
+  writeLearnForIpc,
   writeNoteTextForIpc
 }

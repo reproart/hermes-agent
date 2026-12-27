@@ -75,7 +75,9 @@ contextBridge.exposeInMainWorld('hermesDesktop', {
     create: (dirPath, stem, text, author) => ipcRenderer.invoke('hermes:notes:create', dirPath, stem, text, author),
     read: filePath => ipcRenderer.invoke('hermes:notes:read', filePath),
     write: (filePath, text, expectedMtimeMs, eol, steps) =>
-      ipcRenderer.invoke('hermes:notes:write', filePath, text, expectedMtimeMs, eol, steps)
+      ipcRenderer.invoke('hermes:notes:write', filePath, text, expectedMtimeMs, eol, steps),
+    learnRead: filePath => ipcRenderer.invoke('hermes:notes:learnRead', filePath),
+    learnWrite: (filePath, questions) => ipcRenderer.invoke('hermes:notes:learnWrite', filePath, questions)
   },
   gitRoot: startPath => ipcRenderer.invoke('hermes:fs:gitRoot', startPath),
   worktrees: cwds => ipcRenderer.invoke('hermes:fs:worktrees', cwds),

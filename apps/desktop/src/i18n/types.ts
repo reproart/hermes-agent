@@ -2307,6 +2307,31 @@ export interface Translations {
     search: string
     title: string
     truncated: string
+    learn: {
+      button: string
+      title: string
+      hint: string
+      tagged: string
+      untagged: string
+      close: string
+      question: string
+      key: string
+      explicit: string
+      implicit: string
+      styleHint: string
+      remove: string
+      none: string
+      propose: string
+      proposing: string
+      proposed: (kept: number, dropped: number, model: string) => string
+      add: string
+      save: (count: number) => string
+      saving: string
+      saved: (count: number) => string
+      savedOn: (date: string) => string
+      conflict: string
+      problems: { empty: string; inQuestion: string; notInNote: string; tooLong: string }
+    }
   }
   direction: {
     /** Card states by their board name; without an entry the name itself is shown. */

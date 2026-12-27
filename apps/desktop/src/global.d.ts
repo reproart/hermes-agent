@@ -111,6 +111,10 @@ declare global {
           /** Versions since the last save that somebody else made, in order; `who` null for the user's. */
           steps?: { text: string; who: null | string }[]
         ) => Promise<{ conflict?: boolean; mtimeMs: number; ok: boolean }>
+        /** The questions approved for training on this note (`<folder>/.learn/<name>.json`); none: an empty list. */
+        learnRead: (path: string) => Promise<{ approved?: string; questions: HermesLearnQuestion[] }>
+        /** Saves the approved questions beside the note; an empty list removes the file. */
+        learnWrite: (path: string, questions: HermesLearnQuestion[]) => Promise<{ count: number; ok: boolean }>
       }
       gitRoot?: (path: string) => Promise<string | null>
       // Resolve git-worktree identity for a batch of session cwds, reading git's
@@ -554,6 +558,13 @@ export interface HermesNoteFile {
   authors?: string[]
   /** Lowercased `#tags` found in the text (without the `#`). */
   tags: string[]
+}
+
+/** A question about a note for training a notes adapter: `key` is the answer as the note writes it. */
+export interface HermesLearnQuestion {
+  key: string
+  question: string
+  style: 'explicit' | 'implicit'
 }
 
 export interface HermesNoteText {

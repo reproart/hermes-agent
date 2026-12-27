@@ -1,5 +1,6 @@
 import { JsonRpcGatewayClient } from '@hermes/shared'
 
+import type { HermesLearnQuestion } from '@/global'
 import type {
   ActionResponse,
   ActionStatusResponse,
@@ -521,6 +522,24 @@ export function runNoteAiCommand(input: {
   return window.hermesDesktop.api<NoteAiResponse>({
     ...profileScoped(),
     path: '/api/notes/ai',
+    method: 'POST',
+    body: input,
+    timeoutMs: 200_000
+  })
+}
+
+export interface NoteQuestionsResponse {
+  dropped: Record<string, number>
+  model: string
+  questions: HermesLearnQuestion[]
+  truncated: boolean
+}
+
+/** Questions the model would ask about one note, each with its answer as the note writes it (the learn button). */
+export function proposeNoteQuestions(input: { folder: string; text: string; title: string }): Promise<NoteQuestionsResponse> {
+  return window.hermesDesktop.api<NoteQuestionsResponse>({
+    ...profileScoped(),
+    path: '/api/notes/learn/propose',
     method: 'POST',
     body: input,
     timeoutMs: 200_000

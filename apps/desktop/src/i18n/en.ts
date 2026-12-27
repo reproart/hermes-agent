@@ -2802,7 +2802,38 @@ export const en: Translations = {
     noMatches: 'No notes match your search.',
     search: 'Search notes or #tags…',
     title: 'Notes',
-    truncated: 'Showing the newest notes only.'
+    truncated: 'Showing the newest notes only.',
+    learn: {
+      button: 'Learn from this note',
+      title: 'Learn from this note',
+      hint: 'Questions you might ask about this note, each with its answer as the note writes it. A model learns from them when to look in your notes. The note itself stays as it is.',
+      tagged: 'Tagged #learn',
+      untagged: 'Saving tags it #learn',
+      close: 'Close',
+      question: 'Question',
+      key: 'Answer, word for word from the note',
+      explicit: 'Mentions the notes',
+      implicit: 'Natural',
+      styleHint: 'Does the question mention the notes ("what did I note about…") or is it asked naturally?',
+      remove: 'Remove the question',
+      none: 'No questions yet. Ask the model for some, or add your own.',
+      propose: 'Suggest questions',
+      proposing: 'Thinking…',
+      proposed: (kept, dropped, model) =>
+        `${kept} suggested by ${model}` + (dropped ? `; ${dropped} left out (the answer was not the note’s own words, or the question gave it away)` : ''),
+      add: 'Add a question',
+      save: count => (count ? `Save ${count}` : 'Save'),
+      saving: 'Saving…',
+      saved: count => (count ? `Saved ${count} questions beside the note.` : 'No questions saved for this note.'),
+      savedOn: date => (date ? `Approved on ${date}.` : 'Approved earlier.'),
+      conflict: 'The questions are saved, but the note changed meanwhile: the #learn tag was not added. Try again.',
+      problems: {
+        empty: 'Write the question and its answer.',
+        inQuestion: 'The question gives its answer away.',
+        notInNote: 'The answer must be the note’s own words.',
+        tooLong: 'Keep the answer short: at most 8 words.'
+      }
+    }
   },
   direction: {
     statuses: {},

@@ -4631,6 +4631,13 @@ class NoteAiBody(BaseModel):
     profile: Optional[str] = None
 
 
+class NoteLearnBody(BaseModel):
+    text: str
+    title: str = ""
+    folder: str = ""
+    profile: Optional[str] = None
+
+
 class ModelCheckBody(BaseModel):
     language: str = "English"
 
@@ -4665,6 +4672,22 @@ def run_note_ai(body: NoteAiBody, profile: Optional[str] = None):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         _log.exception("POST /api/notes/ai failed")
+        raise HTTPException(status_code=502, detail=f"The model request failed: {exc}") from exc
+
+
+@app.post("/api/notes/learn/propose")
+def propose_note_questions(body: NoteLearnBody, profile: Optional[str] = None):
+    """Questions the profile's model would ask about one note, each with its answer copied from the note, for the
+    user to approve before the desktop saves them beside the note (training a notes adapter). Nothing is written."""
+    from hermes_cli import note_learn
+
+    try:
+        with _profile_scope(body.profile or profile):
+            return note_learn.propose(body.text, title=body.title, folder=body.folder)
+    except note_learn.NoteLearnError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        _log.exception("POST /api/notes/learn/propose failed")
         raise HTTPException(status_code=502, detail=f"The model request failed: {exc}") from exc
 
 

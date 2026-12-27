@@ -52,8 +52,10 @@ const {
   createNoteForIpc,
   listNotesForIpc,
   openNoteForIpc,
+  readLearnForIpc,
   readNoteTextForIpc,
   revealNoteForIpc,
+  writeLearnForIpc,
   writeNoteTextForIpc
 } = require('./notes-files.cjs')
 const { gitRootForIpc } = require('./git-root.cjs')
@@ -6261,6 +6263,10 @@ ipcMain.handle('hermes:notes:create', async (_event, dirPath, stem, text, author
 ipcMain.handle('hermes:notes:write', async (_event, filePath, text, expectedMtimeMs, eol, steps) =>
   writeNoteTextForIpc(filePath, text, expectedMtimeMs, eol, { steps })
 )
+
+ipcMain.handle('hermes:notes:learnRead', async (_event, filePath) => readLearnForIpc(filePath))
+
+ipcMain.handle('hermes:notes:learnWrite', async (_event, filePath, questions) => writeLearnForIpc(filePath, questions))
 
 ipcMain.handle('hermes:fs:gitRoot', async (_event, startPath) => gitRootForIpc(startPath))
 

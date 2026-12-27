@@ -10,8 +10,10 @@ const {
   isNoteName,
   listNotesForIpc,
   openNoteForIpc,
+  readLearnForIpc,
   readNoteTextForIpc,
   revealNoteForIpc,
+  writeLearnForIpc,
   writeNoteTextForIpc
 } = require('./notes-files.cjs')
 
@@ -328,6 +330,63 @@ test('createNote cleans the stem and refuses empty text, a missing folder and a 
     await assert.rejects(createNoteForIpc(t.dir, 'a', '   '), /no text/)
     await assert.rejects(createNoteForIpc(path.join(t.dir, 'missing'), 'a', 'x'))
     await assert.rejects(createNoteForIpc(t.dir, 'a', 'x'.repeat(3 * 1024 * 1024)), /too large/)
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('learn questions live beside the note in .learn/<name>.json, cleaned, and go away when emptied', async () => {
+  const t = notesDir()
+
+  try {
+    const note = t.write('Страховка квартиры.md', '# Страховка\n\nдо 15 марта\n')
+
+    assert.deepEqual(await readLearnForIpc(note), { questions: [] })
+
+    const saved = await writeLearnForIpc(
+      note,
+      [
+        { question: ' Когда продлевать страховку? ', key: 'до 15 марта', style: 'implicit' },
+        { question: 'Что я записал про страховку?', key: '15 марта', style: 'odd' }
+      ],
+      { now: () => new Date('2026-12-27T10:00:00Z') }
+    )
+    assert.deepEqual(saved, { ok: true, count: 2 })
+
+    const file = path.join(t.dir, '.learn', 'Страховка квартиры.md.json')
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'))
+    assert.equal(data.note, 'Страховка квартиры.md')
+    assert.equal(data.approved, '2026-12-27')
+    assert.deepEqual(data.questions[0], { question: 'Когда продлевать страховку?', key: 'до 15 марта', style: 'implicit' })
+    assert.equal(data.questions[1].style, 'implicit')
+    assert.deepEqual(fs.readdirSync(path.join(t.dir, '.learn')), ['Страховка квартиры.md.json'])
+
+    const read = await readLearnForIpc(note)
+    assert.equal(read.questions.length, 2)
+    assert.equal(read.approved, '2026-12-27')
+
+    // the notes list never shows the hidden folder
+    const listed = await listNotesForIpc(t.dir)
+    assert.deepEqual(listed.notes.map(n => n.name), ['Страховка квартиры.md'])
+
+    assert.deepEqual(await writeLearnForIpc(note, []), { ok: true, count: 0 })
+    assert.equal(fs.existsSync(file), false)
+  } finally {
+    t.cleanup()
+  }
+})
+
+test('learn questions are refused for a file that is not a note, or when malformed', async () => {
+  const t = notesDir()
+
+  try {
+    const note = t.write('a.md', 'x')
+    const script = t.write('run.sh', 'echo')
+
+    await assert.rejects(writeLearnForIpc(script, [{ question: 'q', key: 'k' }]), /note files/)
+    await assert.rejects(writeLearnForIpc(note, 'nope'), /list/)
+    await assert.rejects(writeLearnForIpc(note, [{ question: '', key: 'k' }]), /question and a key/)
+    await assert.rejects(writeLearnForIpc(note, Array.from({ length: 51 }, () => ({ question: 'q', key: 'k' }))), /At most 50/)
   } finally {
     t.cleanup()
   }

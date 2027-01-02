@@ -7,6 +7,7 @@ import unicodedata
 import numpy as np
 import pytest
 
+from plugins.note_authorship.tags import tags_of
 from plugins.semantic_search import links
 from plugins.semantic_search import tool as tool_mod
 from plugins.semantic_search.index import Index
@@ -135,3 +136,11 @@ def test_the_note_with_the_same_rare_words_comes_first(tmp_path):
         "b": ((1, 0.1, 0.1), "day zigbee mosquitto"),
     }
     assert links.similar_notes(_index(tmp_path, notes), "a")[0][0] == "b"
+
+
+def test_a_link_does_not_give_the_tag_of_the_linked_note(library):
+    (library / "Политика #personal.md").write_text("x", encoding="utf-8")
+    text = "См. [[Политика #personal]] #work"
+    (library / "a.md").write_text(text, encoding="utf-8")
+    assert tags_of(text) == {"work"}
+    assert files(run(library, "a")["links_to"]) == {"Политика #personal.md"}

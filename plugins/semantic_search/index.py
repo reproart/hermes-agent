@@ -28,7 +28,7 @@ from .model import MODEL_ID, PotionModel
 
 logger = logging.getLogger(__name__)
 
-INDEX_VERSION = 3  # 2: chunks say who wrote them, 3: files know their #tags
+INDEX_VERSION = 4  # 2: chunks say who wrote them, 3: files know their #tags, 4: not those of linked notes
 NOTE_SUFFIXES = frozenset({".md", ".markdown", ".mdx", ".txt", ".text"})
 MAX_DEPTH = 6
 MAX_FILES = 5000

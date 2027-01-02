@@ -31,13 +31,15 @@ const isNoteName = name => !name.startsWith('.') && NOTE_EXTENSIONS.has(path.ext
 
 const FENCE = /^[ \t]*(```|~~~)/
 const INLINE_CODE = /`[^`\n]*`/g
+// A link to the note `Plans #work` does not give its tag to the note it stands in.
+const NOTE_LINK = /\[\[[^[\]\n]*\]\]/g
 // A tag starts at a word boundary: `#ai`, `(#ai)`, not `C#`, not a URL fragment (`a.com/#x`)
 // and not a markdown heading (`# Title` has a space after the hash).
 const TAG = /(?:^|[\s([{"'«„—-])#([\p{L}\p{N}_][\p{L}\p{N}_\-/]*)/gu
 
 /**
  * `#tags` written in a note's text, lowercased, unique, in order of appearance.
- * Code (fenced blocks and `inline`) is ignored, and so are all-digit tags
+ * Code (fenced blocks and `inline`) and the names in `[[links]]` are ignored, and so are all-digit tags
  * (`#12` is an issue number, not a topic).
  */
 function extractTags(text) {
@@ -53,7 +55,7 @@ function extractTags(text) {
 
     if (fenced) continue
 
-    for (const match of rawLine.replace(INLINE_CODE, ' ').matchAll(TAG)) {
+    for (const match of rawLine.replace(INLINE_CODE, ' ').replace(NOTE_LINK, ' ').matchAll(TAG)) {
       const tag = match[1].replace(/[-/]+$/, '').toLowerCase()
 
       if (tag && !/^\d+$/.test(tag)) found.add(tag)

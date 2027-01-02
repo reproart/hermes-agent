@@ -200,6 +200,8 @@ test('extractTags finds #tags in text, not headings, code, URLs or numbers', () 
   ].join('\n')
 
   assert.deepEqual(extractTags(text), ['ai', 'embs', 'идея', 'v2', 'deep/nested'])
+  // the tag in the name of a linked note is that note's own
+  assert.deepEqual(extractTags('see [[Политика #personal]] and [[план|наш #plan]] #work'), ['work'])
 })
 
 test('listNotes attaches tags, and re-reads a note only after it changed', async () => {

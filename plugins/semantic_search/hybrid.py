@@ -64,6 +64,11 @@ def _informative(word: str) -> bool:
     return (len(word) >= 3 or word.isdigit()) and word not in _STOPWORDS
 
 
+def informative_stems(text: str) -> Counter:
+    """The stems of the words that say something, with how many times each is there."""
+    return Counter(stem(w) for w in _raw_words(text) if _informative(w))
+
+
 class Bm25:
     """BM25 over the stems of a list of texts."""
 

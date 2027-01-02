@@ -1,12 +1,15 @@
 """The notes graph: [[links]], backlinks and similar notes."""
 
 import json
+import math
 import unicodedata
 
+import numpy as np
 import pytest
 
 from plugins.semantic_search import links
 from plugins.semantic_search import tool as tool_mod
+from plugins.semantic_search.index import Index
 
 
 @pytest.fixture
@@ -94,7 +97,7 @@ def test_a_chat_in_a_subfolder_sees_the_whole_library(library, installed_tiny_mo
     assert files(out["links_to"]) == {"план.md"}
 
 
-@pytest.mark.parametrize("extra", [0, 10])  # below and above CENTRE_FROM
+@pytest.mark.parametrize("extra", [0, 10])  # below and above FEW_NOTES
 def test_similar_notes_share_a_subject_and_are_not_linked_yet(tmp_path, tiny_model, extra):
     texts = {"a": "borscht soup beet", "b": "soup recipe cook", "c": "engine oil tires", "d": "pancake recipe [[a]]"}
     texts |= {f"x{i}": "galaxy telescope orbit" if i % 2 else "car filter change" for i in range(extra)}
@@ -103,3 +106,32 @@ def test_similar_notes_share_a_subject_and_are_not_linked_yet(tmp_path, tiny_mod
     graph = links.Graph.load(tmp_path)
     out = links.related(tmp_path, "a.md", graph, tiny_model)
     assert files(out["similar"]) == {"b.md"}  # d is linked already, c is about something else
+
+
+def _index(tmp_path, notes):
+    """An index made by hand: name -> (vector, text)."""
+    index = Index(folder=tmp_path)
+    for number, (name, (_, text)) in enumerate(notes.items()):
+        index.files[name] = {"mtime_ns": 1, "size": len(text), "start": number, "count": 1, "tags": []}
+        index.chunks.append({"file": name, "section": "", "section_index": 0, "text": text, "by": ["the user"]})
+    rows = np.array([vector for vector, _ in notes.values()], dtype=np.float32)
+    index.vectors = rows / np.linalg.norm(rows, axis=1, keepdims=True)
+    return index
+
+
+def test_notes_of_the_smaller_language_are_not_all_similar(tmp_path):
+    # the first axis is the language: the small group is close to itself whatever it says
+    notes = {f"en{i}": ((-1, math.sin(i), math.cos(i), 0.5), "") for i in range(40)}
+    notes |= {f"ru{i}": ((1, math.sin(i), math.cos(i), -0.5), "") for i in range(24)}
+    notes |= {"soup": ((1, 0, 0, 2), ""), "stew": ((1, 0.1, 0, 2), "")}
+    assert [name for name, _ in links.similar_notes(_index(tmp_path, notes), "soup")] == ["stew"]
+
+
+def test_the_note_with_the_same_rare_words_comes_first(tmp_path):
+    notes = {f"n{i}": ((1, 0.6 * math.sin(i), 0.6 * math.cos(i)), "another day") for i in range(30)}
+    notes |= {
+        "a": ((1, 0.1, 0.1), "day zigbee mosquitto"),
+        "bread": ((1, 0.1, 0.1), "day flour"),
+        "b": ((1, 0.1, 0.1), "day zigbee mosquitto"),
+    }
+    assert links.similar_notes(_index(tmp_path, notes), "a")[0][0] == "b"

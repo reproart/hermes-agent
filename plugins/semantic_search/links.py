@@ -20,6 +20,7 @@ from urllib.parse import unquote
 
 import numpy as np
 
+from . import hybrid
 from .index import NOTE_SUFFIXES, Index, _read_text, scan
 from .model import PotionModel
 
@@ -28,15 +29,19 @@ MAX_SIMILAR = 5
 CONTEXT_CHARS = 160
 TITLE_CHARS = 120
 
-# Two notes are similar when they are close in absolute terms AND closer than notes of this library
-# usually are. The second half matters: notes on one subject are all 0.6+ to each other, related or
-# not, so each note is compared after subtracting the library's average note. (Measured with
-# potion-multilingual-128M: related pairs 0.22..0.77 after centring, the median pair about 0.)
-SIMILAR_COSINE = 0.35
-SIMILAR_CENTRED = 0.2
-# The average of a handful of notes says nothing; there only a clear absolute match counts.
-CENTRE_FROM = 8
+# Two notes are similar when they are closer than is usual around each of them; the rare words they share
+# count as well. How close two notes are says little by itself: some are close to everything (diaries, notes
+# of two lines), and notes in one language are closer to each other than to those in another. (Until 2027-01
+# a pair was compared with the average note of the library. In a library of two languages that took nearly
+# every note of the smaller one for similar.) Same rule and numbers as rebox's note-likeness.ts.
+SIMILAR_COSINE = 0.3
+SIMILAR_GAIN = 0.1
+# What is usual for a note: its cosine to the neighbours at these places (the nearest may share its subject).
+USUAL = slice(5, 20)
+# In a handful of notes nothing is usual yet; there only a clear absolute match counts.
+FEW_NOTES = 12
 SIMILAR_COSINE_FEW = 0.45
+MAX_CANDIDATES = 60
 
 _WIKI = re.compile(r"(!?)\[\[([^\[\]|\n]+)(?:\|[^\[\]\n]*)?\]\]")
 _MARKDOWN = re.compile(r"(?<!!)\[[^\]\n]*\]\((?:<([^>\n]+)>|([^)\s]+))[^)\n]*\)")
@@ -203,6 +208,42 @@ class Graph:
         return found
 
 
+_word_ids: dict[str, int] = {}
+_words: dict[str, tuple[tuple, np.ndarray, np.ndarray]] = {}  # absolute path -> (stamp, word ids, how many of each)
+
+
+def _words_of(index: Index, rel: str) -> tuple[np.ndarray, np.ndarray]:
+    """The words of a note that say something; counted again only when the file changed."""
+    info = index.files[rel]
+    path, stamp = str(index.folder / rel), (info["mtime_ns"], info["size"])
+    with _parsed_lock:
+        hit = _words.get(path)
+        if hit is None or hit[0] != stamp:
+            pieces = index.chunks[info["start"]:info["start"] + info["count"]]
+            name = _without_suffix(posixpath.basename(rel))
+            counts = hybrid.informative_stems("\n".join([name, *(piece["text"] for piece in pieces)]))
+            ids = [_word_ids.setdefault(word, len(_word_ids)) for word in counts]
+            hit = (stamp, np.array(ids, dtype=np.int64), np.array(list(counts.values()), dtype=np.float64))
+            _words[path] = hit
+        return hit[1], hit[2]
+
+
+def _shared_words(index: Index, names: list[str], own: int, others: np.ndarray) -> np.ndarray:
+    """Cosine of the words of the note *own* to those of *others*; rare words weigh more."""
+    words = [_words_of(index, name) for name in names]
+    in_notes = np.bincount(np.concatenate([ids for ids, _ in words]), minlength=len(_word_ids))
+
+    def weights(note: int) -> tuple[np.ndarray, np.ndarray]:
+        ids, counts = words[note]
+        weight = (1 + np.log(counts)) * np.log(len(names) / in_notes[ids])
+        return ids, weight / max(float(np.linalg.norm(weight)), 1e-9)
+
+    mine = np.zeros(len(in_notes))
+    ids, weight = weights(own)
+    mine[ids] = weight
+    return np.array([float(mine[ids] @ weight) for ids, weight in map(weights, others)])
+
+
 def similar_notes(index: Index, rel: str) -> list[tuple[str, float]]:
     """(note, cosine), closest first: notes about the same thing as *rel*, or nothing."""
     names = [name for name, info in index.files.items() if info["count"]]
@@ -212,20 +253,22 @@ def similar_notes(index: Index, rel: str) -> list[tuple[str, float]]:
         index.vectors[index.files[n]["start"]:index.files[n]["start"] + index.files[n]["count"]].mean(axis=0)
         for n in names
     ])
+    unit = rows / np.maximum(np.linalg.norm(rows, axis=1, keepdims=True), 1e-9)
     own = names.index(rel)
-
-    def cosines(matrix: np.ndarray) -> np.ndarray:
-        unit = matrix / np.maximum(np.linalg.norm(matrix, axis=1, keepdims=True), 1e-9)
-        return unit @ unit[own]
-
-    plain = cosines(rows)
-    if len(names) >= CENTRE_FROM:
-        order = cosines(rows - rows.mean(axis=0))
-        keep = (plain >= SIMILAR_COSINE) & (order >= SIMILAR_CENTRED)
-    else:
-        order = plain
-        keep = plain >= SIMILAR_COSINE_FEW
-    return [(names[i], float(plain[i])) for i in np.argsort(-order) if keep[i] and i != own]
+    few = len(names) < FEW_NOTES
+    cosine = unit @ unit[own]
+    order = np.argsort(-cosine)
+    close = order[(order != own) & (cosine[order] >= (SIMILAR_COSINE_FEW if few else SIMILAR_COSINE))]
+    if not few and len(close):
+        close = close[:MAX_CANDIDATES]
+        asked = np.append(close, own)
+        around = unit[asked] @ unit.T
+        around[np.arange(len(asked)), asked] = -np.inf  # a note is no neighbour of its own
+        usual = -np.sort(-around, axis=1)[:, :-1][:, USUAL].mean(axis=1)
+        gain = cosine[close] - (usual[:-1] + usual[-1]) / 2 + _shared_words(index, names, own, close)
+        ranked = np.argsort(-gain)
+        close = close[ranked[gain[ranked] >= SIMILAR_GAIN]]
+    return [(names[i], float(cosine[i])) for i in close]
 
 
 def related(folder: Path, rel: str, graph: Graph, model: Optional[PotionModel] = None) -> dict:
